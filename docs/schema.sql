@@ -1,8 +1,7 @@
--- pnl-engine v0.3 / MySQL 8.4 / empty-database draft; NOT applied.
--- M1 has three immutable-input tables and two replaceable result tables.
--- Split into versioned migrations during implementation. All DATETIME is UTC.
-SET NAMES utf8mb4;
-SET time_zone = '+00:00';
+-- pnl-engine v0.3 / MySQL 8.4 / migration 001 (five business tables).
+-- M1 has account metadata, two immutable-input tables and two result tables.
+-- Canonical executable migration: internal/store/migrations/001_init.sql.
+-- All DATETIME is UTC. schema_migrations is operational metadata.
 
 CREATE TABLE accounts (
     account_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -10,6 +9,13 @@ CREATE TABLE accounts (
     data_version BIGINT UNSIGNED NOT NULL DEFAULT 0,
     projected_data_version BIGINT UNSIGNED NOT NULL DEFAULT 0,
     projection_rules_version VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    event_records INT UNSIGNED NOT NULL DEFAULT 0,
+    price_records INT UNSIGNED NOT NULL DEFAULT 0,
+    projection_from DATETIME(6) NULL,
+    projection_through DATETIME(6) NULL,
+    projection_asset_rows INT UNSIGNED NOT NULL DEFAULT 0,
+    projection_trade_rows INT UNSIGNED NOT NULL DEFAULT 0,
+    projection_hash BINARY(32) NOT NULL,
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (account_id),
     CHECK (projected_data_version <= data_version)

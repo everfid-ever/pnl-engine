@@ -2,7 +2,7 @@
 
 用Go实现现货资产与交易PNL分析，最终业务口径和工程能力与Zeng文档对齐。
 
-已完成M0（P00–P03）：纯计算核心、固定样例、离线replay CLI及阶段检查。M1/P04的Service、存储契约和候选结果生成已完成，见[P04报告](docs/p04-report.md)；数据库、HTTP、Web、CSV和实时能力按后续阶段推进，阶段简化不删除最终目标。
+已完成M0（P00–P03）：纯计算核心、固定样例、离线replay CLI及阶段检查。M1/P04–P05的Service、MySQL、原子发布和投影重建已完成，见[P04报告](docs/p04-report.md)和[P05报告](docs/p05-report.md)；HTTP、Web、CSV和实时能力按后续阶段推进，阶段简化不删除最终目标。
 
 ## 运行M0
 
@@ -22,6 +22,20 @@ M0支持配置中的BASE/USDT，默认BTC/ETH；BTC用于基准。输入文件�
 
 `--expect`检查独立expected文件明确列出的字段；数组长度/顺序必须一致，未列字段不算覆盖。[fixture清单](testdata/manifest.json)含G、更正、费用、买卖交错和转入转出五组样例。没有完整事件历史时，不可把离线结果视为已证明源数据齐全。
 
+## 数据库维护（P05）
+
+目标MySQL 8.4.x，驱动锁定go-sql-driver/mysql v1.10.1。先创建专用空数据库，通过环境变量提供DSN；程序不会自动读取.env。
+
+```bash
+export PNL_MYSQL_DSN='pnl:YOUR_PASSWORD@tcp(127.0.0.1:3306)/pnl_engine'
+go run ./cmd/pnl-db migrate
+go run ./cmd/pnl-db rebuild --account demo --rules config/rules.json
+```
+
+迁移建立五张业务表和schema_migrations运维表；重复迁移校验版本/checksum，部分DDL失败保留dirty并拒绝继续。重建仅替换现有账户的派生结果/规则，保持输入和data_version；规则改变必须使用新版本。两个命令均支持--timeout，默认2分钟。
+
+P05尚无账户创建/导入的对外入口；rebuild要求账户已存在，HTTP与CSV分别在P06/P07接入。迁移恢复、锁/快照、测试和限制见[P05报告](docs/p05-report.md)。
+
 ## 检查
 
 ```bash
@@ -30,9 +44,17 @@ go test ./...
 go test -race ./...
 go vet ./...
 go build -o bin/pnl-cli ./cmd/pnl-cli
+go build -o bin/pnl-db ./cmd/pnl-db
 ```
 
-实际覆盖和未完成范围见[M0实现报告](docs/m0-report.md)。Service用例和新的结果状态检查见[P04报告](docs/p04-report.md)。上述测试不包含尚未建立的MySQL/HTTP/系统验收。
+实际覆盖和未完成范围见[M0实现报告](docs/m0-report.md)。Service用例和新的结果状态检查见[P04报告](docs/p04-report.md)。默认测试不含MySQL集成。真实SQL证据见[P05报告](docs/p05-report.md)；HTTP和最终系统验收尚未完成。
+
+```bash
+export PNL_TEST_MYSQL_DSN='root:YOUR_TEST_PASSWORD@tcp(127.0.0.1:3306)/'
+go test -race -tags=integration ./internal/store -count=1 -v -timeout=120s
+```
+
+测试账户需能创建/删除专用新库；测试不使用DSN中已有的数据库，只创建随机pnl_test_库并清理自己创建的库。缺DSN时显式失败，不会skip后报成功。
 
 ## 文档
 
@@ -40,12 +62,13 @@ go build -o bin/pnl-cli ./cmd/pnl-cli
 - [需求](docs/requirements.md)
 - [技术方案](docs/technical-design.md)
 - [接口](docs/api.md)
-- [数据库草案](docs/schema.sql)
+- [数据库结构](docs/schema.sql)
 - [验收标准](docs/acceptance-criteria.md)
 - [实现路径](docs/implementation-plan.md)
 - [M0实现报告](docs/m0-report.md)
 - [P04实现报告与存储契约](docs/p04-report.md)
+- [P05实现报告与数据库运行](docs/p05-report.md)
 - [全局实现规范](docs/Agents.md)
 - [设计审查与调整记录](docs/design-review.md)
 
-v0.3替代此前局部MVP基线。服务启动、迁移、CSV和系统运行命令在后续阶段补齐。
+v0.3替代此前局部MVP基线。迁移/重建命令已提供；服务启动、CSV和完整系统运行命令在后续阶段补齐。

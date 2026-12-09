@@ -1,10 +1,10 @@
 # pnl-engine 实现路径
 
-版本：v0.3 · 日期：2026-12-10 · 状态：P00–P04完成；P05–P15待实施
+版本：v0.3 · 日期：2026-12-10 · 状态：P00–P05完成；P06–P15待实施
 
 ## 1. 最终目标和起点
 
-当前已具备Go工程、纯计算核心、固定样例和offline replay CLI；M0报告见[m0-report.md](m0-report.md)，P04 Service及候选结果计算也已完成，见[p04-report.md](p04-report.md)，数据库和HTTP尚未实现。[对齐基线](zeng-alignment.md)约束最终交付，[需求](requirements.md)定义业务，[验收](acceptance-criteria.md)Z01–Z40定义通过证据。本文不把阶段演示当作最终完成，不再以三表/11操作/旧32项限定项目。
+当前已具备Go工程、纯计算核心、固定样例和offline replay CLI；M0报告见[m0-report.md](m0-report.md)，P04 Service及候选结果计算也已完成，见[p04-report.md](p04-report.md)，P05 MySQL、迁移、原子发布和重建也已完成，见[p05-report.md](p05-report.md)；HTTP尚未实现。[对齐基线](zeng-alignment.md)约束最终交付，[需求](requirements.md)定义业务，[验收](acceptance-criteria.md)Z01–Z40定义通过证据。本文不把阶段演示当作最终完成，不再以三表/11操作/旧32项限定项目。
 
 Go分层、具体函数与手工构造贯穿所有阶段；外部组件按当前步骤需要加入。实现文件名可随实际代码量合并，职责和口径不可悄悄改变。以下每步均先验证行为再推进，不先建整棵空目录。
 
@@ -65,13 +65,13 @@ Update回调从锁定Snapshot生成输入追加和受影响结果Change；只做
 
 **完成条件：** Z18/Z19、Z23用例部分通过；无HTTP/SQL事务对象泄漏，无Service→具体Store依赖。已满足，证据及六组canonical-v1金样例见P04报告；真实事务留P05验证。
 
-### P05 MySQL与原子发布
+### P05 MySQL与原子发布（DONE）
 
 从schema.sql建立版本化迁移，落点internal/store。M1五表和发布版本实际验证：输入与结果/版本同事务提交，Snapshot同一RR读事务读取。先用完整计算发布结果，为M2建立可对照基线。
 
 集成测试使用integration标签、PNL_TEST_MYSQL_DSN与本次新建测试库；显式运行缺配置失败，不能清理已有开发库。加入中途故障和可控并发屏障。账户总数窄临界区采用数据库协调，避免M4再依赖单进程锁。
 
-**完成条件：** Z20–Z22、Z29和Z23存储部分通过真实MySQL；重启与未知提交结果重试可复现。
+**完成条件：** Z20–Z22、Z29和Z23存储部分通过真实MySQL；重启与未知提交结果重试可复现。已满足，真实MySQL 8.4.7的SQL故障、RR屏障、InnoDB等待锁取消、数据库重启和维护CLI证据见P05报告；HTTP分页/就绪及M4完整运行验收尚未完成。
 
 ### P06 14个REST操作
 
@@ -145,7 +145,7 @@ CSV规范：UTF-8，可选仅文件开头BOM；事件表头`event_id,revision,ty
 
 ## 8. 检查命令与报告
 
-M0已执行的命令和结果见阶段报告；以下检查按实际存在的包运行，Service已建立，Store尚未建立，不应直接执行Store包命令：
+M0已执行的命令和结果见阶段报告；以下检查按实际存在的包运行，Service与Store已建立；MySQL集成检查需要有新建/删除专用测试库权限的PNL_TEST_MYSQL_DSN，不能只运行默认单测：
 
 ```bash
 go test ./internal/pnl/... ./internal/service/...

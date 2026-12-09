@@ -5,4 +5,4 @@
 - 项目最终必须与Zeng文档对齐，阶段简化不能删除最终业务或工程目标。
 - 开发顺序见[实现路径](docs/implementation-plan.md)，最终签收见[验收标准](docs/acceptance-criteria.md)。
 - 原文歧义按对齐基线记录并关闭，不能擅自改变金融口径。
-- 当前已完成M0及M1/P04 Service用例；M1其余步骤与M2–M4未完成。当前进度见docs/p04-report.md，M0历史记录见docs/m0-report.md，未执行的验收不得宣称完成。
+- 当前已完成M0及M1/P04–P05 Service/MySQL；P06及后续步骤未完成。当前进度见docs/p05-report.md，M0历史记录见docs/m0-report.md，未执行的验收不得宣称完成。

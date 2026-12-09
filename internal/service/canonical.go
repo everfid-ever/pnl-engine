@@ -12,6 +12,24 @@ import (
 
 const canonicalFormat = "pnl-input-v1"
 
+// VerifyInputHashes detects damaged stored input without involving a calculator.
+// Storage returns normalized records, including sorted holdings/default fees.
+func VerifyInputHashes(snapshot Snapshot) bool {
+	for _, row := range snapshot.Events {
+		b, err := canonicalEvent(snapshot.Account.ID, row.Event)
+		if err != nil || sha256.Sum256(b) != row.ContentHash {
+			return false
+		}
+	}
+	for _, row := range snapshot.Prices {
+		b, err := canonicalPrice(snapshot.Account.ID, row.Price)
+		if err != nil || sha256.Sum256(b) != row.ContentHash {
+			return false
+		}
+	}
+	return true
+}
+
 type canonicalHolding struct {
 	Asset    string    `json:"asset"`
 	Quantity string    `json:"quantity"`

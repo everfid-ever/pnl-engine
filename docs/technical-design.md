@@ -1,6 +1,6 @@
 # pnl-engine 技术方案
 
-版本：v0.3 · 日期：2026-12-10 · 状态：M0及M1/P04已实现；P05及后续待实现
+版本：v0.3 · 日期：2026-12-10 · 状态：M0及M1/P04–P05已实现；P06及后续待实现
 
 ## 1. 目标与阶段
 
@@ -59,11 +59,11 @@ flowchart LR
 
 ## 4. 输入与结果的持久化
 
-MySQL草案见[schema.sql](schema.sql)。M1共有五张业务表：accounts、events、prices、asset_pnl、trade_pnl。结果表不是不可替代的真相，原始输入可重建；但最终系统必须实际维护它们及增量语义。
+MySQL结构见[schema.sql](schema.sql)，可执行迁移位于[001_init.sql](../internal/store/migrations/001_init.sql)，已通过真实MySQL 8.4.7验证。M1共有五张业务表：accounts、events、prices、asset_pnl、trade_pnl。结果表不是不可替代的真相，原始输入可重建；但最终系统必须实际维护它们及增量语义。
 
 | 表 | 内容与键 |
 |---|---|
-| accounts | 账户、data_version、projected_data_version、projection_rules_version |
+| accounts | 账户、输入/投影版本、规则、输入计数、投影From/Through与行数/SHA-256清单 |
 | events | 不可变修订，键(account,event_id,revision) |
 | prices | 不可变修订，键(account,asset,observed_at,revision) |
 | asset_pnl | UTC边界状态及前一日资产金额、流量/累计流，键(account,asset,as_of) |
@@ -73,7 +73,7 @@ MySQL草案见[schema.sql](schema.sql)。M1共有五张业务表：accounts、ev
 
 asset_pnl.state和trade_pnl.state保存计算所需的完整Decimal字符串、选价时间与来源、缺价原因及累计字段；state必须有固定版本化结构，不是任意map堆放业务。展示列只为读取方便。所有用于下次计算的内部值从未舍入state恢复；不能读取展示列反推内部成本或累计值。
 
-P04的pnl.AssetState/TradeState为schema version 1，JSON数值使用完整Decimal字符串；Store只序列化State及用String写展示列，不能把整行Decimal的显示JSON当作内部状态。快照只需返回结果头部From/Through用于当前参考查询；P05可从同一RR事务的结果表初始边界读取头部，缺失/损坏结果不能伪装为无事件。
+P04的pnl.AssetState/TradeState为schema version 1，JSON数值使用完整Decimal字符串；Store只序列化State及用String写展示列，不能把整行Decimal的显示JSON当作内部状态。Service快照只返回结果头部From/Through用于当前参考查询。P05将头部和输入/结果计数、投影SHA-256清单存入accounts；Store在同一RR事务验证输入哈希、结果行/状态版本及清单，缺失/损坏返回不可用。当前完整扫描校验是M1正确性基线，M2再结合增量改进成本。
 
 JSON状态的最小字段：
 
@@ -85,7 +85,7 @@ JSON状态的最小字段：
 
 ## 5. 同步写入与发布
 
-P04已实现Service和消费方Storage契约，见[P04报告](p04-report.md)；当前没有MySQL实现。M1的Storage.Update管理账户锁与事务。Service回调合并候选修订、规范化去重、验证真实余额、计算受影响结果，并返回Change：追加输入、替换/删除受影响结果行、目标版本及规则版本。Store只持久化该Change。
+P04已实现Service和消费方Storage契约，见[P04报告](p04-report.md)；P05已实现MySQL、迁移和显式重建，见[P05报告](p05-report.md)。M1的Storage.Update管理账户锁与事务。Service回调合并候选修订、规范化去重、验证真实余额、计算受影响结果，并返回Change：追加输入、替换/删除受影响结果行、目标版本及规则版本。Store只持久化该Change。
 
 ```mermaid
 sequenceDiagram
@@ -112,13 +112,17 @@ sequenceDiagram
 
 回调只做内存运算，不能联网、嵌套事务或写Kafka。读用例在一致快照返回后捕获一次时钟；写用例在入口捕获一次，新输入据此校验，候选回放上界结合锁定快照已接收时间，避免等待锁时把已接收记录误判为未来。完整结果默认最多100000行，生成前检查预算，失败不产生Change。提交完成前不回成功；已提交但响应丢失依靠稳定输入身份重试。M1完整重算是正确性基准，M2改为从受影响日之前的有效检查点重算尾部。
 
+账户创建上限由MySQL命名锁协调，锁绑定固定连接并在结束时释放；普通导入不获取这个全局创建锁，只以SELECT FOR UPDATE锁目标账户。迁移使用另一把数据库范围命名锁；DDL失败保留dirty，不能用事务回滚承诺DDL原子性。
+
+显式Service.RebuildProjection通过消费方ProjectionStorage边界加载原始输入，忽略损坏的旧结果并重新计算，在同一账户事务替换结果/规则；输入、data_version保持不变。命令为pnl-db rebuild --account ID，普通重复导入仍严格no-op。规则内容改变必须使用新版本，不能复用同一规则标识。M1不自动按时钟滚动投影，新边界在新增输入或显式重建时生成；查询仍用同快照输入完整回放。
+
 同一规则下发布完成时projected_data_version=data_version。规则变更须在启动/维护步骤完成全部相关结果重建后才就绪，不提供混合规则结果；可以使用临时工作文件或事务内替换，不先建通用任务平台。
 
 ## 6. 一致读取与增量
 
 Storage.Snapshot在一个REPEATABLE READ只读事务中取得账户版本、输入及相应结果，关闭事务后由Service组合查询。M1可同时比较结果表与纯回放；不得返回旧版本号配新结果。
 
-结果行data_version表示该行最近一次计算的输入版本，可能小于账户当前发布版本；未受影响的旧行可继续有效。Service必须确认检查点规则一致且未落入待重算范围，meta.data_version使用账户已发布快照版本，不以单行旧版本代替。结果跨多个规则时必须重建，不能仅改meta。
+M1完整替换时所有结果行data_version等于账户发布版本。M2增量后，结果行data_version表示该行最近一次计算的输入版本，可能小于账户当前发布版本；未受影响的旧行才可继续有效。Service必须确认检查点规则一致且未落入待重算范围，meta.data_version使用账户已发布快照版本，不以单行旧版本代替。结果跨多个规则时必须重建，不能仅改meta。
 
 M2根据新输入的有效日期、旧修订日期及价格影响范围确定保守的最早受影响边界，重算至最新边界，删除不再有效的派生行。普通追加从有效检查点继续累计；历史修订不得只改当天而遗漏之后的累计值。
 

@@ -191,21 +191,7 @@ func (s *Service) update(ctx context.Context, id string, now time.Time, events [
 		// records were checked against this request's captured clock already;
 		// accepted snapshot records must not become "future input" merely because
 		// the waiting request captured an earlier time. No new clock read in fn.
-		acceptedThrough := now
-		if snapshot.Account.CreatedAt.After(acceptedThrough) {
-			acceptedThrough = snapshot.Account.CreatedAt
-		}
-		for _, r := range snapshot.Events {
-			if r.CreatedAt.After(acceptedThrough) {
-				acceptedThrough = r.CreatedAt
-			}
-		}
-		for _, r := range snapshot.Prices {
-			if r.CreatedAt.After(acceptedThrough) {
-				acceptedThrough = r.CreatedAt
-			}
-		}
-		change.Projection, err = s.engine.Project(allEvents, allPrices, acceptedThrough.UTC(), s.limits.ProjectionRowsPerAccount)
+		change.Projection, err = s.engine.Project(allEvents, allPrices, acceptedTime(now, snapshot), s.limits.ProjectionRowsPerAccount)
 		if err != nil {
 			return Change{}, classify(err)
 		}

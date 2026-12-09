@@ -6,7 +6,7 @@
 
 项目最终必须与Zeng现货PNL文档对齐。阅读[对齐基线](zeng-alignment.md)及本次工作涉及的需求、API、技术、验收和实施文档。业务来源优先于为图方便引入的算法；原文有矛盾时遵循已记录D决策，未关闭项不能冒充已对齐。
 
-M0–M4只安排交付顺序，不删除最终目标。不得再把“三表、11接口、32项、永不维护派生结果、延期全部收益指标”作为最终约束。当前已实现M0离线参考计算/CLI和M1/P04 Service用例；M1其余步骤、M2–M4及最终验收未完成，当前进度见[p04-report.md](p04-report.md)。
+M0–M4只安排交付顺序，不删除最终目标。不得再把“三表、11接口、32项、永不维护派生结果、延期全部收益指标”作为最终约束。当前已实现M0及M1/P04–P05 Service/MySQL；P06及后续步骤、最终验收未完成，当前进度见[p05-report.md](p05-report.md)。
 
 本文件是全局实现规范唯一正文，根AGENTS.md只提供入口。修改规范不新增用户批准流程；已有用户指令优先，范围/口径变更必须同步相关契约并明确记录。
 
@@ -53,7 +53,7 @@ Storage小接口与Snapshot/Change/WriteResult在service；HTTP可直接持有�
 
 所有真实入口共用Service。逻辑身份/修订、批内冲突、限额、输入规范化和候选集合回放在Service/pnl完成。内容哈希使用SHA-256，包含身份/修订/业务内容；规范化Decimal、UTC微秒、键序和默认voided=false/fee_category=STANDARD，排除请求ID、创建时间和data_version。P04已锁定pnl-input-v1及testdata/canonical/v1.json六组字节/哈希金样例；不得无版本改写，升级时必须迁移或兼容旧哈希。OPENING的holdings先按asset排序，完整规则见P04报告。
 
-先选最高修订再排除VOID/voided；旧修订重复不能复活。输入修订只追加；结果表可以按重算替换/删除。一个有新增的成功批次推进一次版本，重复/失败不变。
+先选最高修订再排除VOID/voided；旧修订重复不能复活。输入修订只追加；结果表可以按重算替换/删除。一个有新增的成功批次推进一次版本，重复/失败不变。显式RebuildProjection仅替换派生结果/规则，保持输入与data_version；普通幂等重试不能承担修复副作用。
 
 Store拥有事务和账户锁，调用Service提供的纯内存回调；回调返回输入与结果Change，不联网、不嵌套事务。输入、受影响结果、发布版本同事务提交；任何失败全回滚。SQL参数化、检查Scan/Rows/Commit/取消错误，不吞异常。
 
@@ -116,4 +116,4 @@ MySQL测试使用integration标签与PNL_TEST_MYSQL_DSN，仅操作本次新建�
 
 WeKnora与psych-core-api/docs/Agents.md用于职责划分、构造注入、薄Controller、避免空层和逐链路核对。它们不决定本项目金融口径，也不取代Zeng的最终目标。
 
-不搬入其完整容器、IDL/Hertz/Wire或每层接口体系；参考文件允许不新增单测的规则不替代本项目财务/真实事务验收。M0及P04已通过纯计算、CLI和Service的依赖/测试检查；Store和系统边界仍须实际实现和验证。
+不搬入其完整容器、IDL/Hertz/Wire或每层接口体系；参考文件允许不新增单测的规则不替代本项目财务/真实事务验收。M0及P04–P05已通过纯计算、CLI、Service和真实MySQL检查；Store没有调用金融计算，显式维护仍由Service生成投影。HTTP及后续系统边界仍须实际实现和验证。

@@ -1,0 +1,68 @@
+package service
+
+import (
+	"context"
+	"time"
+
+	"github.com/everfid-ever/pnl-engine/internal/pnl"
+)
+
+// ProjectionStorage is the explicit maintenance boundary. It reads immutable
+// inputs under the account lock even when existing projection rows are damaged.
+// Only derived rows/rules change; data_version and all input records stay intact.
+type ProjectionStorage interface {
+	RebuildProjection(context.Context, string, string, func(Snapshot) (pnl.Projection, error)) (WriteResult, error)
+}
+
+func (s *Service) RebuildProjection(ctx context.Context, id string) (WriteResult, error) {
+	if err := ctx.Err(); err != nil {
+		return WriteResult{}, err
+	}
+	if err := checkAccount(id); err != nil {
+		return WriteResult{}, err
+	}
+	storage, ok := s.storage.(ProjectionStorage)
+	if !ok {
+		return WriteResult{}, problem("UNAVAILABLE", "REBUILD_UNSUPPORTED", "", "")
+	}
+	now, err := s.clock()
+	if err != nil {
+		return WriteResult{}, err
+	}
+	result, err := storage.RebuildProjection(ctx, id, s.rulesVersion, func(snap Snapshot) (pnl.Projection, error) {
+		if snap.Account.ID != id {
+			return pnl.Projection{}, problem("INTERNAL_ERROR", "INVALID_SNAPSHOT", "account_id", "")
+		}
+		if err := ctx.Err(); err != nil {
+			return pnl.Projection{}, err
+		}
+		events, prices := rawInput(snap, nil, nil)
+		projection, err := s.engine.Project(events, prices, acceptedTime(now, snap), s.limits.ProjectionRowsPerAccount)
+		if err != nil {
+			return pnl.Projection{}, classify(err)
+		}
+		if err := ctx.Err(); err != nil {
+			return pnl.Projection{}, err
+		}
+		return projection, nil
+	})
+	return result, classify(err)
+}
+
+// No clock reads in callbacks: a waiting request may see a newer accepted input.
+func acceptedTime(now time.Time, snap Snapshot) time.Time {
+	if snap.Account.CreatedAt.After(now) {
+		now = snap.Account.CreatedAt
+	}
+	for _, r := range snap.Events {
+		if r.CreatedAt.After(now) {
+			now = r.CreatedAt
+		}
+	}
+	for _, r := range snap.Prices {
+		if r.CreatedAt.After(now) {
+			now = r.CreatedAt
+		}
+	}
+	return now.UTC()
+}
