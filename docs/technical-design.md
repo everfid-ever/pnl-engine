@@ -1,6 +1,6 @@
 # pnl-engine 技术方案
 
-版本：v0.3 · 日期：2026-12-10 · 状态：M0已实现；M1–M4待实现
+版本：v0.3 · 日期：2026-12-10 · 状态：M0及M1/P04已实现；P05及后续待实现
 
 ## 1. 目标与阶段
 
@@ -73,6 +73,8 @@ MySQL草案见[schema.sql](schema.sql)。M1共有五张业务表：accounts、ev
 
 asset_pnl.state和trade_pnl.state保存计算所需的完整Decimal字符串、选价时间与来源、缺价原因及累计字段；state必须有固定版本化结构，不是任意map堆放业务。展示列只为读取方便。所有用于下次计算的内部值从未舍入state恢复；不能读取展示列反推内部成本或累计值。
 
+P04的pnl.AssetState/TradeState为schema version 1，JSON数值使用完整Decimal字符串；Store只序列化State及用String写展示列，不能把整行Decimal的显示JSON当作内部状态。快照只需返回结果头部From/Through用于当前参考查询；P05可从同一RR事务的结果表初始边界读取头部，缺失/损坏结果不能伪装为无事件。
+
 JSON状态的最小字段：
 
 - 资产：quantity、value_usdt、mark_at、cum_external_in/out_amount、cum_external_in/out_value、issues。
@@ -83,7 +85,7 @@ JSON状态的最小字段：
 
 ## 5. 同步写入与发布
 
-M1的Storage.Update管理账户锁与事务。Service回调合并候选修订、规范化去重、验证真实余额、计算受影响结果，并返回Change：追加输入、替换/删除受影响结果行、目标版本及规则版本。Store只持久化该Change。
+P04已实现Service和消费方Storage契约，见[P04报告](p04-report.md)；当前没有MySQL实现。M1的Storage.Update管理账户锁与事务。Service回调合并候选修订、规范化去重、验证真实余额、计算受影响结果，并返回Change：追加输入、替换/删除受影响结果行、目标版本及规则版本。Store只持久化该Change。
 
 ```mermaid
 sequenceDiagram
@@ -108,7 +110,7 @@ sequenceDiagram
     end
 ```
 
-回调只做内存运算，不能联网、嵌套事务或写Kafka。提交完成前不回成功；已提交但响应丢失依靠稳定输入身份重试。M1完整重算是正确性基准，M2改为从受影响日之前的有效检查点重算尾部。
+回调只做内存运算，不能联网、嵌套事务或写Kafka。读用例在一致快照返回后捕获一次时钟；写用例在入口捕获一次，新输入据此校验，候选回放上界结合锁定快照已接收时间，避免等待锁时把已接收记录误判为未来。完整结果默认最多100000行，生成前检查预算，失败不产生Change。提交完成前不回成功；已提交但响应丢失依靠稳定输入身份重试。M1完整重算是正确性基准，M2改为从受影响日之前的有效检查点重算尾部。
 
 同一规则下发布完成时projected_data_version=data_version。规则变更须在启动/维护步骤完成全部相关结果重建后才就绪，不提供混合规则结果；可以使用临时工作文件或事务内替换，不先建通用任务平台。
 

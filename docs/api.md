@@ -69,7 +69,7 @@ issues统一为`{asset,at,reason}`，reason仅MISSING_PRICE/STALE_PRICE。查不
 | 503 | UNAVAILABLE | 依赖/当前规则发布不可用 |
 | 500 | INTERNAL_ERROR | 未预期内部错误 |
 
-VALIDATION_FAILED.reason：UNSUPPORTED_ASSET、UNSUPPORTED_SYMBOL、INVALID_FEE、INVALID_BASIS、INVALID_OPENING、INSUFFICIENT_BALANCE、MISSING_HISTORICAL_PRICE、AMBIGUOUS_EVENT_ORDER、INVALID_DATE_RANGE、BEFORE_ANALYSIS_START、NO_EVENTS、NO_COMPLETE_DAYS、INVALID_AT、INVALID_PRICE、PRECISION_EXCEEDED、DUPLICATE_BATCH_ID。例如价格字符串不可解析为普通小数是400，合法小数<=0是422 INVALID_PRICE。
+VALIDATION_FAILED.reason：UNSUPPORTED_ASSET、UNSUPPORTED_SYMBOL、INVALID_FEE、INVALID_BASIS、INVALID_OPENING、INSUFFICIENT_BALANCE、MISSING_HISTORICAL_PRICE、AMBIGUOUS_EVENT_ORDER、INVALID_DATE_RANGE、BEFORE_ANALYSIS_START、NO_EVENTS、NO_COMPLETE_DAYS、INVALID_AT、INVALID_PRICE、PRECISION_EXCEEDED、DUPLICATE_BATCH_ID、INVALID_EVENT、INVALID_QUOTE_AMOUNT。例如价格字符串不可解析为普通小数是400，合法小数<=0是422 INVALID_PRICE。
 
 ## 3. 账户与配置
 
@@ -85,7 +85,7 @@ VALIDATION_FAILED.reason：UNSUPPORTED_ASSET、UNSUPPORTED_SYMBOL、INVALID_FEE�
 
 返回stage、capabilities、valuation_asset=USDT、rules_version、rate_method、assets、symbols、估值策略及limits。assets包含asset/quantity_scale；symbols包含symbol/base/quote/price_scale/settlement_scale。M1默认USDT18、BTC8、ETH8，BASE-USDT价格/结算8位。
 
-默认limits：accounts100/assets100/events_per_batch500/prices_per_batch1000/body_bytes2097152/event_records_per_account10000/price_records_per_account100000/query_days366。价格年龄普通/入账300秒、日边界900秒。配置变更影响输入兼容性时，重建/验证完成前readyz不可就绪。
+默认limits：accounts100/assets100/events_per_batch500/prices_per_batch1000/body_bytes2097152/event_records_per_account10000/price_records_per_account100000/query_days366/projection_rows_per_account100000。投影限额包含两类结果及初始UTC边界，不以366日查询上限截断输入历史；超限为422 LIMIT_EXCEEDED、reason=PROJECTION_ROWS。价格年龄普通/入账300秒、日边界900秒。配置变更影响输入兼容性时，重建/验证完成前readyz不可就绪。
 
 ## 4. 输入接口
 

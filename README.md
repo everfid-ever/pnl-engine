@@ -2,7 +2,7 @@
 
 用Go实现现货资产与交易PNL分析，最终业务口径和工程能力与Zeng文档对齐。
 
-已完成M0（P00–P03）：纯计算核心、固定样例、离线replay CLI及阶段检查。M1–M4尚未完成；数据库、HTTP、Web、CSV和实时能力按后续阶段推进，阶段简化不删除最终目标。
+已完成M0（P00–P03）：纯计算核心、固定样例、离线replay CLI及阶段检查。M1/P04的Service、存储契约和候选结果生成已完成，见[P04报告](docs/p04-report.md)；数据库、HTTP、Web、CSV和实时能力按后续阶段推进，阶段简化不删除最终目标。
 
 ## 运行M0
 
@@ -32,7 +32,7 @@ go vet ./...
 go build -o bin/pnl-cli ./cmd/pnl-cli
 ```
 
-实际覆盖和未完成范围见[M0实现报告](docs/m0-report.md)。上述测试不包含尚未建立的MySQL/HTTP/系统验收。
+实际覆盖和未完成范围见[M0实现报告](docs/m0-report.md)。Service用例和新的结果状态检查见[P04报告](docs/p04-report.md)。上述测试不包含尚未建立的MySQL/HTTP/系统验收。
 
 ## 文档
 
@@ -44,6 +44,7 @@ go build -o bin/pnl-cli ./cmd/pnl-cli
 - [验收标准](docs/acceptance-criteria.md)
 - [实现路径](docs/implementation-plan.md)
 - [M0实现报告](docs/m0-report.md)
+- [P04实现报告与存储契约](docs/p04-report.md)
 - [全局实现规范](docs/Agents.md)
 - [设计审查与调整记录](docs/design-review.md)
 

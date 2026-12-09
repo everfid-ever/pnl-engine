@@ -1,10 +1,10 @@
 # pnl-engine 实现路径
 
-版本：v0.3 · 日期：2026-12-10 · 状态：P00–P03完成；P04–P15待实施
+版本：v0.3 · 日期：2026-12-10 · 状态：P00–P04完成；P05–P15待实施
 
 ## 1. 最终目标和起点
 
-当前已具备Go工程、纯计算核心、固定样例和offline replay CLI；M0报告见[m0-report.md](m0-report.md)，数据库和HTTP尚未实现。[对齐基线](zeng-alignment.md)约束最终交付，[需求](requirements.md)定义业务，[验收](acceptance-criteria.md)Z01–Z40定义通过证据。本文不把阶段演示当作最终完成，不再以三表/11操作/旧32项限定项目。
+当前已具备Go工程、纯计算核心、固定样例和offline replay CLI；M0报告见[m0-report.md](m0-report.md)，P04 Service及候选结果计算也已完成，见[p04-report.md](p04-report.md)，数据库和HTTP尚未实现。[对齐基线](zeng-alignment.md)约束最终交付，[需求](requirements.md)定义业务，[验收](acceptance-criteria.md)Z01–Z40定义通过证据。本文不把阶段演示当作最终完成，不再以三表/11操作/旧32项限定项目。
 
 Go分层、具体函数与手工构造贯穿所有阶段；外部组件按当前步骤需要加入。实现文件名可随实际代码量合并，职责和口径不可悄悄改变。以下每步均先验证行为再推进，不先建整棵空目录。
 
@@ -57,13 +57,13 @@ flowchart TD
 
 ## 4. M1：完整业务闭环
 
-### P04 Service用例与契约
+### P04 Service用例与契约（DONE）
 
-建立internal/service/{service,storage,import,query,projection}.go。定义Storage Snapshot/Update、账户创建/列表和实际消费的契约；注入不可变Rules与时钟。规范化、SHA-256内容哈希、幂等、修订、批内身份、保护限额归Service；pnl统一金融规则。
+已建立internal/service/{service,storage,canonical,import,query}.go；结果金融计算由internal/pnl/projection.go承担。定义Storage Snapshot/Update、账户创建/列表和实际消费的契约；注入不可变Rules与时钟。规范化、SHA-256内容哈希、幂等、修订、批内身份、保护限额归Service；pnl统一金融规则。
 
 Update回调从锁定Snapshot生成输入追加和受影响结果Change；只做确定性内存处理。内存Storage仅为用例测试，不模拟SQL隔离证据。
 
-**完成条件：** Z18/Z19、Z23用例部分通过；无HTTP/SQL事务对象泄漏，无Service→具体Store依赖。
+**完成条件：** Z18/Z19、Z23用例部分通过；无HTTP/SQL事务对象泄漏，无Service→具体Store依赖。已满足，证据及六组canonical-v1金样例见P04报告；真实事务留P05验证。
 
 ### P05 MySQL与原子发布
 
@@ -145,7 +145,7 @@ CSV规范：UTF-8，可选仅文件开头BOM；事件表头`event_id,revision,ty
 
 ## 8. 检查命令与报告
 
-M0已执行的命令和结果见阶段报告；以下检查按实际存在的包运行，Service/Store尚未建立，不应直接执行对应包命令：
+M0已执行的命令和结果见阶段报告；以下检查按实际存在的包运行，Service已建立，Store尚未建立，不应直接执行Store包命令：
 
 ```bash
 go test ./internal/pnl/... ./internal/service/...

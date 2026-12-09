@@ -1,0 +1,35 @@
+{
+  "format": "pnl-input-v1",
+  "cases": [
+    {
+      "name": "opening",
+      "canonical": "{\"format\":\"pnl-input-v1\",\"kind\":\"event\",\"account_id\":\"demo\",\"event_id\":\"opening\",\"revision\":1,\"type\":\"OPENING\",\"occurred_at\":\"2026-12-08T09:00:00Z\",\"sequence\":\"7\",\"payload\":{\"holdings\":[{\"asset\":\"BTC\",\"quantity\":\"0.5\",\"basis_mode\":\"PROVIDED\",\"total_cost_usdt\":\"50\"},{\"asset\":\"USDT\",\"quantity\":\"101\",\"basis_mode\":\"PROVIDED\",\"total_cost_usdt\":\"101\"}]}}",
+      "sha256": "d7d522defa46e676907aa244ae0bbd7836da5072197a4e93229e1c8b079efaaf"
+    },
+    {
+      "name": "trade",
+      "canonical": "{\"format\":\"pnl-input-v1\",\"kind\":\"event\",\"account_id\":\"demo\",\"event_id\":\"buy\",\"revision\":1,\"type\":\"TRADE\",\"occurred_at\":\"2026-12-08T10:00:00Z\",\"sequence\":\"2\",\"payload\":{\"symbol\":\"BTC-USDT\",\"side\":\"BUY\",\"quantity\":\"1\",\"price\":\"100\",\"quote_amount\":\"100\",\"fee_asset\":\"USDT\",\"fee_amount\":\"1\",\"fee_category\":\"STANDARD\"}}",
+      "sha256": "076fbf6d03d994fd41989f9059390efd0655c733b46551f4326e559dc76a9dc5"
+    },
+    {
+      "name": "transfer",
+      "canonical": "{\"format\":\"pnl-input-v1\",\"kind\":\"event\",\"account_id\":\"demo\",\"event_id\":\"transfer\",\"revision\":1,\"type\":\"TRANSFER_OUT\",\"occurred_at\":\"2026-12-08T11:00:00Z\",\"sequence\":\"1\",\"payload\":{\"asset\":\"BTC\",\"quantity\":\"0.25\",\"basis_mode\":\"REBASE_AT_MARK\"}}",
+      "sha256": "ac4112b60910661f313c5100f5519e0259f9c2705d3ff44dbf07e0baee4ce493"
+    },
+    {
+      "name": "void",
+      "canonical": "{\"format\":\"pnl-input-v1\",\"kind\":\"event\",\"account_id\":\"demo\",\"event_id\":\"buy\",\"revision\":2,\"type\":\"VOID\"}",
+      "sha256": "451b3402f8442d642cae94866f4489307ec9d273974b2d7ff225b6d5d6baebe3"
+    },
+    {
+      "name": "price",
+      "canonical": "{\"format\":\"pnl-input-v1\",\"kind\":\"price\",\"account_id\":\"demo\",\"asset\":\"BTC\",\"observed_at\":\"2026-12-08T10:00:00Z\",\"revision\":1,\"voided\":false,\"price_usdt\":\"100\"}",
+      "sha256": "eb9b9aa803a5400c4630afa00c28e1bb4ad3926f609bdb7a353369bf4830bff7"
+    },
+    {
+      "name": "price-void",
+      "canonical": "{\"format\":\"pnl-input-v1\",\"kind\":\"price\",\"account_id\":\"demo\",\"asset\":\"BTC\",\"observed_at\":\"2026-12-08T10:00:00Z\",\"revision\":2,\"voided\":true}",
+      "sha256": "53925e1553efabf220797ba1dde34cd682db16407ec517d6fc79480696f78ca6"
+    }
+  ]
+}

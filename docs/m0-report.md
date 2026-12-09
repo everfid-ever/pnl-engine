@@ -2,6 +2,8 @@
 
 日期：2026-12-10 · 需求/设计基线：v0.3 · rules_version：zeng-pnl-v1
 
+本文保留M0实施时的范围和证据。后续P04已完成，当前状态见[P04报告](p04-report.md)。
+
 ## 1. 阶段结果
 
 P00–P03已实现：Go工程、独立fixture、Decimal与领域类型、修订选择/顺序、真实余额、历史价格、账户/资产PNL、周期交易聚合、收益率、ROI、摊薄成本、BTC基准、占比和offline replay CLI。
@@ -62,4 +64,4 @@ G的独立expected还检查BTC资产PNL110、USDT−101、账户9及累计率9/1
 
 本报告是M0阶段记录，不将Z01–Z40全部标为PASS。来源覆盖的最终签收、MySQL事务、HTTP/CSV/Web、增量、实时、数仓、多来源/多实例、负载和恢复仍未验证。Z15第三币、D05及M2多币对尚未实施。
 
-下一步为P04：Service、最小Storage契约、规范化/幂等和候选输入Change；随后P05真实MySQL五表与原子发布。现有纯计算器和fixture作为后续参考结果，不能在SQL、HTTP或Consumer里复制金融公式。
+本报告形成时下一步为P04；现P04已完成，下一步为P05真实MySQL五表与原子发布。现有纯计算器和fixture作为后续参考结果，不能在SQL、HTTP或Consumer里复制金融公式。

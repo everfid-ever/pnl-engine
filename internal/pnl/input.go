@@ -12,7 +12,7 @@ import (
 func (e *Engine) effective(input Input) ([]Event, map[string][]Price, error) {
 	events := make(map[string]map[uint32]Event)
 	for _, event := range input.Events {
-		if err := e.validateEvent(event, input.Now); err != nil {
+		if err := e.ValidateEvent(event, input.Now); err != nil {
 			return nil, nil, err
 		}
 		if event.Type == TradeEvent && event.Trade.FeeCategory == "" {
@@ -62,14 +62,8 @@ func (e *Engine) effective(input Input) ([]Event, map[string][]Price, error) {
 	}
 	histories := make(map[priceKey]map[uint32]Price)
 	for _, price := range input.Prices {
-		if _, ok := e.rules.Assets[price.Asset]; !ok || price.Asset == "USDT" {
-			return nil, nil, invalid("UNSUPPORTED_ASSET", "", price.Asset)
-		}
-		if price.Revision == 0 || !validTime(price.ObservedAt, input.Now) {
-			return nil, nil, invalid("INVALID_PRICE", "", price.Asset)
-		}
-		if (price.Voided && price.Value != nil) || (!price.Voided && (price.Value == nil || price.Value.Sign() <= 0 || !businessNumber(*price.Value, 18))) {
-			return nil, nil, invalid("INVALID_PRICE", "", price.Asset)
+		if err := e.ValidatePrice(price, input.Now); err != nil {
+			return nil, nil, err
 		}
 		key := priceKey{price.Asset, price.ObservedAt.UTC()}
 		if histories[key] == nil {
@@ -134,7 +128,8 @@ func (e *Engine) validateHolding(h Holding, id string) error {
 	return nil
 }
 
-func (e *Engine) validateEvent(event Event, now time.Time) error {
+// ValidateEvent checks one record's semantics. History/solvency are checked by Project.
+func (e *Engine) ValidateEvent(event Event, now time.Time) error {
 	if !eventSyntax.MatchString(event.ID) || event.Revision == 0 {
 		return invalid("INVALID_EVENT", event.ID, "identity")
 	}
@@ -202,6 +197,20 @@ func (e *Engine) validateEvent(event Event, now time.Time) error {
 		}
 	default:
 		return invalid("INVALID_EVENT", event.ID, "type")
+	}
+	return nil
+}
+
+// ValidatePrice checks a record without requiring events or a query period.
+func (e *Engine) ValidatePrice(price Price, now time.Time) error {
+	if _, ok := e.rules.Assets[price.Asset]; !ok || price.Asset == "USDT" {
+		return invalid("UNSUPPORTED_ASSET", "", price.Asset)
+	}
+	if price.Revision == 0 || !validTime(price.ObservedAt, now) {
+		return invalid("INVALID_PRICE", "", price.Asset)
+	}
+	if (price.Voided && price.Value != nil) || (!price.Voided && (price.Value == nil || price.Value.Sign() <= 0 || !businessNumber(*price.Value, 18))) {
+		return invalid("INVALID_PRICE", "", price.Asset)
 	}
 	return nil
 }
