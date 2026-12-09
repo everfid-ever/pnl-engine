@@ -1,10 +1,10 @@
 # pnl-engine 实现路径
 
-版本：v0.3 · 日期：2026-12-10 · 状态：所有步骤TODO
+版本：v0.3 · 日期：2026-12-10 · 状态：P00–P03完成；P04–P15待实施
 
 ## 1. 最终目标和起点
 
-当前只有设计资料，尚无go.mod、代码或数据库。[对齐基线](zeng-alignment.md)约束最终交付，[需求](requirements.md)定义业务，[验收](acceptance-criteria.md)Z01–Z40定义通过证据。本文不把阶段演示当作最终完成，不再以三表/11操作/旧32项限定项目。
+当前已具备Go工程、纯计算核心、固定样例和offline replay CLI；M0报告见[m0-report.md](m0-report.md)，数据库和HTTP尚未实现。[对齐基线](zeng-alignment.md)约束最终交付，[需求](requirements.md)定义业务，[验收](acceptance-criteria.md)Z01–Z40定义通过证据。本文不把阶段演示当作最终完成，不再以三表/11操作/旧32项限定项目。
 
 Go分层、具体函数与手工构造贯穿所有阶段；外部组件按当前步骤需要加入。实现文件名可随实际代码量合并，职责和口径不可悄悄改变。以下每步均先验证行为再推进，不先建整棵空目录。
 
@@ -21,7 +21,7 @@ flowchart TD
 
 | 阶段 | 步骤 | 门槛 |
 |---|---|---|
-| M0 | P00–P03 | 原文口径计算、两个模型区分、独立预期通过 |
+| M0（已完成） | P00–P03 | 原文口径计算、两个模型区分、独立预期通过；证据见M0报告 |
 | M1 | P04–P07 | BASE/USDT完整指标、真实事务与结果、14 REST、CLI/Web可复现 |
 | M2 | P08–P10 | D05关闭，多计价币/费用、增量与全回放一致 |
 | M3 | P11–P13 | 实时/通知/读模型/历史批处理实际通过 |
@@ -29,7 +29,7 @@ flowchart TD
 
 ## 3. M0：先验证业务口径
 
-### P00 工程与来源样例
+### P00 工程与来源样例（DONE）
 
 阅读全局规范和来源决策，建立module path、go.mod/go.sum、锁定工具链/依赖；只引入当步需要的库。建立testdata/g和独立算例，记录A/D/Z来源映射、固定时钟与未舍入预期。
 
@@ -37,19 +37,19 @@ flowchart TD
 
 **完成条件：** 工程编译、样例格式可读、Z01和相关独立手算核对；不宣称应用测试通过。
 
-### P01 Decimal和领域类型
+### P01 Decimal和领域类型（DONE）
 
 落点internal/pnl/{decimal,types,rules}.go。实现80位HalfEven、输入范围/精度、错误条件、输出格式；明确定义可变Decimal的复制边界。领域类型区分真实余额、资产边界、交易累计、查询聚合和比率，不再用一个Position结构承担所有模型。
 
 **完成条件：** Z24数值部分通过，循环小数/极小量/全扣无残留；任何显示量化结果不会反馈到内部状态。
 
-### P02 有效输入、余额与估值
+### P02 有效输入、余额与估值（DONE）
 
 落点internal/pnl/{revisions,order,balance,price}.go。先选最高修订再排除撤销，数字sequence排序，回放各实际资产变化与手续费；实现事件<边界、价格<=边界、价格年龄、零仓与缺价。
 
 **完成条件：** Z04/Z05输入基础、Z16/Z17、Z18有效选择部分通过；余额校验与统计holding明确分开。
 
-### P03 两种PNL及完整指标
+### P03 两种PNL及完整指标（DONE）
 
 落点internal/pnl/{asset,trade,returns,allocation,benchmark}.go和cmd/pnl-cli的offline replay。实现需求公式、周期期初、交易费用独立扣减、ROI/摊薄、日收益链接、BTC基准及占比。
 
@@ -145,7 +145,7 @@ CSV规范：UTF-8，可选仅文件开头BOM；事件表头`event_id,revision,ty
 
 ## 8. 检查命令与报告
 
-以下是建立相应代码后的目标命令，当前没有执行结果：
+M0已执行的命令和结果见阶段报告；以下检查按实际存在的包运行，Service/Store尚未建立，不应直接执行对应包命令：
 
 ```bash
 go test ./internal/pnl/... ./internal/service/...

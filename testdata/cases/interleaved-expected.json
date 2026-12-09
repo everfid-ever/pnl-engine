@@ -1,0 +1,14 @@
+{
+  "summary": {
+    "pnl_usdt": "30"
+  },
+  "trades": [
+    {
+      "average_buy_price_usdt": "150",
+      "holding_base_amount": "1",
+      "closing_pnl_usdt": "-30",
+      "unrealized_pnl_usdt": "60",
+      "total_pnl_usdt": "30"
+    }
+  ]
+}

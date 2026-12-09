@@ -1,0 +1,65 @@
+{
+  "now": "2026-12-09T12:00:00Z",
+  "from_date": "2026-12-08",
+  "to_date": "2026-12-09",
+  "at": "2026-12-08T23:59:01Z",
+  "events": [
+    {
+      "event_id": "opening-1",
+      "revision": 1,
+      "type": "OPENING",
+      "occurred_at": "2026-12-08T09:00:00Z",
+      "sequence": "1",
+      "payload": {
+        "holdings": [
+          {
+            "asset": "USDT",
+            "quantity": "200",
+            "basis_mode": "PROVIDED",
+            "total_cost_usdt": "200"
+          }
+        ]
+      }
+    },
+    {
+      "event_id": "buy",
+      "revision": 1,
+      "type": "TRADE",
+      "occurred_at": "2026-12-08T10:00:00Z",
+      "sequence": "1",
+      "payload": {
+        "symbol": "BTC-USDT",
+        "side": "BUY",
+        "quantity": "1",
+        "price": "100",
+        "quote_amount": "100",
+        "fee_asset": "USDT",
+        "fee_amount": "2"
+      }
+    },
+    {
+      "event_id": "sell",
+      "revision": 1,
+      "type": "TRADE",
+      "occurred_at": "2026-12-08T11:00:00Z",
+      "sequence": "1",
+      "payload": {
+        "symbol": "BTC-USDT",
+        "side": "SELL",
+        "quantity": "0.5",
+        "price": "120",
+        "quote_amount": "60",
+        "fee_asset": "USDT",
+        "fee_amount": "1"
+      }
+    }
+  ],
+  "prices": [
+    {
+      "asset": "BTC",
+      "observed_at": "2026-12-08T23:59:00Z",
+      "revision": 1,
+      "price_usdt": "120"
+    }
+  ]
+}

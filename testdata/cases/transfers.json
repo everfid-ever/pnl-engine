@@ -1,0 +1,46 @@
+{
+  "now": "2026-12-09T12:00:00Z",
+  "from_date": "2026-12-08",
+  "to_date": "2026-12-09",
+  "at": "2026-12-08T23:59:01Z",
+  "events": [
+    {
+      "event_id": "deposit",
+      "revision": 1,
+      "type": "TRANSFER_IN",
+      "occurred_at": "2026-12-08T10:00:00Z",
+      "sequence": "1",
+      "payload": {
+        "asset": "BTC",
+        "quantity": "1",
+        "basis_mode": "REBASE_AT_MARK"
+      }
+    },
+    {
+      "event_id": "withdraw",
+      "revision": 1,
+      "type": "TRANSFER_OUT",
+      "occurred_at": "2026-12-08T12:00:00Z",
+      "sequence": "1",
+      "payload": {
+        "asset": "BTC",
+        "quantity": "1",
+        "basis_mode": "REBASE_AT_MARK"
+      }
+    }
+  ],
+  "prices": [
+    {
+      "asset": "BTC",
+      "observed_at": "2026-12-08T10:00:00Z",
+      "revision": 1,
+      "price_usdt": "100"
+    },
+    {
+      "asset": "BTC",
+      "observed_at": "2026-12-08T12:00:00Z",
+      "revision": 1,
+      "price_usdt": "110"
+    }
+  ]
+}

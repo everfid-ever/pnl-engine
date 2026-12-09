@@ -1,0 +1,33 @@
+{
+  "positions": {
+    "equity_usdt": "115",
+    "items": [
+      {
+        "asset": "BTC",
+        "quantity": "1"
+      },
+      {
+        "asset": "ETH",
+        "quantity": "0"
+      },
+      {
+        "asset": "USDT",
+        "quantity": "5"
+      }
+    ]
+  },
+  "summary": {
+    "pnl_usdt": "14",
+    "cumulative_pnl_rate": "0.138613861386138614"
+  },
+  "trades": [
+    {
+      "total_buy_value_usdt": "95",
+      "closing_pnl_usdt": "-1",
+      "unrealized_pnl_usdt": "15",
+      "total_pnl_usdt": "14",
+      "roi": "0.147368421052631579",
+      "diluted_cost_usdt": "95"
+    }
+  ]
+}

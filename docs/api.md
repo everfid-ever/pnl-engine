@@ -201,4 +201,4 @@ M3启用WebSocket，query.account_id必填，URL中不得包含Token。非浏览
 
 把trade-2以revision=2改为价/金额95，其他不变：现金5、权益115、资产PNL=14；交易closing=−1、U=15、total=14、ROI=14/95、diluted_cost=95，账户版本3。旧版C=96/U=14的示例撤销。
 
-这只是独立预期，尚无应用验证。CSV和页面必须复现相同模型与版本，不在浏览器重写公式。
+这些金额已由M0离线CLI及独立expected字段验证；尚无HTTP、CSV或页面端到端验证。CSV和页面必须复现相同模型与版本，不在浏览器重写公式。

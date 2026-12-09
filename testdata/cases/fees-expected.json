@@ -1,0 +1,14 @@
+{
+  "summary": {
+    "pnl_usdt": "17"
+  },
+  "trades": [
+    {
+      "total_buy_value_usdt": "100",
+      "total_fee_value_usdt": "3",
+      "closing_pnl_usdt": "7",
+      "unrealized_pnl_usdt": "10",
+      "total_pnl_usdt": "17"
+    }
+  ]
+}

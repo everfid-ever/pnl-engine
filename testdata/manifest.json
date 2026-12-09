@@ -1,0 +1,45 @@
+{
+  "fixed_clock": "2026-12-09T12:00:00Z",
+  "expected_policy": "named-field subset; omitted fields are not coverage",
+  "fixtures": [
+    {
+      "input": "g/input.json",
+      "expected": "g/expected.json",
+      "acceptance": [
+        "Z03",
+        "Z07",
+        "Z08",
+        "Z10",
+        "Z13"
+      ]
+    },
+    {
+      "input": "g/corrected.json",
+      "expected": "g/corrected-expected.json",
+      "acceptance": [
+        "Z18"
+      ]
+    },
+    {
+      "input": "cases/fees.json",
+      "expected": "cases/fees-expected.json",
+      "acceptance": [
+        "Z03"
+      ]
+    },
+    {
+      "input": "cases/interleaved.json",
+      "expected": "cases/interleaved-expected.json",
+      "acceptance": [
+        "Z02"
+      ]
+    },
+    {
+      "input": "cases/transfers.json",
+      "expected": "cases/transfers-expected.json",
+      "acceptance": [
+        "Z04"
+      ]
+    }
+  ]
+}

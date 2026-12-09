@@ -1,0 +1,14 @@
+{
+  "rules_version": "zeng-pnl-v1",
+  "assets": {
+    "USDT": {"quantity_scale": 18},
+    "BTC": {"quantity_scale": 8},
+    "ETH": {"quantity_scale": 8}
+  },
+  "symbols": {
+    "BTC-USDT": {"base": "BTC", "quote": "USDT", "price_scale": 8, "settlement_scale": 8},
+    "ETH-USDT": {"base": "ETH", "quote": "USDT", "price_scale": 8, "settlement_scale": 8}
+  },
+  "price_max_age_seconds": 300,
+  "daily_price_max_age_seconds": 900
+}
