@@ -1,0 +1,204 @@
+# pnl-engine 接口文档
+
+版本：v0.3 · 日期：2026-12-10 · 状态：待实现；替代v0.2
+
+业务定义见[需求](requirements.md)，来源决策见[对齐基线](zeng-alignment.md)。当前无已上线接口。接口名和JSON结构是本项目补充，指标含义受对齐基线约束。
+
+## 1. 操作清单与阶段
+
+基础路径`/api/v1`。M1为14个REST操作，M3增加1个WebSocket升级入口；不能继续按旧“11接口即完成”验收。
+
+| ID | 方法及路径 | 用途 | 阶段 |
+|---|---|---|---|
+| API-01 | POST /accounts | 创建账户 | M1 |
+| API-02 | GET /accounts | 账户列表 | M1 |
+| API-03 | GET /config | 资产、币对、规则和阶段能力 | M1 |
+| API-04 | POST /accounts/{id}/events | 事件及完整修订 | M1 |
+| API-05 | GET /accounts/{id}/events | 输入/修订历史 | M1 |
+| API-06 | POST /accounts/{id}/prices | 价格及修订 | M1 |
+| API-07 | GET /accounts/{id}/positions | 实际持仓与市值 | M1 |
+| API-08 | GET /accounts/{id}/summary | 账户资产期间金额与收益率 | M1 |
+| API-09 | GET /accounts/{id}/daily | 账户/资产每日金额与收益率 | M1 |
+| API-10 | GET /healthz，根路径 | 存活 | M1 |
+| API-11 | GET /readyz，根路径 | 已启用依赖、迁移和规则就绪 | M1 |
+| API-12 | GET /accounts/{id}/trade-pnl | 币对/基础资产/全部币对交易统计 | M1/M2 |
+| API-13 | GET /accounts/{id}/allocation | 资产占比 | M1 |
+| API-14 | GET /accounts/{id}/benchmark/btc | BTC同期基准 | M1 |
+| API-15 | GET /stream，WebSocket升级 | 提交后版本通知 | M3 |
+
+## 2. 通用协议
+
+### 2.1 输入类型
+
+- REST业务接口使用Bearer操作员Token；写入Content-Type为application/json。Token、DSN不得出现在日志或配置响应中。
+- 账户ID为1–64位ASCII：字母数字开头，后续字母数字/`_`/`-`。事件ID为1–96位，可增加`._:`，区分大小写。资产为`[A-Z][A-Z0-9]{0,15}`，币对由配置定义base/quote，标准显示为BASE-QUOTE。
+- revision为JSON整数1–4294967295；sequence/data_version为uint64范围的十进制字符串，sequence从1起。超范围在应用边界拒绝，不等待SQL溢出。
+- 金额/价格/数量为普通十进制字符串，最多18位小数、绝对值<10^20，满足资产与币对精度。不接收科学计数法、JSON number、NaN或Infinity。输出金额/比率为字符串或null。
+- 时间RFC3339 UTC、Z结尾、最多微秒，范围1000-01-01至本次请求捕获时钟；日期YYYY-MM-DD。发生时间不能在未来，系统创建时间不参与业务去重。
+- 未知/重复JSON字段、额外顶层JSON值、错误类型、非法null拒绝；未知查询参数同样400。输入格式错误400，合法格式但违反精度/业务约束422。
+
+### 2.2 信封、版本与空值
+
+```json
+{"data":{"added":2,"duplicates":0},"meta":{"request_id":"req-1","data_version":"2","rules_version":"zeng-pnl-v1"}}
+```
+
+```json
+{"error":{"code":"VALIDATION_FAILED","message":"历史估值缺失","details":{"reason":"MISSING_HISTORICAL_PRICE","field":"/events/0/payload/asset","event_id":"in-1"}},"request_id":"req-2"}
+```
+
+响应设置X-Request-ID和Cache-Control:no-store。账户读取/输入返回data_version；金融结果同时返回rules_version、metric_basis及实际业务边界，账户外接口不伪造账户版本。rates均为比率字符串，0.1表示10%。
+
+issues统一为`{asset,at,reason}`，reason仅MISSING_PRICE/STALE_PRICE。查不到价时mark_price_usdt、mark_at均null；陈旧价时这两字段保留最近观测供诊断，market_value等依赖金额为null。零仓位市值0、无需价，非USDT mark字段可null。未知不填0。
+
+### 2.3 状态和错误
+
+| HTTP | code | 情况 |
+|---|---|---|
+| 400 | INVALID_REQUEST | JSON/字段/格式/范围类型错误、错误Content-Type |
+| 401 | UNAUTHORIZED | 认证失败 |
+| 404 | NOT_FOUND | 路由/账户不存在 |
+| 409 | ACCOUNT_EXISTS | 同账户ID不同名称 |
+| 409 | INPUT_CONFLICT | 同身份同修订不同规范内容 |
+| 409 | REVISION_CONFLICT | 新修订跳号或不从1开始 |
+| 409 | DATA_CHANGED | 翻页版本不一致 |
+| 413 | BATCH_TOO_LARGE | 正文/批次数量超限 |
+| 422 | VALIDATION_FAILED | 有效格式的业务约束失败 |
+| 422 | LIMIT_EXCEEDED | 配置保护限额超出 |
+| 503 | FEATURE_UNAVAILABLE | 当前明确声明的阶段尚未启用该操作 |
+| 503 | UNAVAILABLE | 依赖/当前规则发布不可用 |
+| 500 | INTERNAL_ERROR | 未预期内部错误 |
+
+VALIDATION_FAILED.reason：UNSUPPORTED_ASSET、UNSUPPORTED_SYMBOL、INVALID_FEE、INVALID_BASIS、INVALID_OPENING、INSUFFICIENT_BALANCE、MISSING_HISTORICAL_PRICE、AMBIGUOUS_EVENT_ORDER、INVALID_DATE_RANGE、BEFORE_ANALYSIS_START、NO_EVENTS、NO_COMPLETE_DAYS、INVALID_AT、INVALID_PRICE、PRECISION_EXCEEDED、DUPLICATE_BATCH_ID。例如价格字符串不可解析为普通小数是400，合法小数<=0是422 INVALID_PRICE。
+
+## 3. 账户与配置
+
+### API-01 POST /accounts
+
+请求`{"account_id":"demo","name":"演示账户"}`。name去首尾空白后1–128个Unicode码点。初始data_version=0，201；同ID同规范名称重试200，异名409。返回account_id/name/data_version/created_at。暂不提供改名/删除。
+
+### API-02 GET /accounts
+
+返回`{items:[{account_id,name,data_version,created_at}]}`，按account_id排序。M1默认100账户、一次返回；最终上限随M4目标负载锁定，任何调整同步配置与验收。
+
+### API-03 GET /config
+
+返回stage、capabilities、valuation_asset=USDT、rules_version、rate_method、assets、symbols、估值策略及limits。assets包含asset/quantity_scale；symbols包含symbol/base/quote/price_scale/settlement_scale。M1默认USDT18、BTC8、ETH8，BASE-USDT价格/结算8位。
+
+默认limits：accounts100/assets100/events_per_batch500/prices_per_batch1000/body_bytes2097152/event_records_per_account10000/price_records_per_account100000/query_days366。价格年龄普通/入账300秒、日边界900秒。配置变更影响输入兼容性时，重建/验证完成前readyz不可就绪。
+
+## 4. 输入接口
+
+### API-04 POST /accounts/{id}/events
+
+请求`{"events":[...]}`，1–500条、正文<=2MiB。事件公共字段：event_id、revision、type；非VOID还必须有occurred_at、sequence、payload。VOID只允许已有身份的新修订，必须省略其余业务字段。
+
+| type | payload | 规则 |
+|---|---|---|
+| OPENING | holdings数组，每项asset/quantity/basis_mode/total_cost_usdt? | 1–100项、资产不重复、quantity>0；最多一个且最早 |
+| TRANSFER_IN | asset/quantity/basis_mode/total_cost_usdt? | quantity>0，统计买入侧 |
+| TRANSFER_OUT | asset/quantity/basis_mode/total_cost_usdt? | quantity>0，余额足够，统计卖出侧 |
+| TRADE | symbol/side/quantity/price/quote_amount/fee_asset/fee_amount/fee_category? | 已成交结果、全部币种已配置 |
+| VOID | 无 | 先选最高修订再排除，不恢复旧记录 |
+
+basis_mode为PROVIDED或REBASE_AT_MARK。PROVIDED必须给出非负total_cost_usdt，REBASE_AT_MARK必须省略；该字段表示本次统计入/出账的总成本/估值。USDT必须PROVIDED且等于quantity。所有非USDT期初/转入/转出仍需事件时价格，用于资产侧外部流；两种视图分别取值。
+
+TRADE.side为BUY/SELL。quantity/price/quote_amount>0，quote_amount等于quantity×price按结算精度HalfEven所得；fee_amount>=0。M1允许base/USDT费用，M2允许配置资产；fee_category默认STANDARD，可为PT，PT是总费用子集。实际余额扣费用，但不将费用加到交易统计Bv。合并成交各腿与费用后余额不得为负；不以卖出收入必须覆盖全部费用等单腿限制拒绝已有余额足够的真实成交。费用必须有余额与估值。
+
+同批同逻辑身份出现两次为422 DUPLICATE_BATCH_ID。成功同步200，data={added,duplicates}；有新增时一次推进版本并发布相应结果，纯重复不推进。任意失败整批输入/结果/版本回滚。修订可以改类型、时间、sequence和完整payload，不是patch。
+
+```json
+{"events":[{"event_id":"opening-1","revision":1,"type":"OPENING","occurred_at":"2026-12-08T09:00:00Z","sequence":"1","payload":{"holdings":[{"asset":"USDT","quantity":"101","basis_mode":"PROVIDED","total_cost_usdt":"101"}]}},{"event_id":"trade-2","revision":1,"type":"TRADE","occurred_at":"2026-12-08T10:00:00Z","sequence":"1","payload":{"symbol":"BTC-USDT","side":"BUY","quantity":"1","price":"100","quote_amount":"100","fee_asset":"USDT","fee_amount":"1"}}]}
+```
+
+提交未知/超时后原身份、原修订、原内容重试；不要生成新ID。没有通用幂等回执表。
+
+### API-05 GET /accounts/{id}/events
+
+参数event_id?、history=false、page=1、page_size=100（1–500）、data_version?（第二页起必填）。按event_id/revision排序，返回items/total/page/page_size。history=false取各身份最高修订，包含VOID；true包含所有修订。新增字段created_at、该行data_version、is_latest；VOID业务字段返回null。
+
+meta.data_version来自当前一致快照，客户端传入版本不等则409 DATA_CHANGED，不保留服务器分页会话。账户不存在404，event_id无匹配为空。
+
+### API-06 POST /accounts/{id}/prices
+
+请求`{"prices":[{asset,observed_at,revision,price_usdt,voided?}]}`，1–1000条、正文<=2MiB。非USDT已配置资产，价格>0，时间不未来；正常记录voided省略等于false。撤销已有观测用voided=true，并省略price_usdt。
+
+身份为asset/observed_at；先取最高修订再过滤撤销。可同批撤销错误时间、添加正确时间。价格候选集合必须使已有事件的必需估值仍有效，否则422回滚；查询日末缺价本身允许null。成功200返回added/duplicates，与事件共用账户版本。
+
+## 5. 查询范围与实际持仓
+
+日期查询from_date/to_date同时提供或都省略。默认最近30个完整UTC日，默认起点收敛到最早有效事件所在UTC日；显式区间不收敛。from<to，to<=当前UTC日期、最长366日、from不早于分析起点。无有效事件422 NO_EVENTS，无完整日422 NO_COMPLETE_DAYS。
+
+金融查询均返回metric_basis。账户/资产为ZENG_ASSET_CHANGE，交易为ZENG_PERIOD_AGGREGATE；不能让客户端猜测字段属于哪个模型。
+
+### API-07 GET /accounts/{id}/positions
+
+at可选，默认请求捕获时刻。事件<at、价格<=at；显式at未来或早于分析起点422。空账户默认查询返回items=[]、equity_usdt="0"；空账户显式历史at为422 NO_EVENTS。
+
+data={at,equity_usdt,items,issues}；items按asset排序，每项asset/quantity/market_value_usdt/mark_price_usdt/mark_at/valuation_status。valuation_status为COMPLETE/MISSING_PRICE/STALE_PRICE。数量为真实余额，包含费用影响；不再返回旧版移动成本C/R/U/basis字段。需要交易统计使用API-12，不能把两种holding混用。
+
+## 6. 资产金额与收益率
+
+### API-08 GET /accounts/{id}/summary
+
+日期参数遵循第5节。data包含from_date/to_date、start_equity_usdt/end_equity_usdt、external_in_usdt/external_out_usdt、pnl_usdt、cumulative_pnl_rate、rate_method、issues。期间金额按端点与外部流计算，累计比率按完整日序列链接，不能用金额除单个本金替代。
+
+中间日缺价但端点可知时pnl仍可有值，cumulative_pnl_rate为null；端点未知则pnl为null。metric_basis=ZENG_ASSET_CHANGE。
+
+### API-09 GET /accounts/{id}/daily
+
+日期参数同summary，asset可选；省略为账户汇总，提供为该资产。每天一项、不分页。data包含from_date/to_date/asset/items/rate_method。
+
+items字段：date、opening_value_usdt、closing_value_usdt、external_in_usdt、external_out_usdt、pnl_usdt、daily_pnl_rate、cumulative_pnl_rate、issues。累计比率从本次查询from开始链接；不再输出或扣除internal_flow_usdt。无交易日仍估值，未知值为null且曲线断开。
+
+## 7. 交易PNL与附加指标
+
+### API-12 GET /accounts/{id}/trade-pnl
+
+日期参数同第5节，另有asset或symbol，互斥；都省略为全部币对。mode默认period；mode=cumulative时from固定为分析起点，只接受to_date，不能额外提供from_date。M1每个base仅一个USDT币对；M2启用多币对前须关闭D05并更新分配协议及样例。
+
+data包含from_date/to_date/scope/items/totals/issues。items中的每个统计桶有：
+
+| 字段 | 含义 |
+|---|---|
+| asset、symbol | 资产/币对视图的身份，非适用项null |
+| total_buy_base_amount、total_buy_value_usdt | 含一次期初/转入分配的Bq/Bv |
+| total_sell_base_amount、total_sell_value_usdt | 含转出分配的Sq/Sv |
+| average_buy_price_usdt、average_sell_price_usdt | 统计均价，不含费用资本化 |
+| matched_base_amount、holding_base_amount | 公式配对/统计剩余量，不是真实quantity |
+| fee_by_asset、total_fee_value_usdt、pt_fee_value_usdt | 分币种费用与USDT估值，PT是子集 |
+| closing_pnl_usdt、unrealized_pnl_usdt、total_pnl_usdt | 需求第5节公式 |
+| roi、diluted_cost_usdt | 零分母null，摊薄成本可负 |
+| last_price_usdt、issues | 期末估值与原因 |
+
+totals只汇总可相加的USDT金额和费用，roi=总PNL/总Bv，不汇总跨币种数量、均价或各桶ROI。返回metric_basis=ZENG_PERIOD_AGGREGATE、value_basis=QUOTE_CONVERTED；未知任一必要桶会使相关总额null。
+
+### API-13 GET /accounts/{id}/allocation
+
+at规则同positions，data={at,equity_usdt,items,issues}，items为asset/market_value_usdt/ratio。权益>0且全部估值可用时ratio为市值/权益；权益0或未知时ratio=null，不能返回全部0冒充完整占比。
+
+### API-14 GET /accounts/{id}/benchmark/btc
+
+日期参数同第5节，data={from_date,to_date,start_price_usdt,end_price_usdt,btc_return_rate,issues}。使用该账户BTC价格，起始不可用时比率null；不需要账户持有BTC。M1配置必须包含BTC，才能签收该必需指标。
+
+## 8. 健康与实时通知
+
+### API-10 /healthz；API-11 /readyz
+
+根路径，无Token。存活200`{"status":"ok"}`；就绪200`{"status":"ready"}`，依赖/迁移/规则重建未就绪503`{"status":"not_ready"}`。不使用业务信封，不公开秘密。单账户查询缺价不影响全局就绪；尚未启用的阶段组件不被伪装为已就绪。
+
+### API-15 GET /stream
+
+M3启用WebSocket，query.account_id必填，URL中不得包含Token。非浏览器客户端可使用Authorization；浏览器客户端升级后5秒内发送authenticate消息提供Token，仅留内存，不写静态页面、URL或日志。通过认证前不订阅、不下发业务消息；检查允许的Origin，认证失败关闭连接。该协议是本项目补充，不引入用户注册系统。
+
+认证成功先发送当前account/data_version/rules_version，随后推送`{type:"pnl_changed",account_id,data_version,rules_version,affected_from}`。只推送已提交版本；通知可重复，客户端按版本刷新。重连不得假设补齐每条历史通知，先查当前快照再刷新。
+
+## 9. 固定演示预期
+
+固定测试时钟2026-12-09T12:00:00Z。先创建账户，导入BTC10:00价格100、23:59价格110，再导入第4节事件。价格批次版本1、事件批次版本2。
+
+查12月8日至9日：账户流入101、期末110、资产PNL=9、累计日收益率=9/101；BTC资产PNL=110、USDT资产PNL=−101。交易Bq=1/Bv=100/Sq=0/F=1，closing=−1、U=10、total=9、ROI=0.09、diluted_cost=100。持仓BTC实际quantity=1、USDT=0；占比BTC=1。BTC同期基准在另一个样例账户补足查询起点价格，避免改变本例版本计数。
+
+把trade-2以revision=2改为价/金额95，其他不变：现金5、权益115、资产PNL=14；交易closing=−1、U=15、total=14、ROI=14/95、diluted_cost=95，账户版本3。旧版C=96/U=14的示例撤销。
+
+这只是独立预期，尚无应用验证。CSV和页面必须复现相同模型与版本，不在浏览器重写公式。

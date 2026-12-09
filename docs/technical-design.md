@@ -1,0 +1,151 @@
+# pnl-engine 技术方案
+
+版本：v0.3 · 日期：2026-12-10 · 状态：待实现
+
+## 1. 目标与阶段
+
+最终业务和工程能力以[Zeng对齐基线](zeng-alignment.md)为约束，计算口径见[需求](requirements.md)。Go分层继续保持简洁；三表、查询全量回放仅是M0验证手段，不再作为最终架构限制。
+
+| 阶段 | 计算和存储 | 外部能力 |
+|---|---|---|
+| M0 | 纯函数、JSON样例、完整回放参考结果 | 无数据库即可运行 |
+| M1 | MySQL三类输入＋两类结果；先完整计算再原子写入 | 14个REST操作、CLI、Web和完整BASE/USDT指标 |
+| M2 | 累计增量、按日状态、历史更正尾部重算、无变化不增结果 | 多计价币/多币费用；先关闭D05 |
+| M3 | Kafka输入；MySQL发布，Redis/ClickHouse同步；批实时比对 | WebSocket、Spark/Airflow历史链路 |
+| M4 | 多实例共享数据库与消费组，恢复和负载验证 | 多来源、网关/负载均衡、监控与追踪 |
+
+M0/M1限额用于保护初期实现；最终负载目标须在M4之前用实际基准确定。不能把单机演示标为原文能力全部实现。
+
+## 2. 包组织与高内聚边界
+
+```text
+cmd/pnl-engine/      配置、手工构造、HTTP进程生命周期
+cmd/pnl-cli/         离线replay、CSV转换与提交
+internal/pnl/        实际余额、周期交易统计、资产变化、收益率和估值纯计算
+internal/service/    导入/查询/投影更新编排，消费方Storage契约
+internal/store/      MySQL输入与结果、锁、事务和行映射
+internal/httpapi/    路由、DTO、认证和HTTP/WebSocket协议
+internal/stream/     M3开始：Kafka适配、消息转换和提交确认
+internal/readmodel/  M3开始：Redis/ClickHouse适配与同步
+config/              资产、币对、规则与运行配置样本
+migrations/          M1输入/结果迁移；后续版本化演进
+testdata/            独立预期、原文覆盖ID与故障/增量样例
+web/                 页面模板和静态展示
+docs/                活动契约及来源决策
+```
+
+不提前创建M3空包。HTTP/stream/CLI真实输入统一进入Service；pnl不做I/O、不读配置、不取当前时间；Store不调用金融函数。源码依赖httpapi→service→pnl、store→service；Store可用领域数据类型。cmd组装具体实现，不引入Wire、全局Provider或通用Repository框架。
+
+Service可直接持有具体计算函数；Storage小接口定义在service。Snapshot/Change/WriteResult不暴露sql.Tx或HTTP类型。M3只在外部系统边界按实际需要引入接口，不为每个函数复制接口/DTO。
+
+## 3. 计算模型
+
+```mermaid
+flowchart LR
+    I[有效输入与时点] --> B[真实余额回放]
+    I --> A[资产边界与外部流]
+    I --> T[周期交易聚合]
+    A --> R[金额、日收益与累计收益]
+    T --> P[交易PNL、ROI、摊薄成本]
+    B --> V[持仓与资产占比]
+    V --> A
+```
+
+三种结果不能混用：真实quantity扣实际费用；交易holding按统计公式；资产PNL按市值变化扣外部流。不得继续以v0.2的剩余成本C、永久累计R、T/J替代这些结果。
+
+交易输入累计保存原始成交数量/金额、quote换算值、base市场值、分币种费用；查询从周期边界状态与期间累计差构造Bq/Bv/Sq/Sv/F，再按需求计算。M2多币对的期初/充提归属必须先关闭D05。
+
+资产计算保存边界数量、市值、外部流及累计外部流；单资产买卖增减直接进入该资产变化。账户收益率从汇总值计算，不能汇总单资产收益率。期间金额独立求端点，累计收益率依赖全部日收益。
+
+## 4. 输入与结果的持久化
+
+MySQL草案见[schema.sql](schema.sql)。M1共有五张业务表：accounts、events、prices、asset_pnl、trade_pnl。结果表不是不可替代的真相，原始输入可重建；但最终系统必须实际维护它们及增量语义。
+
+| 表 | 内容与键 |
+|---|---|
+| accounts | 账户、data_version、projected_data_version、projection_rules_version |
+| events | 不可变修订，键(account,event_id,revision) |
+| prices | 不可变修订，键(account,asset,observed_at,revision) |
+| asset_pnl | UTC边界状态及前一日资产金额、流量/累计流，键(account,asset,as_of) |
+| trade_pnl | 币对累计成交原始量、换算额、费用，键(account,symbol,as_of) |
+
+结果as_of为UTC零点边界T，累计输入均为时间<T；asset_pnl.daily_pnl表示[T−1日,T)。初始边界仅有状态，前一日金额可null，不能假装已计算了不存在的历史日。
+
+asset_pnl.state和trade_pnl.state保存计算所需的完整Decimal字符串、选价时间与来源、缺价原因及累计字段；state必须有固定版本化结构，不是任意map堆放业务。展示列只为读取方便。所有用于下次计算的内部值从未舍入state恢复；不能读取展示列反推内部成本或累计值。
+
+JSON状态的最小字段：
+
+- 资产：quantity、value_usdt、mark_at、cum_external_in/out_amount、cum_external_in/out_value、issues。
+- 交易：cum_buy_base_amount、cum_buy_quote_amount、cum_buy_quote_value_usdt、cum_buy_base_value_usdt、对应sell字段、fees_by_asset、cum_fee_value_usdt、cum_pt_fee_value_usdt。
+- 两者都含state_schema_version、规则标识、计算边界。交易状态只含成交累计；期初/充提由同版本资产/事件数据在查询时按既定分配规则纳入一次，避免重复累计。
+
+不要照搬按月/用户取模分表，先以索引支持账户+币种/币对+边界前最近状态。分片需要M4实测证据，并保持同样语义。
+
+## 5. 同步写入与发布
+
+M1的Storage.Update管理账户锁与事务。Service回调合并候选修订、规范化去重、验证真实余额、计算受影响结果，并返回Change：追加输入、替换/删除受影响结果行、目标版本及规则版本。Store只持久化该Change。
+
+```mermaid
+sequenceDiagram
+    participant C as HTTP或消息适配
+    participant S as Service
+    participant D as Store/MySQL
+    participant P as pnl
+    C->>S: 规范化输入命令
+    S->>D: Update(account, callback)
+    D->>D: BEGIN，锁账户，读取同一状态
+    D->>S: callback(Snapshot)
+    S->>P: 候选校验与受影响结果计算
+    P-->>S: 状态与结果或错误
+    S-->>D: Change或业务错误
+    alt 成功且有新增输入
+        D->>D: 输入+结果+版本在同一事务提交
+        D-->>S: 已提交版本
+        S-->>C: 成功
+    else 重复或失败
+        D->>D: 重复不推进版本；错误回滚
+        D-->>C: 重复结果或错误
+    end
+```
+
+回调只做内存运算，不能联网、嵌套事务或写Kafka。提交完成前不回成功；已提交但响应丢失依靠稳定输入身份重试。M1完整重算是正确性基准，M2改为从受影响日之前的有效检查点重算尾部。
+
+同一规则下发布完成时projected_data_version=data_version。规则变更须在启动/维护步骤完成全部相关结果重建后才就绪，不提供混合规则结果；可以使用临时工作文件或事务内替换，不先建通用任务平台。
+
+## 6. 一致读取与增量
+
+Storage.Snapshot在一个REPEATABLE READ只读事务中取得账户版本、输入及相应结果，关闭事务后由Service组合查询。M1可同时比较结果表与纯回放；不得返回旧版本号配新结果。
+
+结果行data_version表示该行最近一次计算的输入版本，可能小于账户当前发布版本；未受影响的旧行可继续有效。Service必须确认检查点规则一致且未落入待重算范围，meta.data_version使用账户已发布快照版本，不以单行旧版本代替。结果跨多个规则时必须重建，不能仅改meta。
+
+M2根据新输入的有效日期、旧修订日期及价格影响范围确定保守的最早受影响边界，重算至最新边界，删除不再有效的派生行。普通追加从有效检查点继续累计；历史修订不得只改当天而遗漏之后的累计值。
+
+无变化不新增相同状态。查某日之前最近状态时只可直接承接可累计的数量/流量，市值仍须验证该边界价格和年龄；不能把昨日有效价格无限当成今日有效估值。没有事件的日期仍要输出每日结果，必要时根据状态与价格补齐。
+
+M2开始提供增量与全回放的差分验证：金额、比率、数量、缺价原因及有效修订一致；不比较request_id等非业务字段。
+
+## 7. 实时、数仓与批处理
+
+M3输入主题按account_id分区，至少覆盖事件/资金流水、成交和价格三种来源；每个消息转换为同一Service命令。事务成功后再确认Kafka消费，重复投递不重复生效。修订乱序的消息明确重试/隔离，不通过随机改revision解决。
+
+MySQL为发布依据；Redis缓存和ClickHouse镜像携带account/data_version/rules_version/as_of。读模型未追上时回退权威MySQL或明确不可用，不混合版本。事务后失败的通知/镜像通过已提交版本扫描与消费者恢复补送，不能只依赖一次进程内回调。
+
+WebSocket推送提交后版本/受影响范围，客户端重新查询；不承诺消息只送一次。重连先取当前版本再刷新，允许重复、禁止用未提交事件展示成功结果。
+
+历史批处理由Airflow调度Spark作业或经记录验证的等价批处理适配；Go参考计算器是验算基线。Spark实现同一口径时必须通过独立fixture与批实时差分，不能长期维护无对照的两套公式。Kafka、Redis、ClickHouse、WebSocket在M3是明确交付项，不再无限期延期。
+
+## 8. 多实例和运行能力
+
+M4新增数据源时只在适配层完成身份、资产/币对、费用、时间、顺序和修订映射。保留来源名和原始记录身份用于诊断；模拟源与已验证的真实源分别列明。
+
+跨实例并发由数据库行锁、唯一键、条件版本写入和Kafka消费组保证，不能使用进程mutex作为最终账户上限或写入协调方案。账户创建计数可在数据库使用独立命名锁保护窄临界区，连接释放前显式释放；不得串行化所有账户导入。
+
+部署包含网关/负载均衡、多个Go实例、输入/分析存储、缓存和消息组件。Prometheus/Grafana覆盖请求、消费滞后、投影版本差、镜像滞后和错误；追踪记录request_id/消息身份/账户版本。SkyWalking或替代追踪组件须在来源映射中说明并验证。
+
+组件离线、提交响应丢失、消息重放、实例退出、批处理重跑及备份恢复均进入验收；故障注入只在测试环境。具体负载目标、运行命令和组件版本随实施锁定并记录，文档不能预报测试通过。
+
+## 9. 技术选择和检查
+
+Go、net/http、database/sql、MySQL 8.4、apd/v3；依赖和工具链在建工程时锁定。Decimal80位、HalfEven，结果状态保留完整内部精度，API显示最多18位；SQL数值列不能导致累计值溢出或精度反馈。
+
+计算单测不启动数据库；Service用内存Storage；Store通过真实MySQL证明锁/事务/发布；协议用httptest；M2差分，M3系统集成，M4多实例/恢复。最终检查[Z01–Z40](acceptance-criteria.md)，不沿用旧32项全部通过即完成的标准。
