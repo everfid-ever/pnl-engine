@@ -2,6 +2,7 @@
 
 日期：2026-12-10 · 需求/设计基线：v0.3 · rules_version：zeng-pnl-v1
 
+工程结构已迁移为architecture-v1；下文保留该阶段业务证据，代码链接已映射到现位置。当前统一构造、DTO和接口规范见[Agents](Agents.md)，迁移证据见[重构报告](refactoring-report.md)。
 本文保留本阶段的历史范围与检查；当前已完成P07与M1后端本地自动检查，见[P07报告](p07-report.md)，下一步为P08关闭D05。
 当前交付边界按用户要求调整：本仓库仅后端API、CSV与Compose，内置Web已移除；文中的早期Web计划属于历史范围，独立前端见[前端设计](frontend-design.md)。
 本文保留M0实施时的范围和证据，后续报告分别记录P04用例与P05存储。
@@ -18,11 +19,11 @@ P00–P03已实现：Go工程、独立fixture、Decimal与领域类型、修订�
 
 | 位置 | 职责 |
 |---|---|
-| [decimal.go](../internal/pnl/decimal.go) | 80位HalfEven，输入/输出边界、不可变Decimal与运算错误 |
-| [rules.go](../internal/pnl/rules.go)、[types.go](../internal/pnl/types.go) | 只读规则、领域模型，区分实际quantity与统计holding |
-| [input.go](../internal/pnl/input.go) | 输入合法性、有效修订、顺序与as-of价格 |
-| [balance.go](../internal/pnl/balance.go) | 一次有序回放，实际余额、外部流和边界市值 |
-| [analyze.go](../internal/pnl/analyze.go)、[trade.go](../internal/pnl/trade.go) | 两类PNL、日链接、ROI/摊薄、基准、占比及空值 |
+| [decimal.go](../biz/domain/pnl/decimal.go) | 80位HalfEven，输入/输出边界、不可变Decimal与运算错误 |
+| [rules.go](../biz/domain/pnl/rules.go)、[types.go](../biz/domain/pnl/types.go) | 只读规则、领域模型，区分实际quantity与统计holding |
+| [input.go](../biz/domain/pnl/input.go) | 输入合法性、有效修订、顺序与as-of价格 |
+| [balance.go](../biz/domain/pnl/balance.go) | 一次有序回放，实际余额、外部流和边界市值 |
+| [analyze.go](../biz/domain/pnl/analyze.go)、[trade.go](../biz/domain/pnl/trade.go) | 两类PNL、日链接、ROI/摊薄、基准、占比及空值 |
 | [pnl-cli](../cmd/pnl-cli/main.go) | 文件/JSON适配、规则加载、离线执行和独立预期校验 |
 | [rules.json](../config/rules.json) | 默认规则样本；无Token/DSN |
 | [fixture清单](../testdata/manifest.json) | 五组输入/独立expected及验收ID映射 |

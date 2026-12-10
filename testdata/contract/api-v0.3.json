@@ -1,0 +1,819 @@
+{
+  "accounts": {
+    "body": {
+      "data": {
+        "items": [
+          {
+            "account_id": "demo",
+            "created_at": "2026-12-09T12:00:00Z",
+            "data_version": "2",
+            "name": "演示账户"
+          },
+          {
+            "account_id": "empty",
+            "created_at": "2026-12-09T12:00:00Z",
+            "data_version": "0",
+            "name": "Empty"
+          }
+        ]
+      },
+      "meta": {}
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "config": {
+    "body": {
+      "data": {
+        "assets": [
+          {
+            "asset": "BTC",
+            "quantity_scale": 8
+          },
+          {
+            "asset": "ETH",
+            "quantity_scale": 8
+          },
+          {
+            "asset": "USDT",
+            "quantity_scale": 18
+          }
+        ],
+        "capabilities": {
+          "clickhouse": false,
+          "csv": true,
+          "incremental": false,
+          "kafka": false,
+          "multi_quote": false,
+          "redis": false,
+          "rest_operations": 14,
+          "web": false,
+          "websocket": false
+        },
+        "daily_price_max_age_seconds": 900,
+        "limits": {
+          "accounts": 100,
+          "assets": 100,
+          "body_bytes": 2097152,
+          "event_records_per_account": 10000,
+          "events_per_batch": 500,
+          "price_records_per_account": 100000,
+          "prices_per_batch": 1000,
+          "projection_rows_per_account": 100000,
+          "query_days": 366
+        },
+        "price_max_age_seconds": 300,
+        "rate_method": "ZENG_DAILY_LINKED",
+        "rules_version": "zeng-pnl-v1",
+        "stage": "M1_P07",
+        "symbols": [
+          {
+            "base": "BTC",
+            "price_scale": 8,
+            "quote": "USDT",
+            "settlement_scale": 8,
+            "symbol": "BTC-USDT"
+          },
+          {
+            "base": "ETH",
+            "price_scale": 8,
+            "quote": "USDT",
+            "settlement_scale": 8,
+            "symbol": "ETH-USDT"
+          }
+        ],
+        "valuation_asset": "USDT"
+      },
+      "meta": {}
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "correct": {
+    "body": {
+      "data": {
+        "added": 1,
+        "duplicates": 0
+      },
+      "meta": {
+        "data_version": "3",
+        "rules_version": "zeng-pnl-v1"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "corrected_summary": {
+    "body": {
+      "data": {
+        "cumulative_pnl_rate": "0.138613861386138614",
+        "end_equity_usdt": "115",
+        "external_in_usdt": "101",
+        "external_out_usdt": "0",
+        "from_date": "2026-12-08",
+        "issues": [],
+        "pnl_usdt": "14",
+        "rate_method": "ZENG_DAILY_LINKED",
+        "start_equity_usdt": "0",
+        "to_date": "2026-12-09"
+      },
+      "meta": {
+        "data_version": "3",
+        "metric_basis": "ZENG_ASSET_CHANGE",
+        "rules_version": "zeng-pnl-v1"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "corrected_trade": {
+    "body": {
+      "data": {
+        "from_date": "2026-12-08",
+        "issues": [],
+        "items": [
+          {
+            "asset": null,
+            "average_buy_price_usdt": "95",
+            "average_sell_price_usdt": null,
+            "closing_pnl_usdt": "-1",
+            "diluted_cost_usdt": "95",
+            "fee_by_asset": {
+              "USDT": "1"
+            },
+            "holding_base_amount": "1",
+            "issues": [],
+            "last_price_usdt": "110",
+            "matched_base_amount": "0",
+            "pt_fee_value_usdt": "0",
+            "roi": "0.147368421052631579",
+            "symbol": "BTC-USDT",
+            "total_buy_base_amount": "1",
+            "total_buy_value_usdt": "95",
+            "total_fee_value_usdt": "1",
+            "total_pnl_usdt": "14",
+            "total_sell_base_amount": "0",
+            "total_sell_value_usdt": "0",
+            "unrealized_pnl_usdt": "15"
+          }
+        ],
+        "scope": "all",
+        "to_date": "2026-12-09",
+        "totals": {
+          "closing_pnl_usdt": "-1",
+          "pt_fee_value_usdt": "0",
+          "roi": "0.147368421052631579",
+          "total_buy_value_usdt": "95",
+          "total_fee_value_usdt": "1",
+          "total_pnl_usdt": "14",
+          "total_sell_value_usdt": "0",
+          "unrealized_pnl_usdt": "15"
+        }
+      },
+      "meta": {
+        "data_version": "3",
+        "metric_basis": "ZENG_PERIOD_AGGREGATE",
+        "rules_version": "zeng-pnl-v1",
+        "value_basis": "QUOTE_CONVERTED"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "empty_create": {
+    "body": {
+      "data": {
+        "account_id": "empty",
+        "created_at": "2026-12-09T12:00:00Z",
+        "data_version": "0",
+        "name": "Empty"
+      },
+      "meta": {
+        "data_version": "0",
+        "rules_version": "zeng-pnl-v1"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 201
+  },
+  "empty_positions": {
+    "body": {
+      "data": {
+        "at": "2026-12-09T12:00:00Z",
+        "equity_usdt": "0",
+        "issues": [],
+        "items": []
+      },
+      "meta": {
+        "data_version": "0",
+        "metric_basis": "ZENG_ASSET_CHANGE",
+        "rules_version": "zeng-pnl-v1"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "empty_summary": {
+    "body": {
+      "error": {
+        "code": "VALIDATION_FAILED",
+        "details": {
+          "reason": "NO_EVENTS"
+        },
+        "message": "业务校验失败"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 422
+  },
+  "g/allocation?at=2026-12-08T23:59:01Z": {
+    "body": {
+      "data": {
+        "at": "2026-12-08T23:59:01Z",
+        "equity_usdt": "110",
+        "issues": [],
+        "items": [
+          {
+            "asset": "BTC",
+            "market_value_usdt": "110",
+            "ratio": "1"
+          },
+          {
+            "asset": "ETH",
+            "market_value_usdt": "0",
+            "ratio": "0"
+          },
+          {
+            "asset": "USDT",
+            "market_value_usdt": "0",
+            "ratio": "0"
+          }
+        ]
+      },
+      "meta": {
+        "data_version": "2",
+        "metric_basis": "ZENG_ASSET_CHANGE",
+        "rules_version": "zeng-pnl-v1"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "g/benchmark/btc": {
+    "body": {
+      "data": {
+        "btc_return_rate": null,
+        "end_price_usdt": "110",
+        "from_date": "2026-12-08",
+        "issues": [
+          {
+            "asset": "BTC",
+            "at": "2026-12-08T00:00:00Z",
+            "reason": "MISSING_PRICE"
+          }
+        ],
+        "start_price_usdt": null,
+        "to_date": "2026-12-09"
+      },
+      "meta": {
+        "data_version": "2",
+        "metric_basis": "ZENG_ASSET_CHANGE",
+        "rules_version": "zeng-pnl-v1"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "g/daily": {
+    "body": {
+      "data": {
+        "asset": null,
+        "from_date": "2026-12-08",
+        "items": [
+          {
+            "closing_value_usdt": "110",
+            "cumulative_pnl_rate": "0.089108910891089109",
+            "daily_pnl_rate": "0.089108910891089109",
+            "date": "2026-12-08",
+            "external_in_usdt": "101",
+            "external_out_usdt": "0",
+            "issues": [],
+            "opening_value_usdt": "0",
+            "pnl_usdt": "9"
+          }
+        ],
+        "rate_method": "ZENG_DAILY_LINKED",
+        "to_date": "2026-12-09"
+      },
+      "meta": {
+        "data_version": "2",
+        "metric_basis": "ZENG_ASSET_CHANGE",
+        "rules_version": "zeng-pnl-v1"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "g/daily?asset=BTC": {
+    "body": {
+      "data": {
+        "asset": "BTC",
+        "from_date": "2026-12-08",
+        "items": [
+          {
+            "closing_value_usdt": "110",
+            "cumulative_pnl_rate": "0",
+            "daily_pnl_rate": "0",
+            "date": "2026-12-08",
+            "external_in_usdt": "0",
+            "external_out_usdt": "0",
+            "issues": [],
+            "opening_value_usdt": "0",
+            "pnl_usdt": "110"
+          }
+        ],
+        "rate_method": "ZENG_DAILY_LINKED",
+        "to_date": "2026-12-09"
+      },
+      "meta": {
+        "data_version": "2",
+        "metric_basis": "ZENG_ASSET_CHANGE",
+        "rules_version": "zeng-pnl-v1"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "g/events?history=true": {
+    "body": {
+      "data": {
+        "items": [
+          {
+            "created_at": "2026-12-09T12:00:00Z",
+            "data_version": "2",
+            "event_id": "opening-1",
+            "is_latest": true,
+            "occurred_at": "2026-12-08T09:00:00Z",
+            "payload": {
+              "holdings": [
+                {
+                  "asset": "USDT",
+                  "basis_mode": "PROVIDED",
+                  "quantity": "101",
+                  "total_cost_usdt": "101"
+                }
+              ]
+            },
+            "revision": 1,
+            "sequence": "1",
+            "type": "OPENING"
+          },
+          {
+            "created_at": "2026-12-09T12:00:00Z",
+            "data_version": "2",
+            "event_id": "trade-2",
+            "is_latest": true,
+            "occurred_at": "2026-12-08T10:00:00Z",
+            "payload": {
+              "fee_amount": "1",
+              "fee_asset": "USDT",
+              "fee_category": "STANDARD",
+              "price": "100",
+              "quantity": "1",
+              "quote_amount": "100",
+              "side": "BUY",
+              "symbol": "BTC-USDT"
+            },
+            "revision": 1,
+            "sequence": "1",
+            "type": "TRADE"
+          }
+        ],
+        "page": 1,
+        "page_size": 100,
+        "total": 2
+      },
+      "meta": {
+        "data_version": "2",
+        "rules_version": "zeng-pnl-v1"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "g/positions?at=2026-12-08T23:59:01Z": {
+    "body": {
+      "data": {
+        "at": "2026-12-08T23:59:01Z",
+        "equity_usdt": "110",
+        "issues": [],
+        "items": [
+          {
+            "asset": "BTC",
+            "mark_at": "2026-12-08T23:59:00Z",
+            "mark_price_usdt": "110",
+            "market_value_usdt": "110",
+            "quantity": "1",
+            "valuation_status": "COMPLETE"
+          },
+          {
+            "asset": "ETH",
+            "mark_at": null,
+            "mark_price_usdt": null,
+            "market_value_usdt": "0",
+            "quantity": "0",
+            "valuation_status": "COMPLETE"
+          },
+          {
+            "asset": "USDT",
+            "mark_at": null,
+            "mark_price_usdt": "1",
+            "market_value_usdt": "0",
+            "quantity": "0",
+            "valuation_status": "COMPLETE"
+          }
+        ]
+      },
+      "meta": {
+        "data_version": "2",
+        "metric_basis": "ZENG_ASSET_CHANGE",
+        "rules_version": "zeng-pnl-v1"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "g/summary": {
+    "body": {
+      "data": {
+        "cumulative_pnl_rate": "0.089108910891089109",
+        "end_equity_usdt": "110",
+        "external_in_usdt": "101",
+        "external_out_usdt": "0",
+        "from_date": "2026-12-08",
+        "issues": [],
+        "pnl_usdt": "9",
+        "rate_method": "ZENG_DAILY_LINKED",
+        "start_equity_usdt": "0",
+        "to_date": "2026-12-09"
+      },
+      "meta": {
+        "data_version": "2",
+        "metric_basis": "ZENG_ASSET_CHANGE",
+        "rules_version": "zeng-pnl-v1"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "g/trade-pnl": {
+    "body": {
+      "data": {
+        "from_date": "2026-12-08",
+        "issues": [],
+        "items": [
+          {
+            "asset": null,
+            "average_buy_price_usdt": "100",
+            "average_sell_price_usdt": null,
+            "closing_pnl_usdt": "-1",
+            "diluted_cost_usdt": "100",
+            "fee_by_asset": {
+              "USDT": "1"
+            },
+            "holding_base_amount": "1",
+            "issues": [],
+            "last_price_usdt": "110",
+            "matched_base_amount": "0",
+            "pt_fee_value_usdt": "0",
+            "roi": "0.09",
+            "symbol": "BTC-USDT",
+            "total_buy_base_amount": "1",
+            "total_buy_value_usdt": "100",
+            "total_fee_value_usdt": "1",
+            "total_pnl_usdt": "9",
+            "total_sell_base_amount": "0",
+            "total_sell_value_usdt": "0",
+            "unrealized_pnl_usdt": "10"
+          }
+        ],
+        "scope": "all",
+        "to_date": "2026-12-09",
+        "totals": {
+          "closing_pnl_usdt": "-1",
+          "pt_fee_value_usdt": "0",
+          "roi": "0.09",
+          "total_buy_value_usdt": "100",
+          "total_fee_value_usdt": "1",
+          "total_pnl_usdt": "9",
+          "total_sell_value_usdt": "0",
+          "unrealized_pnl_usdt": "10"
+        }
+      },
+      "meta": {
+        "data_version": "2",
+        "metric_basis": "ZENG_PERIOD_AGGREGATE",
+        "rules_version": "zeng-pnl-v1",
+        "value_basis": "QUOTE_CONVERTED"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "g/trade-pnl?asset=BTC": {
+    "body": {
+      "data": {
+        "from_date": "2026-12-08",
+        "issues": [],
+        "items": [
+          {
+            "asset": "BTC",
+            "average_buy_price_usdt": "100",
+            "average_sell_price_usdt": null,
+            "closing_pnl_usdt": "-1",
+            "diluted_cost_usdt": "100",
+            "fee_by_asset": {
+              "USDT": "1"
+            },
+            "holding_base_amount": "1",
+            "issues": [],
+            "last_price_usdt": "110",
+            "matched_base_amount": "0",
+            "pt_fee_value_usdt": "0",
+            "roi": "0.09",
+            "symbol": null,
+            "total_buy_base_amount": "1",
+            "total_buy_value_usdt": "100",
+            "total_fee_value_usdt": "1",
+            "total_pnl_usdt": "9",
+            "total_sell_base_amount": "0",
+            "total_sell_value_usdt": "0",
+            "unrealized_pnl_usdt": "10"
+          }
+        ],
+        "scope": "asset",
+        "to_date": "2026-12-09",
+        "totals": {
+          "closing_pnl_usdt": "-1",
+          "pt_fee_value_usdt": "0",
+          "roi": "0.09",
+          "total_buy_value_usdt": "100",
+          "total_fee_value_usdt": "1",
+          "total_pnl_usdt": "9",
+          "total_sell_value_usdt": "0",
+          "unrealized_pnl_usdt": "10"
+        }
+      },
+      "meta": {
+        "data_version": "2",
+        "metric_basis": "ZENG_PERIOD_AGGREGATE",
+        "rules_version": "zeng-pnl-v1",
+        "value_basis": "QUOTE_CONVERTED"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "g/trade-pnl?mode=cumulative": {
+    "body": {
+      "data": {
+        "from_date": "2026-12-08",
+        "issues": [],
+        "items": [
+          {
+            "asset": null,
+            "average_buy_price_usdt": "100",
+            "average_sell_price_usdt": null,
+            "closing_pnl_usdt": "-1",
+            "diluted_cost_usdt": "100",
+            "fee_by_asset": {
+              "USDT": "1"
+            },
+            "holding_base_amount": "1",
+            "issues": [],
+            "last_price_usdt": "110",
+            "matched_base_amount": "0",
+            "pt_fee_value_usdt": "0",
+            "roi": "0.09",
+            "symbol": "BTC-USDT",
+            "total_buy_base_amount": "1",
+            "total_buy_value_usdt": "100",
+            "total_fee_value_usdt": "1",
+            "total_pnl_usdt": "9",
+            "total_sell_base_amount": "0",
+            "total_sell_value_usdt": "0",
+            "unrealized_pnl_usdt": "10"
+          }
+        ],
+        "scope": "all",
+        "to_date": "2026-12-09",
+        "totals": {
+          "closing_pnl_usdt": "-1",
+          "pt_fee_value_usdt": "0",
+          "roi": "0.09",
+          "total_buy_value_usdt": "100",
+          "total_fee_value_usdt": "1",
+          "total_pnl_usdt": "9",
+          "total_sell_value_usdt": "0",
+          "unrealized_pnl_usdt": "10"
+        }
+      },
+      "meta": {
+        "data_version": "2",
+        "metric_basis": "ZENG_PERIOD_AGGREGATE",
+        "rules_version": "zeng-pnl-v1",
+        "value_basis": "QUOTE_CONVERTED"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "g/trade-pnl?symbol=BTC-USDT": {
+    "body": {
+      "data": {
+        "from_date": "2026-12-08",
+        "issues": [],
+        "items": [
+          {
+            "asset": null,
+            "average_buy_price_usdt": "100",
+            "average_sell_price_usdt": null,
+            "closing_pnl_usdt": "-1",
+            "diluted_cost_usdt": "100",
+            "fee_by_asset": {
+              "USDT": "1"
+            },
+            "holding_base_amount": "1",
+            "issues": [],
+            "last_price_usdt": "110",
+            "matched_base_amount": "0",
+            "pt_fee_value_usdt": "0",
+            "roi": "0.09",
+            "symbol": "BTC-USDT",
+            "total_buy_base_amount": "1",
+            "total_buy_value_usdt": "100",
+            "total_fee_value_usdt": "1",
+            "total_pnl_usdt": "9",
+            "total_sell_base_amount": "0",
+            "total_sell_value_usdt": "0",
+            "unrealized_pnl_usdt": "10"
+          }
+        ],
+        "scope": "symbol",
+        "to_date": "2026-12-09",
+        "totals": {
+          "closing_pnl_usdt": "-1",
+          "pt_fee_value_usdt": "0",
+          "roi": "0.09",
+          "total_buy_value_usdt": "100",
+          "total_fee_value_usdt": "1",
+          "total_pnl_usdt": "9",
+          "total_sell_value_usdt": "0",
+          "unrealized_pnl_usdt": "10"
+        }
+      },
+      "meta": {
+        "data_version": "2",
+        "metric_basis": "ZENG_PERIOD_AGGREGATE",
+        "rules_version": "zeng-pnl-v1",
+        "value_basis": "QUOTE_CONVERTED"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "health": {
+    "body": {
+      "status": "ok"
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "invalid_decimal": {
+    "body": {
+      "error": {
+        "code": "INVALID_REQUEST",
+        "details": {
+          "field": "/prices/0/price_usdt",
+          "reason": "INVALID_FORMAT"
+        },
+        "message": "请求格式错误"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 400
+  },
+  "invalid_json": {
+    "body": {
+      "error": {
+        "code": "INVALID_REQUEST",
+        "details": {
+          "field": "body",
+          "reason": "INVALID_FORMAT"
+        },
+        "message": "请求格式错误"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 400
+  },
+  "ready": {
+    "body": {
+      "status": "ready"
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "repeat": {
+    "body": {
+      "data": {
+        "added": 0,
+        "duplicates": 2
+      },
+      "meta": {
+        "data_version": "2",
+        "rules_version": "zeng-pnl-v1"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 200
+  },
+  "root": {
+    "body": {
+      "error": {
+        "code": "NOT_FOUND",
+        "details": {
+          "reason": "ROUTE"
+        },
+        "message": "资源不存在"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 404
+  },
+  "stale_page": {
+    "body": {
+      "error": {
+        "code": "DATA_CHANGED",
+        "details": {
+          "field": "data_version",
+          "reason": "SNAPSHOT_VERSION"
+        },
+        "message": "数据已变化，请从第一页重新查询"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 409
+  },
+  "unauthorized": {
+    "body": {
+      "error": {
+        "code": "UNAUTHORIZED",
+        "message": "认证失败"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 401
+  },
+  "unavailable_stream": {
+    "body": {
+      "error": {
+        "code": "FEATURE_UNAVAILABLE",
+        "details": {
+          "reason": "M3_REQUIRED"
+        },
+        "message": "当前阶段尚未启用"
+      }
+    },
+    "cache_control": "no-store",
+    "content_type": "application/json; charset=utf-8",
+    "status": 503
+  }
+}

@@ -12,9 +12,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/everfid-ever/pnl-engine/internal/httpapi"
-	"github.com/everfid-ever/pnl-engine/internal/service"
-	"github.com/everfid-ever/pnl-engine/internal/store"
+	"github.com/everfid-ever/pnl-engine/biz/conf"
+	"github.com/everfid-ever/pnl-engine/provider"
 )
 
 func main() {
@@ -23,7 +22,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "usage: pnl-engine (configuration via PNL_* environment variables)")
 		os.Exit(1)
 	}
-	c, err := loadConfig(os.Getenv)
+	c, err := conf.Load(os.Getenv)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -35,22 +34,15 @@ func main() {
 		os.Exit(1)
 	}
 }
-func run(ctx context.Context, c config, logger *slog.Logger) error {
+func run(ctx context.Context, c conf.Config, logger *slog.Logger) error {
 	connectCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	s, err := store.Open(connectCtx, c.DSN)
+	p, err := provider.New(connectCtx, c, logger)
 	cancel()
-	if err != nil {
-		return fmt.Errorf("cannot connect MySQL; check PNL_MYSQL_DSN and database availability")
-	}
-	defer s.Close()
-	svc, err := service.New(s, c.Rules, service.DefaultLimits(), time.Now)
-	if err != nil {
-		return fmt.Errorf("invalid service configuration")
-	}
-	api, err := httpapi.New(svc, c.Token, logger)
 	if err != nil {
 		return err
 	}
+	defer p.Close()
+	api := p.HTTP
 	listener, err := net.Listen("tcp", c.Address)
 	if err != nil {
 		return fmt.Errorf("cannot listen on PNL_ADDR")

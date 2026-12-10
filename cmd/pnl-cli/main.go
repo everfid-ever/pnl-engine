@@ -13,7 +13,8 @@ import (
 	"reflect"
 	"syscall"
 
-	"github.com/everfid-ever/pnl-engine/internal/pnl"
+	"github.com/everfid-ever/pnl-engine/biz/application/dto"
+	"github.com/everfid-ever/pnl-engine/provider"
 )
 
 func main() {
@@ -67,22 +68,22 @@ func runContext(ctx context.Context, args []string, stdout, stderr io.Writer) er
 			return err
 		}
 	}
-	rules := pnl.DefaultRules()
+	rules := provider.DefaultRules()
 	if *rulesPath != "" {
 		b, err := readFile(*rulesPath)
 		if err != nil {
 			return err
 		}
-		rules = pnl.Rules{}
+		rules = dto.Rules{}
 		if err := decodeStrict(b, &rules); err != nil {
 			return err
 		}
 	}
-	engine, err := pnl.New(rules)
+	engine, err := provider.NewOffline(rules)
 	if err != nil {
 		return err
 	}
-	report, err := engine.Analyze(input)
+	report, err := engine.Replay(input)
 	if err != nil {
 		return err
 	}

@@ -2,6 +2,7 @@
 
 日期：2026-12-10 · 基线：v0.3 · rules_version：zeng-pnl-v1 · 阶段：M1/P05
 
+工程结构已迁移为architecture-v1；下文保留该阶段业务证据，代码链接已映射到现位置。当前统一构造、DTO和接口规范见[Agents](Agents.md)，迁移证据见[重构报告](refactoring-report.md)。
 本文保留P05阶段的历史范围和证据；当前P07与M1本地自动检查已完成，见[P07报告](p07-report.md)，下一步为P08关闭D05。
 当前交付边界按用户要求调整：本仓库仅后端API、CSV与Compose，内置Web已移除；文中的早期Web计划属于历史范围，独立前端见[前端设计](frontend-design.md)。
 ## 1. 已完成范围
@@ -16,14 +17,14 @@
 
 | 位置 | 责任 |
 |---|---|
-| [store.go](../internal/store/store.go) | 连接池、每连接UTC/严格模式、命名锁生命周期和瞬态错误分类 |
-| [migrate.go](../internal/store/migrate.go) / [001_init.sql](../internal/store/migrations/001_init.sql) | 嵌入迁移、版本/checksum/dirty、数据库范围迁移锁 |
-| [accounts.go](../internal/store/accounts.go) | 创建/幂等、数据库账户上限锁、列表 |
-| [input.go](../internal/store/input.go) | 所有修订的JSON/Decimal/uint64行映射、追加写入 |
-| [snapshot.go](../internal/store/snapshot.go) | RR只读快照或锁定账户快照、输入计数/哈希验证 |
-| [projection.go](../internal/store/projection.go) | 两类结果替换、完整state、清单摘要与发布元数据 |
-| [update.go](../internal/store/update.go) | 输入+结果+版本同事务提交；维护时只替换投影 |
-| [rebuild.go](../internal/service/rebuild.go) | 显式维护用例与消费方ProjectionStorage契约 |
+| [store.go](../biz/infra/mapper/mysql/store.go) | 连接池、每连接UTC/严格模式、命名锁生命周期和瞬态错误分类 |
+| [migrate.go](../biz/infra/mapper/mysql/migrate.go) / [001_init.sql](../biz/infra/mapper/mysql/migrations/001_init.sql) | 嵌入迁移、版本/checksum/dirty、数据库范围迁移锁 |
+| [accounts.go](../biz/infra/mapper/mysql/accounts.go) | 创建/幂等、数据库账户上限锁、列表 |
+| [input.go](../biz/infra/mapper/mysql/input.go) | 所有修订的JSON/Decimal/uint64行映射、追加写入 |
+| [snapshot.go](../biz/infra/mapper/mysql/snapshot.go) | RR只读快照或锁定账户快照、输入计数/哈希验证 |
+| [projection.go](../biz/infra/mapper/mysql/projection.go) | 两类结果替换、完整state、清单摘要与发布元数据 |
+| [update.go](../biz/infra/mapper/mysql/update.go) | 输入+结果+版本同事务提交；维护时只替换投影 |
+| [rebuild.go](../biz/domain/portfolio/rebuild.go) | 显式维护用例与消费方ProjectionStorage契约 |
 | [pnl-db](../cmd/pnl-db/main.go) | 环境配置、迁移/单账户重建、超时和退出信号 |
 
 依赖为cmd→Store/Service，Store→Service契约/pnl类型，Service→pnl。Store没有调用Engine、Project、Analyze或金额运算；没有SQL事务对象进入Service。
@@ -83,10 +84,10 @@ go fmt ./...
 go test ./...
 go test -race ./...
 go vet ./...
-go test -race -tags=integration ./internal/store -count=1 -v -timeout=120s
-go vet -tags=integration ./internal/store
+go test -race -tags=integration ./biz/infra/mapper/mysql -count=1 -v -timeout=120s
+go vet -tags=integration ./biz/infra/mapper/mysql
 go build ./cmd/...
-go list -f '{{.ImportPath}}: {{join .Imports ", "}}' ./internal/service ./internal/store
+go list -f '{{.ImportPath}}: {{join .Imports ", "}}' ./biz/domain/portfolio ./biz/infra/mapper/mysql
 ```
 
 以上适用检查PASS。集成命令要求PNL_TEST_MYSQL_DSN，账户需有创建/删除新测试库的权限；缺配置明确输出BLOCKED并失败，不skip后报成功。默认go test不运行MySQL集成。构建二进制定向到工作目录，没有放进仓库。

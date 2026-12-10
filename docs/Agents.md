@@ -1,45 +1,50 @@
-# pnl-engine 全局实现规范
+# pnl-engine 统一实现规范
 
-版本：v0.3 · 日期：2026-12-10 · 适用范围：整个仓库
+版本：architecture-v1 · 日期：2026-12-10 · 适用：整个仓库
 
-## 1. 最高项目约束
+## 1. 唯一工程基线
 
-项目最终必须与Zeng现货PNL文档对齐。阅读[对齐基线](zeng-alignment.md)及本次工作涉及的需求、API、技术、验收和实施文档。业务来源优先于为图方便引入的算法；原文有矛盾时遵循已记录D决策，未关闭项不能冒充已对齐。
+以psych-core-api为唯一主模板，统一采用Adaptor → Application Service → Domain → Repository/Mapper及Provider装配。本文替代此前“各处自行简化目录、Service直接供HTTP使用、领域结果直接输出”的结构约定。WeKnora/inno-agent仅作背景参考，不再产生另一套实现模式。完整目标目录、迁移门槛和核验清单见[重构计划](refactoring-plan.md)。
 
-M0–M4只安排交付顺序，不删除最终目标。不得再把“三表、11接口、32项、永不维护派生结果、延期全部收益指标”作为最终约束。当前已实现M0–M1/P00–P07后端范围，包含CSV、Compose与本地自动验收；M2–M4和最终签收未完成，当前进度见[p07-report.md](p07-report.md)。
+金融业务仍以[Zeng对齐基线](zeng-alignment.md)、[需求](requirements.md)和[API](api.md)为准，规则版本、canonical-v1、SQL schema、请求/响应及错误行为不能因结构迁移改变。M0–M1后端已实现，M2–M4/D05仍未完成；前端按D10独立交付。
 
-前后端边界遵循D10：本仓库不增加web/、Go embed页面、Node构建或前端服务；独立前端由用户实现，设计见[frontend-design.md](frontend-design.md)。金融指标、版本/时间协议、未来WebSocket仍是后端职责，不能因拆分前端删除。
+## 2. 固定目录和命名
 
-本文件是全局实现规范唯一正文，根AGENTS.md只提供入口。修改规范不新增用户批准流程；已有用户指令优先，范围/口径变更必须同步相关契约并明确记录。
+- biz/adaptor/controller/pnlapi：HTTP请求绑定、格式校验、调用应用接口、响应。文件按accounts/config/inputs/history/analysis等操作组组织。
+- biz/adaptor/router：HTTP入口构造；保留标准库ServeMux，不引入第二套路由框架。
+- biz/adaptor/csvimport：有界CSV流、物理行号、稳定身份及HTTP提交，不直写数据库。
+- biz/application/dto：明确的输入/输出DTO及转换。金额输出为字符串/null，不嵌入或别名领域结果；不依赖SQL、HTTP或Provider。
+- biz/application/service：按account/config/ingest/analysis/maintenance用例组定义I<Feature>Service及实现；同一用例组统一构造、转换和错误边界。接口按业务组定义，不为每个函数单建空目录。
+- biz/domain/pnl：纯金融模型、Decimal和参考计算；不依赖Application/Adaptor/Infra/Provider，不加载配置或读取时钟。
+- biz/domain/portfolio：账户、输入修订、规范化、快照/发布与金融查询领域编排；定义IPortfolioDomain及消费方存储契约。输入输出是领域对象，无HTTP/SQL对象。
+- biz/infra/mapper/mysql：SQL行/持久化模型、会话、锁、事务、迁移和状态存取，实现金融领域消费方契约，不调用金融计算器。
+- biz/conf：服务环境配置加载和规则校验，不创建运行时客户端。
+- biz/application/convert：DTO/Domain显式字段映射，按输入、分析、配置及应用元数据分组；不允许反射或JSON往返转换。
+- pkg/authn：统一Bearer字符语法，供配置和协议边界复用。
+- pkg/jsonstrict、pkg/errorx：项目共享的严格JSON边界和结构化错误。辅助代码按明确能力建包，不建utils/common杂物集合。
+- provider：唯一生产运行时装配入口，构建Mapper、Domain、Application、Controller并持有资源清理。cmd只解析命令、启动关闭、输出和调用Provider；不自行拼出另一套依赖图。Adaptor/CLI可复用Application公开的纯DTO解析/校验函数，不得调用其构造函数创建依赖；依赖型业务用例一律由Provider注入。
 
-## 2. 简洁与工程选择
+各业务组先保持一个包，按真实职责拆文件；跨组有复用才提取能力。已有纯金融内核作为一个聚合计算包保留，不能为了目录数量改变跨资产计算顺序和精度。未来多业务域在domain下分别建包；禁止恢复顶层biz/domain/portfolio/store/httpapi并行结构。
 
-- Go、net/http、database/sql、apd/v3；版本在引入时锁定。具体结构、函数和手工构造优先；接口只出现在真实替换/测试边界。
-- 不为凑层数增加Domain/Repository/UseCase/Provider/Manager套层，不提前建M3空适配包。
-- 简洁用于减少实现机制，不能取消ROI、日/累计收益率、摊薄成本、基准、占比、增量、实时或最终运行能力。
-- Kafka/Redis/ClickHouse/WebSocket、历史批处理、多来源和多实例按阶段落地；替代原文组件必须记录等价能力和验证证据。
-- 性能优化依赖实际目标和测量，不能改精度、丢费用、跳修订来达标；分片/任务平台按已证明的需要引入。
+## 3. 接口、模型及转换
 
-## 3. 包职责与依赖
+所有Application服务按I<Feature>Service接口消费领域IPortfolioDomain；具体实现编译期断言接口。领域消费Repository契约；Mapper实现同一契约。Controller只能持有Application接口，不导入Domain/Mapper/Provider，不在请求中创建Service或客户端。
 
-| 包 | 负责 | 不负责 |
-|---|---|---|
-| pnl | Decimal、有效输入、真实余额、资产变化、交易统计、估值/比率纯计算 | HTTP/SQL/网络/文件/配置加载/自行取当前时间 |
-| service | 导入/修订/查询/投影用例、规范化、候选合法性、版本和结果组合 | 具体Store、SQL/驱动和HTTP类型 |
-| store | MySQL行映射、锁、事务、输入和结果原子发布 | 执行金融用例、决定成本或HTTP状态 |
-| httpapi | 路由、认证、JSON/DTO、错误、HTTP/WS协议 | 金融算法、修订决策、SQL事务 |
-| stream | M3 Kafka消费与来源消息适配，调用Service | 另一套余额/PNL公式 |
-| readmodel | M3缓存/分析镜像、版本检查和同步适配 | 另定义指标或静默降精度 |
-| csvimport | CSV语法/物理行号、有界批次、稳定身份、HTTP客户端 | SQL、金融计算、自动重排/跳过记录 |
-| cmd/CLI | 配置、构造、启动关闭、文件适配和输出 | 临时创建全局客户端、绕过用例直接写表 |
+DTO、领域对象、持久化行分别定义；类型别名不构成边界隔离。转换使用显式字段映射，不用反射/Marshal再Unmarshal冒充转换。所有API与离线报告在序列化前转换成DTO，金额按现有18位HalfEven输出；内部完整精度永不从DTO恢复。
 
-源码httpapi→service→pnl，store→service实现消费方契约。stream通过service，外部读模型契约由真实消费者定义；业务包不反查全局Provider。Store可用pnl输入/结果类型，不得调用金融计算函数。
+领域中的版本化投影state和canonical编码属于已经发布的内部持久化协议，必须保留精确字段、顺序/哈希、精度和兼容性；其JSON契约不授权Controller直接序列化领域结果。新增持久化格式需版本化，不能借重构改变旧状态。
 
-Storage小接口与Snapshot/Change/WriteResult在service；HTTP可直接持有具体Service。SQL行类型留Store，传输DTO留HTTP，领域类型留pnl；避免字段完全镜像的无意义转换层。
+输入格式校验留Adaptor/DTO边界，业务精度、余额、修订和计算规则继续在领域执行。HTTP错误信封和request_id/日志集中处理，Application/Domain返回结构化Go error，不写HTTP响应；禁止解析中文message分类。
 
-普通context.Context用于Service/Store取消，不泄漏ResponseWriter、框架Context、sql.Tx、sql.Rows。Rules只读、时钟注入；Decimal明确复制所有权，不共享可变回放状态。
+## 4. Provider与构造规范
 
-## 4. 金融模型约束
+采用psych-core-api的集中Provider模式。Provider显式构造完整依赖图、注入不可变规则/时钟/接口，并返回Close；Application/Domain不可反查Provider或使用包级业务单例。测试可显式构造内存替身。
+
+本项目统一使用显式Go构造函数，不混用Wire、运行时反射容器或全局Get。Wire官方已归档并标明不再维护（https://github.com/google/wire），本次不新增它；参考的是Provider装配职责，而非照搬停维生成工具。若未来更换生成方案，必须整体更新此约定和装配检查，不允许局部自选。
+
+同样保留已有net/http、database/sql和apd依赖，不复制Hertz、Proto生成链、心理业务DTO或code/msg信封。API文档是当前已发布的传输契约；主模板决定工程组织，不覆盖PNL业务和协议。
+
+## 5. 金融模型约束
 
 金融公式唯一权威在requirements.md；这里规定边界，不再复制一套公式。
 
@@ -52,71 +57,18 @@ Storage小接口与Snapshot/Change/WriteResult在service；HTTP可直接持有�
 - 事件采用半开区间，估值价格可等于目标时刻。不得沿用v0.2“所有价格必须严格早于at”的旧断言。
 - 缺价保持已知数量，依赖值null，不用0冒充未知；默认估值年龄是工程策略，不冒称原文唯一规定。
 
-## 5. 输入、规范化与事务
+## 6. 事务、版本和运行
 
-所有真实入口共用Service。逻辑身份/修订、批内冲突、限额、输入规范化和候选集合回放在Service/pnl完成。内容哈希使用SHA-256，包含身份/修订/业务内容；规范化Decimal、UTC微秒、键序和默认voided=false/fee_category=STANDARD，排除请求ID、创建时间和data_version。P04已锁定pnl-input-v1及testdata/canonical/v1.json六组字节/哈希金样例；不得无版本改写，升级时必须迁移或兼容旧哈希。OPENING的holdings先按asset排序，完整规则见P04报告。
+输入只追加修订；有效选择、幂等、规范化与候选校验由领域完成。Mapper拥有账户锁和事务，在锁内执行领域提供的纯内存回调；输入、投影与data_version/rules_version同事务发布，重复不增版本。RR快照一次取得一致状态；SQL事务、连接和框架Context不可穿过端口。
 
-先选最高修订再排除VOID/voided；旧修订重复不能复活。输入修订只追加；结果表可以按重算替换/删除。一个有新增的成功批次推进一次版本，重复/失败不变。显式RebuildProjection仅替换派生结果/规则，保持输入与data_version；普通幂等重试不能承担修复副作用。
+规则内容变更须新版本并显式验证/重建；普通重复导入不能修复投影。缺价返回null及issues，不能变0。API输出必须保留实际UTC区间/at、metric_basis、data_version/rules_version。CSV、HTTP、CLI遵守同一业务/身份基线。原限额、503阶段能力、健康/认证、退出和日志保密保持。
 
-Store拥有事务和账户锁，调用Service提供的纯内存回调；回调返回输入与结果Change，不联网、不嵌套事务。输入、受影响结果、发布版本同事务提交；任何失败全回滚。SQL参数化、检查Scan/Rows/Commit/取消错误，不吞异常。
+本仓库仅后端API、CSV、Compose，无内置前端/静态资源。M3才增加Kafka/WS/缓存/数仓实际适配，M4才签收多实例和最终负载；架构迁移不能冒充新增业务阶段完成。
 
-Snapshot在一个RR读事务取得同一输入/结果/规则版本，退出事务后组合结果。实际SQL隔离、唯一键和回滚必须经MySQL验证；不以mock替代。
+## 7. 检查与完成条件
 
-账户上限在最终多实例环境使用数据库协调；不要让进程mutex成为最终正确性前提。只锁必要账户或创建窄临界区，不全局串行化普通导入。
+每步按Router/Controller → DTO → Application接口/实现 → Domain接口/实现 → Mapper → Provider → 现有测试核对。检查导入方向、接口实现、构造入口、显式DTO映射和SQL/协议类型泄漏。用可执行架构检查约束，不能只靠目录名称宣称符合规范。
 
-## 6. 结果与实时一致性
+保留全部原有金融/事务/故障断言，不降低精度/删测试以通过。执行格式、现有单测/竞态、vet、构建、canonical金样例、CLI及HTTP差分；使用专用真实MySQL回归事务/并发/重建/CSV。集成缺DSN明确失败；只清理本次成功创建的库/卷。
 
-M1五表基线维护两类结果；完整state保留未舍入值。M2做真实增量和历史影响尾部重算，日期前最近状态不能让陈旧价格自动变有效。金额/率/空值均与全回放差分。
-
-MySQL发布为依据；缓存/ClickHouse检查data_version/rules_version，落后则回退或明确不可用。跨存储不伪装分布式原子提交；实际恢复/补送路径须验证。
-
-Kafka在SQL提交后确认，重投递按业务身份幂等；消息适配层不写公式。WebSocket只通知已提交版本，允许重复，重连按当前快照恢复。输入、通知、镜像和批处理采用同一业务基线。
-
-## 7. 接口、独立前端契约与运行
-
-api.md是协议权威；响应/错误映射集中实现，Service错误不含HTTP状态。错误用类型与errors.Is/As分类，不解析中文message。严格JSON覆盖重复键/未知字段/额外值；格式与业务错误明确区分。
-
-业务接口认证，仅GET /healthz和GET /readyz无需Token；根路径和旧静态路径不提供页面，无Token为401，合法Token为404。秘密不入响应、URL或日志。WS浏览器认证按API消息协议，不创建额外用户管理系统。
-
-后端完整提供两类模型、实际边界、比率和全部指标，保留data_version/rules_version/实际区间与时点。独立前端负责版本一致展示和缺价断线，其页面验收另行记录；当前仓库不以旧截图作为交付证据。CLI真实导入走Service或HTTP，稳定身份，逐批原子、错误行号准确。
-
-cmd加载配置并校验、打开依赖、手工装配、设置超时和有界关闭。规则/精度变更与已有输入不兼容时，不发布新规则半成品；完成验证/重建后就绪。日志定位request_id/account/输入身份/版本/耗时，不逐层重复堆栈或泄密。
-
-## 8. 测试与完成条件
-
-| 边界 | 证据 |
-|---|---|
-| pnl | 固定时钟/边界、独立预期、来源区别算例；不连数据库 |
-| Service | 内存Storage验证用例、规范化、错误和Change |
-| Store | 专用真实MySQL，屏障/故障注入、事务和发布 |
-| HTTP/CLI | 协议、版本、空值、稳定重试和API演示；独立前端另验 |
-| 增量/批实时 | 与参考全回放差分、重复/恢复和无变化路径 |
-| 多实例/数仓 | 实际组件、目标负载与跨进程故障证据 |
-
-金融、事务、修订、时间和版本变更有相应行为测试；不写只镜像实现的测试。预期不得由被测函数自身生成；不能删除断言/降精度取得通过。文档或低风险展示修改不机械增加单测。
-
-MySQL测试使用integration标签与PNL_TEST_MYSQL_DSN，仅操作本次新建专用测试库；显式运行缺配置失败，报告BLOCKED/NOT_RUN。默认go test不包含integration。并发用可控屏障/测试钩子，故障注入不做生产接口。
-
-代码建立后完成适用的gofmt、go test、go vet、构建；共享状态变更执行race；SQL变更实际集成；M2/M3/M4增加差分/系统/多实例检查。go list导入图与调用审查共同确认分层，尤其Store不调用金融函数。
-
-最终按A01–A08来源覆盖与Z01–Z40实际证据签收，D05及其他歧义全部关闭。阶段通过只报告对应阶段；不再以旧32项或本次文档修改作为应用PASS。
-
-## 9. 变更流程与高内聚评审
-
-先检查工作区并保留用户修改，定位本次涉及A/D/R/Z；实施最小完整行为；运行必要检查；同步契约/预期/规则版本，报告未完成项。通过的检查无新修改或疑点时不反复空跑，不做无关清理/重置。
-
-| 改动 | 同步内容 |
-|---|---|
-| 金融口径 | 对齐决策、需求、规则版本、独立预期、API和验收 |
-| 数据结构/发布 | schema、迁移、技术方案、真实SQL验证 |
-| HTTP/消息/通知 | 对应协议、来源映射、调用样例与集成验证 |
-| 阶段/组件替代 | 对齐索引、技术/实现路径、等价能力和验收证据 |
-| 配置/限额/启动 | 配置样本、README、API-03、边界与恢复验证 |
-
-结构评审检查：金融规则是否只改pnl；新入口是否复用Service；数据库变化是否不改公式；Service是否可用内存Storage；是否有反向依赖/全局查找/事务泄漏；新接口是否有真实消费者；是否存在复制规则、镜像DTO或只转发空层。
-
-## 10. 工程参考的边界
-
-WeKnora与psych-core-api/docs/Agents.md用于职责划分、构造注入、薄Controller、避免空层和逐链路核对。它们不决定本项目金融口径，也不取代Zeng的最终目标。
-
-不搬入其完整容器、IDL/Hertz/Wire或每层接口体系；参考文件允许不新增单测的规则不替代本项目财务/真实事务验收。M0及P04–P06已通过纯计算、CLI、Service、真实MySQL与HTTP检查；Store没有调用金融计算，显式维护仍由Service生成投影。HTTP只做协议转换；P07的CSV和Compose已实际验证；内置Web按用户要求移除，独立前端未实现；M2–M4系统边界仍须实现和验证。
+结构迁移须先锁定基线、计划及行为对照，再按阶段验证；保留用户未提交工作，不自动commit。重构报告记录实际已执行检查、差异和未执行项；历史报告标明旧路径到新路径映射，不保留失效链接或两份相互矛盾的活动规范。

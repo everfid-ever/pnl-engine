@@ -13,10 +13,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/everfid-ever/pnl-engine/internal/jsonstrict"
-	"github.com/everfid-ever/pnl-engine/internal/pnl"
-	"github.com/everfid-ever/pnl-engine/internal/service"
-	"github.com/everfid-ever/pnl-engine/internal/store"
+	"github.com/everfid-ever/pnl-engine/biz/application/dto"
+	"github.com/everfid-ever/pnl-engine/pkg/jsonstrict"
+	"github.com/everfid-ever/pnl-engine/provider"
 )
 
 func main() {
@@ -45,7 +44,7 @@ func run(ctx context.Context, args []string, out, stderr io.Writer, getenv func(
 	if f.NArg() != 0 || *timeout <= 0 {
 		return fmt.Errorf("invalid arguments/timeout")
 	}
-	var rules pnl.Rules
+	var rules dto.Rules
 	if args[0] == "rebuild" {
 		if account == "" {
 			return fmt.Errorf("--account is required")
@@ -62,7 +61,7 @@ func run(ctx context.Context, args []string, out, stderr io.Writer, getenv func(
 		if err := jsonstrict.Decode(b, &rules); err != nil {
 			return fmt.Errorf("invalid rules JSON")
 		}
-		if _, err := pnl.New(rules); err != nil {
+		if err := provider.ValidateRules(rules); err != nil {
 			return fmt.Errorf("invalid calculation rules")
 		}
 	}
@@ -72,24 +71,24 @@ func run(ctx context.Context, args []string, out, stderr io.Writer, getenv func(
 	}
 	ctx, cancel := context.WithTimeout(ctx, *timeout)
 	defer cancel()
-	s, err := store.Open(ctx, dsn)
+	var targetRules *dto.Rules
+	if args[0] == "rebuild" {
+		targetRules = &rules
+	}
+	p, err := provider.NewMaintenance(ctx, dsn, targetRules)
 	if err != nil {
 		return err
 	}
-	defer s.Close()
+	defer p.Close()
 	if args[0] == "migrate" {
-		if err := s.Migrate(ctx); err != nil {
+		if err := p.Service.Migrate(ctx); err != nil {
 			return fmt.Errorf("migration failed; check MySQL 8.4 and schema_migrations version/checksum/dirty state")
 		}
 		return json.NewEncoder(out).Encode(struct {
 			SchemaVersion int `json:"schema_version"`
 		}{1})
 	}
-	a, err := service.New(s, rules, service.DefaultLimits(), time.Now)
-	if err != nil {
-		return fmt.Errorf("invalid service configuration")
-	}
-	r, err := a.RebuildProjection(ctx, account)
+	r, err := p.Service.RebuildProjection(ctx, account)
 	if err != nil {
 		return err
 	}

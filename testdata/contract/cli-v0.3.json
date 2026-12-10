@@ -1,0 +1,840 @@
+{
+  "g/input.json": {
+    "rules_version": "zeng-pnl-v1",
+    "asset_metric_basis": "ZENG_ASSET_CHANGE",
+    "trade_metric_basis": "ZENG_PERIOD_AGGREGATE",
+    "positions": {
+      "at": "2026-12-08T23:59:01Z",
+      "equity_usdt": "110",
+      "items": [
+        {
+          "asset": "BTC",
+          "quantity": "1",
+          "market_value_usdt": "110",
+          "mark_price_usdt": "110",
+          "mark_at": "2026-12-08T23:59:00Z",
+          "valuation_status": "COMPLETE"
+        },
+        {
+          "asset": "ETH",
+          "quantity": "0",
+          "market_value_usdt": "0",
+          "mark_price_usdt": null,
+          "mark_at": null,
+          "valuation_status": "COMPLETE"
+        },
+        {
+          "asset": "USDT",
+          "quantity": "0",
+          "market_value_usdt": "0",
+          "mark_price_usdt": "1",
+          "mark_at": null,
+          "valuation_status": "COMPLETE"
+        }
+      ],
+      "issues": []
+    },
+    "summary": {
+      "from_date": "2026-12-08",
+      "to_date": "2026-12-09",
+      "start_equity_usdt": "0",
+      "end_equity_usdt": "110",
+      "external_in_usdt": "101",
+      "external_out_usdt": "0",
+      "pnl_usdt": "9",
+      "cumulative_pnl_rate": "0.089108910891089109",
+      "rate_method": "ZENG_DAILY_LINKED",
+      "issues": []
+    },
+    "daily": [
+      {
+        "date": "2026-12-08",
+        "opening_value_usdt": "0",
+        "closing_value_usdt": "110",
+        "external_in_usdt": "101",
+        "external_out_usdt": "0",
+        "pnl_usdt": "9",
+        "daily_pnl_rate": "0.089108910891089109",
+        "cumulative_pnl_rate": "0.089108910891089109",
+        "issues": []
+      }
+    ],
+    "asset_daily": {
+      "BTC": [
+        {
+          "date": "2026-12-08",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "110",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "110",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        }
+      ],
+      "ETH": [
+        {
+          "date": "2026-12-08",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "0",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        }
+      ],
+      "USDT": [
+        {
+          "date": "2026-12-08",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "0",
+          "external_in_usdt": "101",
+          "external_out_usdt": "0",
+          "pnl_usdt": "-101",
+          "daily_pnl_rate": "-1",
+          "cumulative_pnl_rate": "-1",
+          "issues": []
+        }
+      ]
+    },
+    "trades": [
+      {
+        "asset": "BTC",
+        "symbol": "BTC-USDT",
+        "total_buy_base_amount": "1",
+        "total_buy_value_usdt": "100",
+        "total_sell_base_amount": "0",
+        "total_sell_value_usdt": "0",
+        "average_buy_price_usdt": "100",
+        "average_sell_price_usdt": null,
+        "matched_base_amount": "0",
+        "holding_base_amount": "1",
+        "fee_by_asset": {
+          "USDT": "1"
+        },
+        "total_fee_value_usdt": "1",
+        "pt_fee_value_usdt": "0",
+        "closing_pnl_usdt": "-1",
+        "unrealized_pnl_usdt": "10",
+        "total_pnl_usdt": "9",
+        "roi": "0.09",
+        "diluted_cost_usdt": "100",
+        "last_price_usdt": "110",
+        "issues": []
+      }
+    ],
+    "trade_totals": {
+      "total_buy_value_usdt": "100",
+      "total_sell_value_usdt": "0",
+      "total_fee_value_usdt": "1",
+      "pt_fee_value_usdt": "0",
+      "closing_pnl_usdt": "-1",
+      "unrealized_pnl_usdt": "10",
+      "total_pnl_usdt": "9",
+      "roi": "0.09"
+    },
+    "allocation": [
+      {
+        "asset": "BTC",
+        "market_value_usdt": "110",
+        "ratio": "1"
+      },
+      {
+        "asset": "ETH",
+        "market_value_usdt": "0",
+        "ratio": "0"
+      },
+      {
+        "asset": "USDT",
+        "market_value_usdt": "0",
+        "ratio": "0"
+      }
+    ],
+    "btc_benchmark": {
+      "start_price_usdt": null,
+      "end_price_usdt": "110",
+      "btc_return_rate": null,
+      "issues": [
+        {
+          "asset": "BTC",
+          "at": "2026-12-08T00:00:00Z",
+          "reason": "MISSING_PRICE"
+        }
+      ]
+    }
+  },
+  "g/corrected.json": {
+    "rules_version": "zeng-pnl-v1",
+    "asset_metric_basis": "ZENG_ASSET_CHANGE",
+    "trade_metric_basis": "ZENG_PERIOD_AGGREGATE",
+    "positions": {
+      "at": "2026-12-08T23:59:01Z",
+      "equity_usdt": "115",
+      "items": [
+        {
+          "asset": "BTC",
+          "quantity": "1",
+          "market_value_usdt": "110",
+          "mark_price_usdt": "110",
+          "mark_at": "2026-12-08T23:59:00Z",
+          "valuation_status": "COMPLETE"
+        },
+        {
+          "asset": "ETH",
+          "quantity": "0",
+          "market_value_usdt": "0",
+          "mark_price_usdt": null,
+          "mark_at": null,
+          "valuation_status": "COMPLETE"
+        },
+        {
+          "asset": "USDT",
+          "quantity": "5",
+          "market_value_usdt": "5",
+          "mark_price_usdt": "1",
+          "mark_at": null,
+          "valuation_status": "COMPLETE"
+        }
+      ],
+      "issues": []
+    },
+    "summary": {
+      "from_date": "2026-12-08",
+      "to_date": "2026-12-09",
+      "start_equity_usdt": "0",
+      "end_equity_usdt": "115",
+      "external_in_usdt": "101",
+      "external_out_usdt": "0",
+      "pnl_usdt": "14",
+      "cumulative_pnl_rate": "0.138613861386138614",
+      "rate_method": "ZENG_DAILY_LINKED",
+      "issues": []
+    },
+    "daily": [
+      {
+        "date": "2026-12-08",
+        "opening_value_usdt": "0",
+        "closing_value_usdt": "115",
+        "external_in_usdt": "101",
+        "external_out_usdt": "0",
+        "pnl_usdt": "14",
+        "daily_pnl_rate": "0.138613861386138614",
+        "cumulative_pnl_rate": "0.138613861386138614",
+        "issues": []
+      }
+    ],
+    "asset_daily": {
+      "BTC": [
+        {
+          "date": "2026-12-08",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "110",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "110",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        }
+      ],
+      "ETH": [
+        {
+          "date": "2026-12-08",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "0",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        }
+      ],
+      "USDT": [
+        {
+          "date": "2026-12-08",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "5",
+          "external_in_usdt": "101",
+          "external_out_usdt": "0",
+          "pnl_usdt": "-96",
+          "daily_pnl_rate": "-0.950495049504950495",
+          "cumulative_pnl_rate": "-0.950495049504950495",
+          "issues": []
+        }
+      ]
+    },
+    "trades": [
+      {
+        "asset": "BTC",
+        "symbol": "BTC-USDT",
+        "total_buy_base_amount": "1",
+        "total_buy_value_usdt": "95",
+        "total_sell_base_amount": "0",
+        "total_sell_value_usdt": "0",
+        "average_buy_price_usdt": "95",
+        "average_sell_price_usdt": null,
+        "matched_base_amount": "0",
+        "holding_base_amount": "1",
+        "fee_by_asset": {
+          "USDT": "1"
+        },
+        "total_fee_value_usdt": "1",
+        "pt_fee_value_usdt": "0",
+        "closing_pnl_usdt": "-1",
+        "unrealized_pnl_usdt": "15",
+        "total_pnl_usdt": "14",
+        "roi": "0.147368421052631579",
+        "diluted_cost_usdt": "95",
+        "last_price_usdt": "110",
+        "issues": []
+      }
+    ],
+    "trade_totals": {
+      "total_buy_value_usdt": "95",
+      "total_sell_value_usdt": "0",
+      "total_fee_value_usdt": "1",
+      "pt_fee_value_usdt": "0",
+      "closing_pnl_usdt": "-1",
+      "unrealized_pnl_usdt": "15",
+      "total_pnl_usdt": "14",
+      "roi": "0.147368421052631579"
+    },
+    "allocation": [
+      {
+        "asset": "BTC",
+        "market_value_usdt": "110",
+        "ratio": "0.956521739130434783"
+      },
+      {
+        "asset": "ETH",
+        "market_value_usdt": "0",
+        "ratio": "0"
+      },
+      {
+        "asset": "USDT",
+        "market_value_usdt": "5",
+        "ratio": "0.043478260869565217"
+      }
+    ],
+    "btc_benchmark": {
+      "start_price_usdt": null,
+      "end_price_usdt": "110",
+      "btc_return_rate": null,
+      "issues": [
+        {
+          "asset": "BTC",
+          "at": "2026-12-08T00:00:00Z",
+          "reason": "MISSING_PRICE"
+        }
+      ]
+    }
+  },
+  "cases/fees.json": {
+    "rules_version": "zeng-pnl-v1",
+    "asset_metric_basis": "ZENG_ASSET_CHANGE",
+    "trade_metric_basis": "ZENG_PERIOD_AGGREGATE",
+    "positions": {
+      "at": "2026-12-08T23:59:01Z",
+      "equity_usdt": "217",
+      "items": [
+        {
+          "asset": "BTC",
+          "quantity": "0.5",
+          "market_value_usdt": "60",
+          "mark_price_usdt": "120",
+          "mark_at": "2026-12-08T23:59:00Z",
+          "valuation_status": "COMPLETE"
+        },
+        {
+          "asset": "ETH",
+          "quantity": "0",
+          "market_value_usdt": "0",
+          "mark_price_usdt": null,
+          "mark_at": null,
+          "valuation_status": "COMPLETE"
+        },
+        {
+          "asset": "USDT",
+          "quantity": "157",
+          "market_value_usdt": "157",
+          "mark_price_usdt": "1",
+          "mark_at": null,
+          "valuation_status": "COMPLETE"
+        }
+      ],
+      "issues": []
+    },
+    "summary": {
+      "from_date": "2026-12-08",
+      "to_date": "2026-12-09",
+      "start_equity_usdt": "0",
+      "end_equity_usdt": "217",
+      "external_in_usdt": "200",
+      "external_out_usdt": "0",
+      "pnl_usdt": "17",
+      "cumulative_pnl_rate": "0.085",
+      "rate_method": "ZENG_DAILY_LINKED",
+      "issues": []
+    },
+    "daily": [
+      {
+        "date": "2026-12-08",
+        "opening_value_usdt": "0",
+        "closing_value_usdt": "217",
+        "external_in_usdt": "200",
+        "external_out_usdt": "0",
+        "pnl_usdt": "17",
+        "daily_pnl_rate": "0.085",
+        "cumulative_pnl_rate": "0.085",
+        "issues": []
+      }
+    ],
+    "asset_daily": {
+      "BTC": [
+        {
+          "date": "2026-12-08",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "60",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "60",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        }
+      ],
+      "ETH": [
+        {
+          "date": "2026-12-08",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "0",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        }
+      ],
+      "USDT": [
+        {
+          "date": "2026-12-08",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "157",
+          "external_in_usdt": "200",
+          "external_out_usdt": "0",
+          "pnl_usdt": "-43",
+          "daily_pnl_rate": "-0.215",
+          "cumulative_pnl_rate": "-0.215",
+          "issues": []
+        }
+      ]
+    },
+    "trades": [
+      {
+        "asset": "BTC",
+        "symbol": "BTC-USDT",
+        "total_buy_base_amount": "1",
+        "total_buy_value_usdt": "100",
+        "total_sell_base_amount": "0.5",
+        "total_sell_value_usdt": "60",
+        "average_buy_price_usdt": "100",
+        "average_sell_price_usdt": "120",
+        "matched_base_amount": "0.5",
+        "holding_base_amount": "0.5",
+        "fee_by_asset": {
+          "USDT": "3"
+        },
+        "total_fee_value_usdt": "3",
+        "pt_fee_value_usdt": "0",
+        "closing_pnl_usdt": "7",
+        "unrealized_pnl_usdt": "10",
+        "total_pnl_usdt": "17",
+        "roi": "0.17",
+        "diluted_cost_usdt": "80",
+        "last_price_usdt": "120",
+        "issues": []
+      }
+    ],
+    "trade_totals": {
+      "total_buy_value_usdt": "100",
+      "total_sell_value_usdt": "60",
+      "total_fee_value_usdt": "3",
+      "pt_fee_value_usdt": "0",
+      "closing_pnl_usdt": "7",
+      "unrealized_pnl_usdt": "10",
+      "total_pnl_usdt": "17",
+      "roi": "0.17"
+    },
+    "allocation": [
+      {
+        "asset": "BTC",
+        "market_value_usdt": "60",
+        "ratio": "0.276497695852534562"
+      },
+      {
+        "asset": "ETH",
+        "market_value_usdt": "0",
+        "ratio": "0"
+      },
+      {
+        "asset": "USDT",
+        "market_value_usdt": "157",
+        "ratio": "0.723502304147465438"
+      }
+    ],
+    "btc_benchmark": {
+      "start_price_usdt": null,
+      "end_price_usdt": "120",
+      "btc_return_rate": null,
+      "issues": [
+        {
+          "asset": "BTC",
+          "at": "2026-12-08T00:00:00Z",
+          "reason": "MISSING_PRICE"
+        }
+      ]
+    }
+  },
+  "cases/interleaved.json": {
+    "rules_version": "zeng-pnl-v1",
+    "asset_metric_basis": "ZENG_ASSET_CHANGE",
+    "trade_metric_basis": "ZENG_PERIOD_AGGREGATE",
+    "positions": {
+      "at": "2026-12-08T23:59:01Z",
+      "equity_usdt": "530",
+      "items": [
+        {
+          "asset": "BTC",
+          "quantity": "1",
+          "market_value_usdt": "210",
+          "mark_price_usdt": "210",
+          "mark_at": "2026-12-08T23:59:00Z",
+          "valuation_status": "COMPLETE"
+        },
+        {
+          "asset": "ETH",
+          "quantity": "0",
+          "market_value_usdt": "0",
+          "mark_price_usdt": null,
+          "mark_at": null,
+          "valuation_status": "COMPLETE"
+        },
+        {
+          "asset": "USDT",
+          "quantity": "320",
+          "market_value_usdt": "320",
+          "mark_price_usdt": "1",
+          "mark_at": null,
+          "valuation_status": "COMPLETE"
+        }
+      ],
+      "issues": []
+    },
+    "summary": {
+      "from_date": "2026-12-08",
+      "to_date": "2026-12-09",
+      "start_equity_usdt": "0",
+      "end_equity_usdt": "530",
+      "external_in_usdt": "500",
+      "external_out_usdt": "0",
+      "pnl_usdt": "30",
+      "cumulative_pnl_rate": "0.06",
+      "rate_method": "ZENG_DAILY_LINKED",
+      "issues": []
+    },
+    "daily": [
+      {
+        "date": "2026-12-08",
+        "opening_value_usdt": "0",
+        "closing_value_usdt": "530",
+        "external_in_usdt": "500",
+        "external_out_usdt": "0",
+        "pnl_usdt": "30",
+        "daily_pnl_rate": "0.06",
+        "cumulative_pnl_rate": "0.06",
+        "issues": []
+      }
+    ],
+    "asset_daily": {
+      "BTC": [
+        {
+          "date": "2026-12-08",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "210",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "210",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        }
+      ],
+      "ETH": [
+        {
+          "date": "2026-12-08",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "0",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        }
+      ],
+      "USDT": [
+        {
+          "date": "2026-12-08",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "320",
+          "external_in_usdt": "500",
+          "external_out_usdt": "0",
+          "pnl_usdt": "-180",
+          "daily_pnl_rate": "-0.36",
+          "cumulative_pnl_rate": "-0.36",
+          "issues": []
+        }
+      ]
+    },
+    "trades": [
+      {
+        "asset": "BTC",
+        "symbol": "BTC-USDT",
+        "total_buy_base_amount": "2",
+        "total_buy_value_usdt": "300",
+        "total_sell_base_amount": "1",
+        "total_sell_value_usdt": "120",
+        "average_buy_price_usdt": "150",
+        "average_sell_price_usdt": "120",
+        "matched_base_amount": "1",
+        "holding_base_amount": "1",
+        "fee_by_asset": {
+          "USDT": "0"
+        },
+        "total_fee_value_usdt": "0",
+        "pt_fee_value_usdt": "0",
+        "closing_pnl_usdt": "-30",
+        "unrealized_pnl_usdt": "60",
+        "total_pnl_usdt": "30",
+        "roi": "0.1",
+        "diluted_cost_usdt": "180",
+        "last_price_usdt": "210",
+        "issues": []
+      }
+    ],
+    "trade_totals": {
+      "total_buy_value_usdt": "300",
+      "total_sell_value_usdt": "120",
+      "total_fee_value_usdt": "0",
+      "pt_fee_value_usdt": "0",
+      "closing_pnl_usdt": "-30",
+      "unrealized_pnl_usdt": "60",
+      "total_pnl_usdt": "30",
+      "roi": "0.1"
+    },
+    "allocation": [
+      {
+        "asset": "BTC",
+        "market_value_usdt": "210",
+        "ratio": "0.396226415094339623"
+      },
+      {
+        "asset": "ETH",
+        "market_value_usdt": "0",
+        "ratio": "0"
+      },
+      {
+        "asset": "USDT",
+        "market_value_usdt": "320",
+        "ratio": "0.603773584905660377"
+      }
+    ],
+    "btc_benchmark": {
+      "start_price_usdt": null,
+      "end_price_usdt": "210",
+      "btc_return_rate": null,
+      "issues": [
+        {
+          "asset": "BTC",
+          "at": "2026-12-08T00:00:00Z",
+          "reason": "MISSING_PRICE"
+        }
+      ]
+    }
+  },
+  "cases/transfers.json": {
+    "rules_version": "zeng-pnl-v1",
+    "asset_metric_basis": "ZENG_ASSET_CHANGE",
+    "trade_metric_basis": "ZENG_PERIOD_AGGREGATE",
+    "positions": {
+      "at": "2026-12-08T23:59:01Z",
+      "equity_usdt": "0",
+      "items": [
+        {
+          "asset": "BTC",
+          "quantity": "0",
+          "market_value_usdt": "0",
+          "mark_price_usdt": null,
+          "mark_at": null,
+          "valuation_status": "COMPLETE"
+        },
+        {
+          "asset": "ETH",
+          "quantity": "0",
+          "market_value_usdt": "0",
+          "mark_price_usdt": null,
+          "mark_at": null,
+          "valuation_status": "COMPLETE"
+        },
+        {
+          "asset": "USDT",
+          "quantity": "0",
+          "market_value_usdt": "0",
+          "mark_price_usdt": "1",
+          "mark_at": null,
+          "valuation_status": "COMPLETE"
+        }
+      ],
+      "issues": []
+    },
+    "summary": {
+      "from_date": "2026-12-08",
+      "to_date": "2026-12-09",
+      "start_equity_usdt": "0",
+      "end_equity_usdt": "0",
+      "external_in_usdt": "100",
+      "external_out_usdt": "110",
+      "pnl_usdt": "10",
+      "cumulative_pnl_rate": "0.1",
+      "rate_method": "ZENG_DAILY_LINKED",
+      "issues": []
+    },
+    "daily": [
+      {
+        "date": "2026-12-08",
+        "opening_value_usdt": "0",
+        "closing_value_usdt": "0",
+        "external_in_usdt": "100",
+        "external_out_usdt": "110",
+        "pnl_usdt": "10",
+        "daily_pnl_rate": "0.1",
+        "cumulative_pnl_rate": "0.1",
+        "issues": []
+      }
+    ],
+    "asset_daily": {
+      "BTC": [
+        {
+          "date": "2026-12-08",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "0",
+          "external_in_usdt": "100",
+          "external_out_usdt": "110",
+          "pnl_usdt": "10",
+          "daily_pnl_rate": "0.1",
+          "cumulative_pnl_rate": "0.1",
+          "issues": []
+        }
+      ],
+      "ETH": [
+        {
+          "date": "2026-12-08",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "0",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        }
+      ],
+      "USDT": [
+        {
+          "date": "2026-12-08",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "0",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        }
+      ]
+    },
+    "trades": [
+      {
+        "asset": "BTC",
+        "symbol": "BTC-USDT",
+        "total_buy_base_amount": "1",
+        "total_buy_value_usdt": "100",
+        "total_sell_base_amount": "1",
+        "total_sell_value_usdt": "110",
+        "average_buy_price_usdt": "100",
+        "average_sell_price_usdt": "110",
+        "matched_base_amount": "1",
+        "holding_base_amount": "0",
+        "fee_by_asset": {},
+        "total_fee_value_usdt": "0",
+        "pt_fee_value_usdt": "0",
+        "closing_pnl_usdt": "10",
+        "unrealized_pnl_usdt": "0",
+        "total_pnl_usdt": "10",
+        "roi": "0.1",
+        "diluted_cost_usdt": null,
+        "last_price_usdt": null,
+        "issues": []
+      }
+    ],
+    "trade_totals": {
+      "total_buy_value_usdt": "100",
+      "total_sell_value_usdt": "110",
+      "total_fee_value_usdt": "0",
+      "pt_fee_value_usdt": "0",
+      "closing_pnl_usdt": "10",
+      "unrealized_pnl_usdt": "0",
+      "total_pnl_usdt": "10",
+      "roi": "0.1"
+    },
+    "allocation": [
+      {
+        "asset": "BTC",
+        "market_value_usdt": "0",
+        "ratio": null
+      },
+      {
+        "asset": "ETH",
+        "market_value_usdt": "0",
+        "ratio": null
+      },
+      {
+        "asset": "USDT",
+        "market_value_usdt": "0",
+        "ratio": null
+      }
+    ],
+    "btc_benchmark": {
+      "start_price_usdt": null,
+      "end_price_usdt": null,
+      "btc_return_rate": null,
+      "issues": [
+        {
+          "asset": "BTC",
+          "at": "2026-12-08T00:00:00Z",
+          "reason": "MISSING_PRICE"
+        },
+        {
+          "asset": "BTC",
+          "at": "2026-12-09T00:00:00Z",
+          "reason": "STALE_PRICE"
+        }
+      ]
+    }
+  }
+}

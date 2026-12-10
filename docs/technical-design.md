@@ -16,28 +16,36 @@
 
 M0/M1限额用于保护初期实现；最终负载目标须在M4之前用实际基准确定。不能把单机演示标为原文能力全部实现。
 
-## 2. 包组织与高内聚边界
+## 2. 统一目录与依赖边界
+
+以psych-core-api为唯一主模板，工程规范见[Agents](Agents.md)，完整目标和迁移步骤见[重构计划](refactoring-plan.md)，实际证据见[重构报告](refactoring-report.md)。主模板决定职责和构造，不改变金融/API基线；net/http、SQL、Decimal及现有命令保留。
 
 ```text
-cmd/pnl-engine/      配置、手工构造、HTTP进程生命周期
-cmd/pnl-cli/         离线replay、CSV转换与提交
-internal/pnl/        实际余额、周期交易统计、资产变化、收益率和估值纯计算
-internal/service/    导入/查询/投影更新编排，消费方Storage契约
-internal/store/      MySQL输入与结果、锁、事务和行映射
-internal/httpapi/    路由、DTO、认证和HTTP/WebSocket协议
-internal/stream/     M3开始：Kafka适配、消息转换和提交确认
-internal/readmodel/  M3开始：Redis/ClickHouse适配与同步
-config/              资产、币对、规则与运行配置样本
-migrations/          M1输入/结果迁移；后续版本化演进
-testdata/            独立预期、原文覆盖ID与故障/增量样例
-docs/                活动契约及来源决策
+cmd/                         进程、命令参数、启动关闭、调用Provider
+biz/adaptor/controller/pnlapi HTTP绑定/输入格式、应用接口和集中协议输出
+biz/adaptor/router/          REST路由定义，保留ServeMux
+biz/adaptor/csvimport/       CSV有界读取和HTTP提交
+biz/application/dto/         独立输入/输出类型
+biz/application/convert/     显式DTO/领域转换，金额展示不回写状态
+biz/application/service/     Account/Config/Ingest/Analysis/Maintenance及Offline接口与实现
+biz/domain/portfolio/        IPortfolioDomain、规范化/快照/发布/查询及Repository契约
+biz/domain/pnl/              ICalculator及原纯金融内核
+biz/infra/mapper/mysql/      SQL行、迁移、锁、事务、版本化状态与真实集成测试
+biz/conf/                    环境和规则加载
+pkg/jsonstrict/              共享严格JSON边界
+pkg/errorx/                  共享结构化错误
+pkg/authn/                   Bearer字符语法
+provider/                    唯一生产装配和资源关闭
+architecture/                导入/DTO/构造/金融归属检查
 ```
 
-P06已建立cmd/pnl-engine及internal/httpapi，使用标准库ServeMux、SHA-256/常量时间Token比较、严格JSON和集中信封/错误转换。事件历史筛选/最高修订/分页归Service，只读一次Snapshot；金额汇总与占比仍在pnl。jsonstrict作为HTTP、离线CLI和规则文件的共享语法检查，不读取数据库或定义业务公式。
+Controller只依赖Application接口/DTO、Router和协议辅助；应用服务依赖IPortfolioDomain，显式映射DTO，不直接把领域对象输出JSON。PortfolioDomain只依赖pnl与共享错误，定义IPortfolioRepository/IReadinessRepository/IProjectionRepository；Mapper实现这些契约，不反向导入Application。事务/连接不穿过接口，领域不依赖SQL或HTTP。
 
-不提前创建M3空包。HTTP/stream/CLI真实输入统一进入Service；pnl不做I/O、不读配置、不取当前时间；Store不调用金融函数。源码依赖httpapi→service→pnl、store→service；Store可用领域数据类型。cmd组装具体实现，不引入Wire、全局Provider或通用Repository框架。
+Provider构造Mapper、Domain、Application和Controller，负责初始化失败时关闭资源。cmd不再自行创建数据库或另一套Service，Application/Domain不反查Provider。统一显式构造图；不引入已停维Wire、Hertz/IDL或参考项目心理业务。
 
-Service可直接持有具体计算函数；Storage小接口定义在service。Snapshot/Change/WriteResult不暴露sql.Tx或HTTP类型。M3只在外部系统边界按实际需要引入接口，不为每个函数复制接口/DTO。
+纯金融模型/算法保持原代码；既有canonical-v1及投影state是固定内部序列化协议。它们的JSON定义用于内部精度/持久化兼容，不表示可以作为外部DTO。API和离线报告序列化前都经过显式DTO映射，金额18位显示不反写领域完整精度。
+
+不提前创建M3空包。后续Kafka适配进入biz/adaptor/stream，读模型进入biz/infra/readmodel，通过同一Application/Domain接口和Provider装配。数据库模型留Mapper、业务对象留Domain、传输对象留DTO；分层检查作为go test的一部分执行。
 
 ## 3. 计算模型
 
@@ -60,7 +68,7 @@ flowchart LR
 
 ## 4. 输入与结果的持久化
 
-MySQL结构见[schema.sql](schema.sql)，可执行迁移位于[001_init.sql](../internal/store/migrations/001_init.sql)，已通过真实MySQL 8.4.7验证。M1共有五张业务表：accounts、events、prices、asset_pnl、trade_pnl。结果表不是不可替代的真相，原始输入可重建；但最终系统必须实际维护它们及增量语义。
+MySQL结构见[schema.sql](schema.sql)，可执行迁移位于[001_init.sql](../biz/infra/mapper/mysql/migrations/001_init.sql)，已通过真实MySQL 8.4.7验证。M1共有五张业务表：accounts、events、prices、asset_pnl、trade_pnl。结果表不是不可替代的真相，原始输入可重建；但最终系统必须实际维护它们及增量语义。
 
 | 表 | 内容与键 |
 |---|---|
@@ -74,7 +82,7 @@ MySQL结构见[schema.sql](schema.sql)，可执行迁移位于[001_init.sql](../
 
 asset_pnl.state和trade_pnl.state保存计算所需的完整Decimal字符串、选价时间与来源、缺价原因及累计字段；state必须有固定版本化结构，不是任意map堆放业务。展示列只为读取方便。所有用于下次计算的内部值从未舍入state恢复；不能读取展示列反推内部成本或累计值。
 
-P04的pnl.AssetState/TradeState为schema version 1，JSON数值使用完整Decimal字符串；Store只序列化State及用String写展示列，不能把整行Decimal的显示JSON当作内部状态。Service快照只返回结果头部From/Through用于当前参考查询。P05将头部和输入/结果计数、投影SHA-256清单存入accounts；Store在同一RR事务验证输入哈希、结果行/状态版本及清单，缺失/损坏返回不可用。当前完整扫描校验是M1正确性基线，M2再结合增量改进成本。
+P04的pnl.AssetState/TradeState为schema version 1，JSON数值使用完整Decimal字符串；Store只序列化State及用String写展示列，不能把整行Decimal的显示JSON当作内部状态。PortfolioDomain快照只返回结果头部From/Through用于当前参考查询。P05将头部和输入/结果计数、投影SHA-256清单存入accounts；Store在同一RR事务验证输入哈希、结果行/状态版本及清单，缺失/损坏返回不可用。当前完整扫描校验是M1正确性基线，M2再结合增量改进成本。
 
 JSON状态的最小字段：
 
@@ -86,13 +94,13 @@ JSON状态的最小字段：
 
 ## 5. 同步写入与发布
 
-P04已实现Service和消费方Storage契约，见[P04报告](p04-report.md)；P05已实现MySQL、迁移和显式重建，见[P05报告](p05-report.md)。M1的Storage.Update管理账户锁与事务。Service回调合并候选修订、规范化去重、验证真实余额、计算受影响结果，并返回Change：追加输入、替换/删除受影响结果行、目标版本及规则版本。Store只持久化该Change。
+P04已实现Service和消费方Repository契约，见[P04报告](p04-report.md)；P05已实现MySQL、迁移和显式重建，见[P05报告](p05-report.md)。M1的IPortfolioRepository.Update管理账户锁与事务。PortfolioDomain回调合并候选修订、规范化去重、验证真实余额、计算受影响结果，并返回Change：追加输入、替换/删除受影响结果行、目标版本及规则版本。Mapper只持久化该Change。
 
 ```mermaid
 sequenceDiagram
     participant C as HTTP或消息适配
-    participant S as Service
-    participant D as Store/MySQL
+    participant S as PortfolioDomain
+    participant D as Mapper/MySQL
     participant P as pnl
     C->>S: 规范化输入命令
     S->>D: Update(account, callback)
@@ -115,15 +123,15 @@ sequenceDiagram
 
 账户创建上限由MySQL命名锁协调，锁绑定固定连接并在结束时释放；普通导入不获取这个全局创建锁，只以SELECT FOR UPDATE锁目标账户。迁移使用另一把数据库范围命名锁；DDL失败保留dirty，不能用事务回滚承诺DDL原子性。
 
-显式Service.RebuildProjection通过消费方ProjectionStorage边界加载原始输入，忽略损坏的旧结果并重新计算，在同一账户事务替换结果/规则；输入、data_version保持不变。命令为pnl-db rebuild --account ID，普通重复导入仍严格no-op。规则内容改变必须使用新版本，不能复用同一规则标识。M1不自动按时钟滚动投影，新边界在新增输入或显式重建时生成；查询仍用同快照输入完整回放。
+显式PortfolioDomain.RebuildProjection通过消费方ProjectionStorage边界加载原始输入，忽略损坏的旧结果并重新计算，在同一账户事务替换结果/规则；输入、data_version保持不变。命令为pnl-db rebuild --account ID，普通重复导入仍严格no-op。规则内容改变必须使用新版本，不能复用同一规则标识。M1不自动按时钟滚动投影，新边界在新增输入或显式重建时生成；查询仍用同快照输入完整回放。
 
 同一规则下发布完成时projected_data_version=data_version。规则变更须在启动/维护步骤完成全部相关结果重建后才就绪，不提供混合规则结果；可以使用临时工作文件或事务内替换，不先建通用任务平台。
 
 ## 6. 一致读取与增量
 
-Storage.Snapshot在一个REPEATABLE READ只读事务中取得账户版本、输入及相应结果，关闭事务后由Service组合查询。M1可同时比较结果表与纯回放；不得返回旧版本号配新结果。
+IPortfolioRepository.Snapshot在一个REPEATABLE READ只读事务中取得账户版本、输入及相应结果，关闭事务后由PortfolioDomain组合查询。M1可同时比较结果表与纯回放；不得返回旧版本号配新结果。
 
-M1完整替换时所有结果行data_version等于账户发布版本。M2增量后，结果行data_version表示该行最近一次计算的输入版本，可能小于账户当前发布版本；未受影响的旧行才可继续有效。Service必须确认检查点规则一致且未落入待重算范围，meta.data_version使用账户已发布快照版本，不以单行旧版本代替。结果跨多个规则时必须重建，不能仅改meta。
+M1完整替换时所有结果行data_version等于账户发布版本。M2增量后，结果行data_version表示该行最近一次计算的输入版本，可能小于账户当前发布版本；未受影响的旧行才可继续有效。PortfolioDomain必须确认检查点规则一致且未落入待重算范围，meta.data_version使用账户已发布快照版本，不以单行旧版本代替。结果跨多个规则时必须重建，不能仅改meta。
 
 M2根据新输入的有效日期、旧修订日期及价格影响范围确定保守的最早受影响边界，重算至最新边界，删除不再有效的派生行。普通追加从有效检查点继续累计；历史修订不得只改当天而遗漏之后的累计值。
 
@@ -169,7 +177,7 @@ HTTP请求默认30秒上下文，Header/正文读取超时5/10秒、WriteTimeout
 
 ## P07适配与本地交付
 
-CSV在internal/csvimport维护有界流式读取、物理行号和HTTP批次；cmd/pnl-cli只解析参数/环境、打开文件并调用适配器。所有真实写入进入既有REST→Service，不连接SQL或复制金融校验/计算。事件500、价格1000、正文2MiB；同身份遇新记录先结束上一批。按原文件顺序，格式/服务端失败停止，已提交批次保留；单文件32MiB是M1资源保护，与最终规模目标无关。
+CSV在biz/adaptor/csvimport维护有界流式读取、物理行号和HTTP批次；cmd/pnl-cli只解析参数/环境、打开文件并调用适配器。所有真实写入进入既有REST→Application→PortfolioDomain，不连接SQL或复制金融校验/计算。事件500、价格1000、正文2MiB；同身份遇新记录先结束上一批。按原文件顺序，格式/服务端失败停止，已提交批次保留；单文件32MiB是M1资源保护，与最终规模目标无关。
 
 前端按D10独立实现和部署，后端无web包、Go embed静态壳或SPA fallback。API继续提供完整财务字符串/null、版本和实际时间边界，供外部客户端一致取数。capabilities.web=false表示不托管页面；独立前端设计见[frontend-design.md](frontend-design.md)。开发代理/生产网关转发/api/v1到Go，当前不为拆分预先增加CORS/BFF/用户系统。
 

@@ -4,6 +4,8 @@
 
 已完成M0–M1（P00–P07）后端范围的实现与本地自动检查：纯计算、MySQL/14 REST、CSV及Compose。当前证据见[P07与M1报告](docs/p07-report.md)。M2–M4、D05及最终项目签收尚未完成，阶段简化不删除最终目标。
 
+工程组织统一采用psych-core-api主模板，规范见[Agents](docs/Agents.md)，目标目录和实施步骤见[重构计划](docs/refactoring-plan.md)，迁移证据见[重构报告](docs/refactoring-report.md)。
+
 ## 快速启动（Compose）
 
 ```bash
@@ -122,7 +124,7 @@ go build -o bin/pnl-engine ./cmd/pnl-engine
 
 ```bash
 export PNL_TEST_MYSQL_DSN='root:YOUR_TEST_PASSWORD@tcp(127.0.0.1:3306)/'
-go test -race -tags=integration ./internal/store -count=1 -v -timeout=120s
+go test -race -tags=integration ./biz/infra/mapper/mysql -count=1 -v -timeout=120s
 ```
 
 测试账户需能创建/删除专用新库；测试不使用DSN中已有的数据库，只创建随机pnl_test_库并清理自己创建的库。缺DSN时显式失败，不会skip后报成功。
@@ -132,6 +134,8 @@ go test -race -tags=integration ./internal/store -count=1 -v -timeout=120s
 - [Zeng对齐基线与决策](docs/zeng-alignment.md)
 - [需求](docs/requirements.md)
 - [技术方案](docs/technical-design.md)
+- [统一架构重构计划](docs/refactoring-plan.md)
+- [统一架构重构报告](docs/refactoring-report.md)
 - [接口](docs/api.md)
 - [独立前端设计](docs/frontend-design.md)
 - [数据库结构](docs/schema.sql)
@@ -153,7 +157,7 @@ v0.3替代此前局部MVP基线。M1运行命令和性能实测已提供；M2增
 显式性能检查：
 
 ```bash
-go test -tags=integration,performance ./internal/store -run TestM1Performance -count=1 -v -timeout=5m
+go test -tags=integration,performance ./biz/infra/mapper/mysql -run TestM1Performance -count=1 -v -timeout=5m
 ```
 
 需要专用可达MySQL和PNL_TEST_MYSQL_DSN；仅创建/清理自己新建的随机测试库，不能使用已有开发库作清理对象。M1实测10000物理记录（含修订）导入约4.28秒、查询约63–64毫秒、完整参考计算约21毫秒；同一Go测试进程累积峰值约64MiB，包含客户端/服务/驱动/生成器/参考计算，非单独服务器或MySQL内存。预算、范围、原始JSON和自动检查边界见P07报告，不是M4最终SLO。

@@ -6,6 +6,8 @@
 |---|---|
 | [对齐基线与决策](zeng-alignment.md) | A01–A08来源索引、D决策、最终约束和待关闭D05 |
 | [需求](requirements.md) | R01–R13、两类PNL、收益率/ROI/摊薄/基准/占比 |
+| [统一架构重构计划](refactoring-plan.md) | psych-core-api主模板、目标目录、U01–U06及行为冻结 |
+| [统一架构重构报告](refactoring-report.md) | 已实施目录/Provider/接口/DTO及实际回归证据 |
 | [技术方案](technical-design.md) | Go分层、五表发布、增量、实时/数仓、多实例 |
 | [独立前端设计](frontend-design.md) | 参考psych-admin的目录/路由/API/状态组织、前后端契约和独立交付计划 |
 | [接口](api.md) | M1的14个REST操作与M3的WebSocket，字段/错误/空值 |

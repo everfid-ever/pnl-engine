@@ -1,52 +1,40 @@
-# 设计审查与调整记录
+# 设计审查与统一架构记录
 
-日期：2026-12-10 · 当前基线：v0.3 · 状态：M0–M1后端实现及本地自动检查完成；完整系统待实现
+日期：2026-12-10 · 金融/API基线v0.3 · 工程规范architecture-v1
 
-## 1. 当前结论
+## 1. 当前唯一结论
 
-最终与Zeng文档对齐是项目约束。此前v0.2在削减运行复杂度时，也改变了金融归属和最终功能范围，没有充分标明来源差异。v0.3以[对齐基线](zeng-alignment.md)记录原文映射、解释和待关闭项，统一需求、API、技术、数据库、实施和验收。
+按用户明确要求，以psych-core-api为唯一工程主模板，采用biz/adaptor、biz/application、biz/domain、biz/infra及Provider。此前“参考多个项目但各处采用不同简化”的活动结构决定已撤销，不再将cmd零散装配、具体Service直连Controller、领域结果直接序列化作为现行规范。
 
-Go分层、手工构造、精确数值、不可变输入、幂等/事务继续保留。它们可以帮助实现原目标，不应成为删去原目标的理由。
+规范见[Agents](Agents.md)，目录和步骤见[重构计划](refactoring-plan.md)，已执行结果见[重构报告](refactoring-report.md)。金融公式、SQL和API仍以Zeng、需求和接口为准；工程模板不覆盖业务口径。
 
-## 2. 已纠正的范围与口径
+## 2. psych-core-api对应关系
 
-| 此前活动约束 | v0.3调整 |
+| 参考项目职责 | pnl-engine当前对应 |
 |---|---|
-| 买入费用资本化、逐笔永久R/C | 改为来源决策确定的周期交易统计；余额与统计模型分开 |
-| 转出不影响交易统计R，T负责归因 | 出账进入统计卖出；资产流与交易估值分别表达 |
-| 单资产PNL扣内部J | 单资产按市值变化减外部流，删除J扣减 |
-| ROI、收益率、摊薄、基准未纳入首版 | M1完整业务交付必需 |
-| 只存三表、永不维护结果 | M1五表，M2累计增量和两类持久化状态 |
-| 11操作/32项即项目完成 | 14REST＋WS阶段协议，Z01–Z40及M0–M4最终门槛 |
-| 实时、数仓、多实例无限期后续 | 纳入M3/M4明确交付和故障验证 |
+| adaptor/controller、router | Controller按账户/配置/输入/历史/分析分组，Router定义REST操作 |
+| application/service | 六组应用接口/实现，处理DTO/领域转换和用例入口 |
+| application/dto | 独立结构，禁止别名/嵌入领域结果 |
+| domain | PortfolioDomain负责输入/快照/发布，pnl纯计算器负责金融规则 |
+| infra/mapper | MySQL Mapper拥有SQL、事务、锁和版本化状态 |
+| Provider/Wire装配职责 | Provider集中显式构造图和Close，所有生产入口统一使用 |
 
-上述旧规则在v0.3中已撤销，不是并存可选算法。该次v0.3基线调整时没有用户数据或上线API，未执行迁移；随后M0只新增离线实现，仍未执行数据库操作。
+参考本地psych-core-api HEAD 7251719的Agents、Dashboard/User链路及Provider。模板中Hertz/IDL、心理业务DTO和Wire不是现有PNL协议的组成部分，本次不引入；Wire已归档的工具选择在Agents统一说明。采用单一Provider构造方式，避免混用生成/反射/全局服务查找。
 
-## 3. 保留的简洁实现
+## 3. 接口和模型边界
 
-- 先用纯计算与独立样例验证，再建立Service/Store/HTTP；不要从Kafka或页面调试金融公式。
-- M1完整计算提供正确性基准；M2再做实际增量，并保留差分验证。
-- 外部组件在对应阶段引入，不创建空适配框架；单体Go代码不要求按组件拆成微服务。
-- 不预建通用任务/分代平台，不按原图机械做月分片、全套接口或DI容器；需要的能力以实际场景和证据落地。
-- 组件替代不能删掉批处理、实时、多来源和部署能力，必须明确对应关系与验收。
+Application按account/config/ingest/analysis/maintenance/offline用例组定义接口与实现，消费IPortfolioDomain/ICalculator；Domain定义持久化契约，Mapper实现。Controller不导入Domain或Mapper；cmd不直接打开SQL或创建Domain。接口实现用编译期断言，架构测试核验导入和构造边界。
 
-## 4. 高内聚与低耦合
+DTO与Domain类型独立，显式转换保留nil、空集合、字符串Decimal和UTC/版本。既有领域state/canonical/Decimal的内部JSON兼容性保留，外部API和CLI报告必须先映射DTO。转换不使用反射或JSON往返，不从显示舍入值反推业务状态。
 
-参考本地WeKnora的HTTP→Service→Repository职责与构造注入，以及psych-core-api/docs/Agents.md的薄Controller、业务归属和避免空层规则。两者仅是工程参考，不提供本项目金融口径。
+## 4. 金融和运行约束
 
-本项目pnl负责纯金融规则，Service负责导入/查询/投影编排，Store负责SQL/锁/事务/行映射，HTTP/stream负责协议与消息转换。Storage接口归Service，cmd手工装配。更新公式不应要求改SQL或HTTP，更新数据库不应改公式。
+沿用已关闭来源解释：费用不资本化、出账纳入统计卖出、单资产不扣J、真实quantity区别于统计holding，日链接/ROI/摊薄/BTC/占比完整输出。Decimal、规则文件、SQL迁移、canonical金样例及纯金融算法不因结构改变。
 
-结果表和增量计算加入后，边界仍不变：Service计算Change，Store提交；不能把金融回放重新塞回Store。Kafka和批处理也必须调用同一业务基线，不维护无对照的第二套结果。
+输入修订只追加、幂等版本、整批原子发布、RR快照、损坏拒绝/显式重建保持。CSV走HTTP同一用例链，Compose保持MySQL→迁移→服务就绪、非root及数据卷。前端仍由用户独立实现。
 
-M0实际依赖为CLI→pnl→apd/标准库，核心无外部I/O或自行取当前时间；测试见阶段报告。P04已实现Service→pnl及消费方Storage契约；P05实际依赖Store→Service/pnl类型、database/sql和MySQL驱动，Store没有调用金融计算函数。维护也由Service生成投影。真实事务已验证；P06已实现HTTP→Service，Handler没有金融运算。交易筛选后的汇总及独立时点占比复用pnl函数，P07的CSV已实现且仅写HTTP；用户明确独立实现前端后，删除内置web包与静态路由，HTTP不再依赖页面代码，M2–M4系统行为尚未实现，不能以现有检查认证未来全部工程质量。
+## 5. 参考范围和未完成项
 
-前端由用户独立实现，设计见[frontend-design.md](frontend-design.md)。本仓库保留后端API、CSV和Compose；移除页面与浏览器证据不改变财务口径或未来实时通知职责。
+WeKnora与inno-agent保留为背景参考，不再为本仓库增加另一套规范。此前对两者和psych-core-api代表链路的检查不是全仓库认证；参考项目自身可包含全局服务、框架DTO或持久化类型，这不自动成为PNL的实现要求。
 
-## 5. 尚待解决与签收边界
-
-- D05：多计价币下同一基础资产的期初/充提分配，进入M2实现前必须关闭；不允许假装原文已经唯一规定。
-- M3的Spark/Airflow链路或等价替代、Redis/ClickHouse状态及恢复需实际验证；本次没有部署组件。
-- M4的目标规模/并发/更新和恢复目标需要实测前锁定；不能继续用初期10000事件保护限额替代最终目标。
-- 多来源重复归并与实际接入源清单需实施时明确，模拟源不能冒称真实交易所已接入。
-
-M0阶段已核对离线计算、CLI样例和依赖边界，详见[m0-report.md](m0-report.md)，P04用例与序列化约定见[p04-report.md](p04-report.md)。P05数据库步骤及未完成范围见[p05-report.md](p05-report.md)；P06 HTTP证据见[p06-report.md](p06-report.md)，P07 CSV、Compose及性能证据见[p07-report.md](p07-report.md)，最终系统步骤仍未执行，不把阶段检查扩大为整体验收通过。
+本次统一结构不代表M2–M4业务完成。D05仍阻止多计价币签收，增量/消息/数仓/多来源/多实例/最终负载恢复及独立前端联调仍按既定阶段验证。不得因重构通过而宣称最终Z01–Z40全部PASS。

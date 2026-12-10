@@ -2,6 +2,7 @@
 
 日期：2026-12-10 · 基线：v0.3 · rules_version：zeng-pnl-v1 · 阶段：M1/P07
 
+工程结构已迁移为architecture-v1；下文保留该阶段业务证据，代码链接已映射到现位置。当前统一构造、DTO和接口规范见[Agents](Agents.md)，迁移证据见[重构报告](refactoring-report.md)。
 ## 1. 阶段结论
 
 基于P06提交8acc5dc，完成CSV真实导入、Docker/Compose、配置生成、全新环境复现和1000/10000物理事件记录性能检查。内置Web已按用户后续明确要求移除，前端由用户在独立项目实现；M0–M1/P00–P07的后端实现与本地自动验收已完成。
@@ -14,14 +15,14 @@ P07和本次前端移除都没有改变金融公式、Decimal规则、SQL迁移�
 
 | 位置 | 责任 |
 |---|---|
-| [CSV适配器](../internal/csvimport/import.go) / [HTTP发送](../internal/csvimport/client.go) | CSV/UTF-8/表头、物理行号、有界批次、原身份HTTP写入及错误映射 |
+| [CSV适配器](../biz/adaptor/csvimport/import.go) / [HTTP发送](../biz/adaptor/csvimport/client.go) | CSV/UTF-8/表头、物理行号、有界批次、原身份HTTP写入及错误映射 |
 | [CLI入口](../cmd/pnl-cli/import.go) | import/ready参数、文件/环境、取消及输出 |
 | [独立前端设计](frontend-design.md) | 参考psych-admin的目录/路由/API/状态组织、快照一致性、独立构建部署及F01–F06计划；前端未实现 |
 | [Dockerfile](../Dockerfile) / [Compose](../compose.yaml) | 三个Go命令、非root运行、MySQL/迁移/HTTP就绪与数据卷 |
 | [配置生成](../scripts/init_env.py) | 0600、只创建不覆盖.env，不打印凭据 |
 | [CSV样例](../testdata/csv/g-events.csv) / [价格](../testdata/csv/g-prices.csv) / [更正](../testdata/csv/g-correction.csv) | 与既有G相同稳定身份和revision=2改价95 |
 
-源码依赖为CLI→csvimport→HTTP，HTTP→Service→pnl，Store实现Service消费方契约。HTTP不再依赖web包；外部客户端消费完整字符串/null和版本元数据，不回算PNL、成本、收益率或占比。
+当前链路为CLI→csvimport→HTTP→Application→PortfolioDomain→pnl，Mapper实现Domain消费方契约。HTTP不再依赖web包；外部客户端消费完整字符串/null和版本元数据，不回算PNL、成本、收益率或占比。
 
 ## 3. CSV契约与失败边界
 
@@ -86,11 +87,11 @@ Compose先等待MySQL健康，再运行pnl-db migrate，成功后启动app；app
 
 全部预算通过，实际PNL/Bv/总费/PT/余额/修订记录数和重跑版本均符合独立预期。数据版本分别3和21，重跑不推进。10k过程中累计分配约2.52GB，属于完整读取/重算带来的分配开销，不等于常驻内存；M2仍须做真实增量，不能因本次速度达标取消。
 
-环境Go1.25.5/darwin/arm64、10逻辑CPU，独立MySQL8.4.7。导入测适配器通过真实TCP HTTP写入，包含CSV解析/网络/SQL，不含独立CLI进程启动/磁盘读取/迁移；查询为导入后三次中位数、一完整UTC日。RSS是同一个Go测试进程的累积峰值，包含CSV客户端、HTTP服务器、SQL驱动、输入和参考计算，不是单独生产服务器RSS，也不包含MySQL VM/浏览器。完整原始指标/预算见[性能JSON](evidence/m1-performance.json)，用例见[performance_integration_test.go](../internal/store/performance_integration_test.go)。
+环境Go1.25.5/darwin/arm64、10逻辑CPU，独立MySQL8.4.7。导入测适配器通过真实TCP HTTP写入，包含CSV解析/网络/SQL，不含独立CLI进程启动/磁盘读取/迁移；查询为导入后三次中位数、一完整UTC日。RSS是同一个Go测试进程的累积峰值，包含CSV客户端、HTTP服务器、SQL驱动、输入和参考计算，不是单独生产服务器RSS，也不包含MySQL VM/浏览器。完整原始指标/预算见[性能JSON](evidence/m1-performance.json)，用例见[performance_integration_test.go](../biz/infra/mapper/mysql/performance_integration_test.go)。
 
 ```bash
 export PNL_TEST_MYSQL_DSN='test_admin:YOUR_TEST_PASSWORD@tcp(127.0.0.1:3307)/'
-go test -tags=integration,performance ./internal/store -run TestM1Performance -count=1 -v -timeout=5m
+go test -tags=integration,performance ./biz/infra/mapper/mysql -run TestM1Performance -count=1 -v -timeout=5m
 ```
 
 使用单独可访问、允许创建/删除新库的MySQL测试实例；测试只创建随机pnl_test_库并清理自己创建成功的库。性能不放入默认integration回归，需显式performance标签；PNL_PERF_REPORT可指定JSON输出文件。缺DSN仍明确失败，不skip成PASS。
@@ -102,8 +103,8 @@ go fmt ./...
 go test ./...
 go test -race ./...
 go vet ./...
-go vet -tags=integration,performance ./internal/store
-go test -race -tags=integration ./internal/store -count=1 -timeout=120s
+go vet -tags=integration,performance ./biz/infra/mapper/mysql
+go test -race -tags=integration ./biz/infra/mapper/mysql -count=1 -timeout=120s
 go build ./cmd/...
 docker compose config --quiet
 ```

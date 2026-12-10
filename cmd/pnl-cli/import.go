@@ -10,7 +10,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/everfid-ever/pnl-engine/internal/csvimport"
+	"github.com/everfid-ever/pnl-engine/biz/adaptor/csvimport"
 )
 
 func runImport(ctx context.Context, args []string, out, stderr io.Writer, getenv func(string) string) error {

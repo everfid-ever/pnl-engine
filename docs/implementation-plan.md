@@ -6,7 +6,7 @@
 
 当前已具备Go工程、纯计算核心、固定样例和offline replay CLI；M0报告见[m0-report.md](m0-report.md)，P04 Service及候选结果计算也已完成，见[p04-report.md](p04-report.md)，P05 MySQL、迁移、原子发布和重建也已完成，见[p05-report.md](p05-report.md)；P06 HTTP已完成，见[p06-report.md](p06-report.md)；P07 CSV、Compose与M1后端检查也已完成，见[p07-report.md](p07-report.md)。[对齐基线](zeng-alignment.md)约束最终交付，[需求](requirements.md)定义业务，[验收](acceptance-criteria.md)Z01–Z40定义通过证据。本文不把阶段演示当作最终完成，不再以三表/11操作/旧32项限定项目。
 
-Go分层、具体函数与手工构造贯穿所有阶段；外部组件按当前步骤需要加入。实现文件名可随实际代码量合并，职责和口径不可悄悄改变。以下每步均先验证行为再推进，不先建整棵空目录。
+当前工程规范已统一为psych-core-api主模板，见[Agents](Agents.md)及[结构重构计划](refactoring-plan.md)；Provider集中装配、Application接口和显式DTO转换贯穿所有阶段；外部组件按当前步骤需要加入。实现文件名可随实际代码量合并，职责和口径不可悄悄改变。以下每步均先验证行为再推进，不先建整棵空目录。
 
 ## 2. 阶段路径
 
@@ -33,25 +33,25 @@ flowchart TD
 
 阅读全局规范和来源决策，建立module path、go.mod/go.sum、锁定工具链/依赖；只引入当步需要的库。建立testdata/g和独立算例，记录A/D/Z来源映射、固定时钟与未舍入预期。
 
-先加入能区分旧新口径的样例：费用7/10而不是8/9；买卖交错closing−30/U60；转出进入统计卖出；单资产不减J。G采用API v0.3的预期，不能使用C101/U9等旧交易成本字段冒充新模型。落点testdata、internal/pnl；此时不启HTTP/MySQL。
+先加入能区分旧新口径的样例：费用7/10而不是8/9；买卖交错closing−30/U60；转出进入统计卖出；单资产不减J。G采用API v0.3的预期，不能使用C101/U9等旧交易成本字段冒充新模型。落点testdata、biz/domain/pnl；此时不启HTTP/MySQL。
 
 **完成条件：** 工程编译、样例格式可读、Z01和相关独立手算核对；不宣称应用测试通过。
 
 ### P01 Decimal和领域类型（DONE）
 
-落点internal/pnl/{decimal,types,rules}.go。实现80位HalfEven、输入范围/精度、错误条件、输出格式；明确定义可变Decimal的复制边界。领域类型区分真实余额、资产边界、交易累计、查询聚合和比率，不再用一个Position结构承担所有模型。
+落点biz/domain/pnl/{decimal,types,rules}.go。实现80位HalfEven、输入范围/精度、错误条件、输出格式；明确定义可变Decimal的复制边界。领域类型区分真实余额、资产边界、交易累计、查询聚合和比率，不再用一个Position结构承担所有模型。
 
 **完成条件：** Z24数值部分通过，循环小数/极小量/全扣无残留；任何显示量化结果不会反馈到内部状态。
 
 ### P02 有效输入、余额与估值（DONE）
 
-落点internal/pnl/{revisions,order,balance,price}.go。先选最高修订再排除撤销，数字sequence排序，回放各实际资产变化与手续费；实现事件<边界、价格<=边界、价格年龄、零仓与缺价。
+落点biz/domain/pnl/{input,balance,rules}.go。先选最高修订再排除撤销，数字sequence排序，回放各实际资产变化与手续费；实现事件<边界、价格<=边界、价格年龄、零仓与缺价。
 
 **完成条件：** Z04/Z05输入基础、Z16/Z17、Z18有效选择部分通过；余额校验与统计holding明确分开。
 
 ### P03 两种PNL及完整指标（DONE）
 
-落点internal/pnl/{asset,trade,returns,allocation,benchmark}.go和cmd/pnl-cli的offline replay。实现需求公式、周期期初、交易费用独立扣减、ROI/摊薄、日收益链接、BTC基准及占比。
+落点biz/domain/pnl/{analyze,trade,balance}.go和cmd/pnl-cli的offline replay。实现需求公式、周期期初、交易费用独立扣减、ROI/摊薄、日收益链接、BTC基准及占比。
 
 **完成条件：** Z02–Z11、Z12/Z13核心、G离线值通过；CLI离线不连接数据库、不伪造data_version。先做BASE/USDT；M2多币对歧义不允许在此擅自猜测。
 
@@ -59,15 +59,15 @@ flowchart TD
 
 ### P04 Service用例与契约（DONE）
 
-已建立internal/service/{service,storage,canonical,import,query}.go；结果金融计算由internal/pnl/projection.go承担。定义Storage Snapshot/Update、账户创建/列表和实际消费的契约；注入不可变Rules与时钟。规范化、SHA-256内容哈希、幂等、修订、批内身份、保护限额归Service；pnl统一金融规则。
+已建立biz/domain/portfolio/{portfolio,repository,canonical,import,query}.go，并增加biz/application/service与独立DTO；结果金融计算由biz/domain/pnl/projection.go承担。定义Storage Snapshot/Update、账户创建/列表和实际消费的契约；注入不可变Rules与时钟。规范化、SHA-256内容哈希、幂等、修订、批内身份、保护限额归PortfolioDomain；pnl统一金融规则。
 
 Update回调从锁定Snapshot生成输入追加和受影响结果Change；只做确定性内存处理。内存Storage仅为用例测试，不模拟SQL隔离证据。
 
-**完成条件：** Z18/Z19、Z23用例部分通过；无HTTP/SQL事务对象泄漏，无Service→具体Store依赖。已满足，证据及六组canonical-v1金样例见P04报告；真实事务留P05验证。
+**完成条件：** Z18/Z19、Z23用例部分通过；无HTTP/SQL事务对象泄漏，无Domain→具体Mapper依赖。已满足，证据及六组canonical-v1金样例见P04报告；真实事务留P05验证。
 
 ### P05 MySQL与原子发布（DONE）
 
-从schema.sql建立版本化迁移，落点internal/store。M1五表和发布版本实际验证：输入与结果/版本同事务提交，Snapshot同一RR读事务读取。先用完整计算发布结果，为M2建立可对照基线。
+从schema.sql建立版本化迁移，落点biz/infra/mapper/mysql。M1五表和发布版本实际验证：输入与结果/版本同事务提交，Snapshot同一RR读事务读取。先用完整计算发布结果，为M2建立可对照基线。
 
 集成测试使用integration标签、PNL_TEST_MYSQL_DSN与本次新建测试库；显式运行缺配置失败，不能清理已有开发库。加入中途故障和可控并发屏障。账户总数窄临界区采用数据库协调，避免M4再依赖单进程锁。
 
@@ -75,13 +75,13 @@ Update回调从锁定Snapshot生成输入追加和受影响结果Change；只做
 
 ### P06 14个REST操作（DONE）
 
-落点cmd/pnl-engine与internal/httpapi，手工装配依赖。按API-01–14实现认证、严格JSON、状态映射、元数据、日期范围、分页、查询和健康特例。positions只表达真实余额；交易模型在trade-pnl，不能沿用旧cost/R/U字段。
+落点cmd/pnl-engine与biz/adaptor/controller/pnlapi，由Provider统一装配依赖。按API-01–14实现认证、严格JSON、状态映射、元数据、日期范围、分页、查询和健康特例。positions只表达真实余额；交易模型在trade-pnl，不能沿用旧cost/R/U字段。
 
 **完成条件：** Z12/Z13、Z25/Z28及G完整HTTP链路通过；ROI/收益率/摊薄/BTC/占比全部可查询，不把必需指标留成“以后再说”。已满足P06部分，协议/真实MySQL/实际服务进程证据见P06报告；P07后端CSV与M1性能/新环境交付现已完成，见P07报告；页面实现已移出本仓库。
 
 ### P07 CSV与M1后端交付（DONE）
 
-落点cmd/pnl-cli、internal/csvimport、README、Compose和配置样本。真实CSV通过HTTP写入同一Service；HTTP提供两类PNL与完整指标、比率、统计holding、真实quantity及版本/时间元数据。按D10移除内置Web，前端由用户在独立项目实现，见[前端设计](frontend-design.md)。
+落点cmd/pnl-cli、biz/adaptor/csvimport、README、Compose和配置样本。真实CSV通过HTTP写入同一Application→PortfolioDomain链路；HTTP提供两类PNL与完整指标、比率、统计holding、真实quantity及版本/时间元数据。按D10移除内置Web，前端由用户在独立项目实现，见[前端设计](frontend-design.md)。
 
 CSV规范：UTF-8，可选仅文件开头BOM；事件表头`event_id,revision,type,occurred_at,sequence,payload`，payload是合法JSON文本；价格表头`asset,observed_at,revision,voided,price_usdt`。表头列名严格校验，未知/重复列拒绝。空物理行忽略但保留行号；CSV多行字段报告记录起始物理行号（含表头）。空字段按对应事件规则判缺省/错误，不能一律转0。
 
@@ -113,13 +113,13 @@ CSV规范：UTF-8，可选仅文件开头BOM；事件表头`event_id,revision,ty
 
 ### P11 Kafka输入适配
 
-仅此时建立internal/stream；按账户分区，将资金/成交/行情映射为同一Service命令。SQL提交后再确认消费，处理重复、乱序修订、坏消息、重平衡与退出恢复。
+仅此时建立biz/adaptor/stream；按账户分区，将资金/成交/行情映射为同一Service命令。SQL提交后再确认消费，处理重复、乱序修订、坏消息、重平衡与退出恢复。
 
 **完成条件：** Z32通过，不能只测单个正常消息；不在Consumer中复制金融算法。
 
 ### P12 WebSocket、Redis和ClickHouse
 
-建立通知协议及internal/readmodel实际适配。权威发布版本、缓存/镜像追平检测、落后回退、失败补送和断线重连都落成可验证路径。
+建立通知协议及biz/infra/readmodel实际适配。权威发布版本、缓存/镜像追平检测、落后回退、失败补送和断线重连都落成可验证路径。
 
 **完成条件：** Z33/Z34和Z27后端通知/快照契约通过；独立前端实时交互由前端项目另验。通知只表示已提交更新，不是新的业务真相；镜像不能混用不同输入/规则版本。
 
@@ -148,8 +148,8 @@ CSV规范：UTF-8，可选仅文件开头BOM；事件表头`event_id,revision,ty
 M0已执行的命令和结果见阶段报告；以下检查按实际存在的包运行，Service与Store已建立；MySQL集成检查需要有新建/删除专用测试库权限的PNL_TEST_MYSQL_DSN，不能只运行默认单测：
 
 ```bash
-go test ./internal/pnl/... ./internal/service/...
-go test -tags=integration ./internal/store/... -count=1
+go test ./biz/domain/pnl/... ./biz/domain/portfolio/...
+go test -tags=integration ./biz/infra/mapper/mysql/... -count=1
 go test ./...
 go test -race ./...
 go vet ./...
