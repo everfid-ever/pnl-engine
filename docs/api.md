@@ -1,6 +1,6 @@
 # pnl-engine 接口文档
 
-版本：v0.3 · 日期：2026-12-10 · 状态：P06 REST已实现并完成本地验证；M3 WebSocket待实现；替代v0.2
+版本：v0.3 · 日期：2026-12-10 · 状态：M1 REST/CSV/Web已实现并完成本地验证；M3 WebSocket待实现；替代v0.2
 
 业务定义见[需求](requirements.md)，来源决策见[对齐基线](zeng-alignment.md)。当前已提供本地可运行HTTP服务，命令和证据见[P06报告](p06-report.md)，未部署为公共服务。接口名和JSON结构是本项目补充，指标含义受对齐基线约束。
 
@@ -201,4 +201,4 @@ M3启用WebSocket，query.account_id必填，URL中不得包含Token。非浏览
 
 把trade-2以revision=2改为价/金额95，其他不变：现金5、权益115、资产PNL=14；交易closing=−1、U=15、total=14、ROI=14/95、diluted_cost=95，账户版本3。旧版C=96/U=14的示例撤销。
 
-这些金额已由M0离线CLI、独立expected字段及P06 HTTP验证，G、修订、幂等和SQL失败链路已通过真实MySQL；实际服务进程也复现G。CSV和页面端到端尚未验证。CSV和页面必须复现相同模型与版本，不在浏览器重写公式。
+这些金额已由M0离线CLI、独立expected字段及P06 HTTP验证，G、修订、幂等和SQL失败链路已通过真实MySQL；实际服务进程也复现G。CSV和页面端到端已由P07实际验证，见[P07报告](p07-report.md)；M2–M4尚未完成。CSV和页面必须复现相同模型与版本，不在浏览器重写公式。

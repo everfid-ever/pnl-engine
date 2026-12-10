@@ -1,0 +1,3 @@
+event_id,revision,type,occurred_at,sequence,payload
+opening-1,1,OPENING,2026-12-08T09:00:00Z,1,"{""holdings"":[{""asset"":""USDT"",""quantity"":""101"",""basis_mode"":""PROVIDED"",""total_cost_usdt"":""101""}]}"
+trade-2,1,TRADE,2026-12-08T10:00:00Z,1,"{""symbol"":""BTC-USDT"",""side"":""BUY"",""quantity"":""1"",""price"":""100"",""quote_amount"":""100"",""fee_asset"":""USDT"",""fee_amount"":""1""}"

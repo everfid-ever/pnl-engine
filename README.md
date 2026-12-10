@@ -2,7 +2,50 @@
 
 用Go实现现货资产与交易PNL分析，最终业务口径和工程能力与Zeng文档对齐。
 
-已完成M0（P00–P03）：纯计算核心、固定样例、离线replay CLI及阶段检查。M1/P04–P06的Service、MySQL和14 REST已完成，见[P04报告](docs/p04-report.md)、[P05报告](docs/p05-report.md)和[P06报告](docs/p06-report.md)；Web、CSV和实时能力按后续阶段推进，阶段简化不删除最终目标。
+已完成M0–M1（P00–P07）的实现与本地自动检查：纯计算、MySQL/14 REST、CSV、Web及Compose。当前证据见[P07与M1报告](docs/p07-report.md)。M2–M4、D05及最终项目签收尚未完成，阶段简化不删除最终目标。
+
+## 快速启动（Compose）
+
+```bash
+python3 scripts/init_env.py
+docker compose up --build --detach --wait
+```
+
+打开http://127.0.0.1:8080，从本地.env复制PNL_OPERATOR_TOKEN连接页面。生成脚本以0600创建随机凭据，不覆盖已有.env或打印值。Compose依次等待MySQL健康、显式迁移成功和HTTP就绪，以非root运行，数据保存在项目卷中；MySQL不暴露宿主端口。PNL_HTTP_PORT可修改默认8080。
+
+停止用docker compose stop；docker compose down保留数据卷。使用不同project-name可从空卷独立复现；不要把已有数据目录当成新环境演示。原生Go运行仍使用自备MySQL及环境DSN，程序不自动读.env或执行迁移。
+
+## CSV导入与G演示
+
+先创建账户，可在页面创建demo，或在仓库根目录执行：
+
+```bash
+set -a
+. ./.env
+set +a
+curl -sS -H "Authorization: Bearer $PNL_OPERATOR_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"account_id":"demo","name":"演示账户"}' \
+  http://127.0.0.1:8080/api/v1/accounts
+docker compose exec -T app /app/pnl-cli import --kind prices --file testdata/csv/g-prices.csv --account demo
+docker compose exec -T app /app/pnl-cli import --kind events --file testdata/csv/g-events.csv --account demo
+```
+
+价格批次版本1，事件批次版本2。页面选择demo、开始2026-12-08、结束2026-12-09（不含），点击“按区间末估值”：资产PNL9、交易closing−1/U10/total9、ROI0.09、权益110。日期固定；默认窗口会随实际时钟前进，未导入行情的后续日返回null是正常的。
+
+再次导入原事件为duplicates=2、版本仍2。导入g-correction.csv后第一笔成交修订为95，PNL14、权益115、版本3；旧revision1重跑不复活。脚本不会重新生成业务ID。
+
+原生CLI命令为：
+
+```bash
+export PNL_OPERATOR_TOKEN='YOUR_PRIVATE_OPERATOR_TOKEN'
+go run ./cmd/pnl-cli import --kind prices --file testdata/csv/g-prices.csv --account demo --url http://127.0.0.1:8080
+go run ./cmd/pnl-cli import --kind events --file testdata/csv/g-events.csv --account demo --url http://127.0.0.1:8080
+go run ./cmd/pnl-cli ready --url http://127.0.0.1:8080
+```
+
+事件表头event_id,revision,type,occurred_at,sequence,payload；价格表头asset,observed_at,revision,voided,price_usdt。UTF-8，可选开头BOM，payload按CSV规则转义JSON；空物理行忽略但保留行号，多行记录按起始物理行报错。每文件<=32MiB、每批事件500/价格1000/正文2MiB；同身份下一修订进入下一批。失败立即停止，保留之前已提交批次；修复后用原身份重跑。跨文件/跨批不承诺原子，未知提交结果不能换新ID。完整契约见[P07报告](docs/p07-report.md)。
+
 
 ## 运行M0
 
@@ -34,9 +77,9 @@ go run ./cmd/pnl-db rebuild --account demo --rules config/rules.json
 
 迁移建立五张业务表和schema_migrations运维表；重复迁移校验版本/checksum，部分DDL失败保留dirty并拒绝继续。重建仅替换现有账户的派生结果/规则，保持输入和data_version；规则改变必须使用新版本。两个命令均支持--timeout，默认2分钟。
 
-P06已提供账户创建/输入的HTTP入口；rebuild要求账户已存在，CSV留P07。迁移恢复、锁/快照、测试和限制见[P05报告](docs/p05-report.md)。
+账户创建/输入通过HTTP或CSV适配器进入同一Service；rebuild要求账户已存在。迁移恢复、锁/快照、测试和限制见[P05报告](docs/p05-report.md)。
 
-## HTTP服务（P06）
+## 原生HTTP服务
 
 完成迁移后，在仓库根目录运行：
 
@@ -50,7 +93,7 @@ go run ./cmd/pnl-engine
 
 14 REST覆盖账户、配置、事件历史/修订、输入、实际持仓、两类PNL、收益率、ROI、摊薄成本、占比和BTC基准。严格JSON、2MiB正文、批次/日期/分页版本、缺价null和阶段能力遵循[API](docs/api.md)。迁移/规则/投影未就绪时readyz=503，单账户缺价不影响就绪。SIGINT/SIGTERM有界关闭。
 
-[HTTP运行与G样例](docs/p06-report.md)提供完整curl流程和实际进程证据。G查询需显式固定日期2026-12-08至09；实际时钟的默认窗口可能含未导入行情的后续日，不应把null误认为计算失败。CSV、Web尚未实现，M1仍待P07。
+[HTTP运行与G样例](docs/p06-report.md)提供完整curl流程和实际进程证据。G查询需显式固定日期2026-12-08至09；实际时钟的默认窗口可能含未导入行情的后续日，不应把null误认为计算失败。P07已提供CSV/Web，页面与API同源，Token仅留内存。
 
 ## 检查
 
@@ -59,12 +102,13 @@ go fmt ./...
 go test ./...
 go test -race ./...
 go vet ./...
+node --test web/model.test.mjs
 go build -o bin/pnl-cli ./cmd/pnl-cli
 go build -o bin/pnl-db ./cmd/pnl-db
 go build -o bin/pnl-engine ./cmd/pnl-engine
 ```
 
-实际覆盖和未完成范围见[M0实现报告](docs/m0-report.md)。Service用例和新的结果状态检查见[P04报告](docs/p04-report.md)。默认测试不含MySQL集成。真实SQL证据见[P05报告](docs/p05-report.md)；HTTP证据见[P06报告](docs/p06-report.md)，CSV/Web和最终系统验收尚未完成。
+实际覆盖和未完成范围见[M0实现报告](docs/m0-report.md)。Service用例和新的结果状态检查见[P04报告](docs/p04-report.md)。默认测试不含MySQL集成。真实SQL证据见[P05报告](docs/p05-report.md)；HTTP证据见[P06报告](docs/p06-report.md)，P07 CSV/Web与M1自动检查见[P07报告](docs/p07-report.md)，最终系统验收尚未完成。
 
 ```bash
 export PNL_TEST_MYSQL_DSN='root:YOUR_TEST_PASSWORD@tcp(127.0.0.1:3306)/'
@@ -86,7 +130,21 @@ go test -race -tags=integration ./internal/store -count=1 -v -timeout=120s
 - [P04实现报告与存储契约](docs/p04-report.md)
 - [P05实现报告与数据库运行](docs/p05-report.md)
 - [P06实现报告与HTTP运行](docs/p06-report.md)
+- [P07实现报告与M1验收](docs/p07-report.md)
 - [全局实现规范](docs/Agents.md)
 - [设计审查与调整记录](docs/design-review.md)
 
-v0.3替代此前局部MVP基线。迁移/重建及HTTP启动命令已提供；CSV和完整系统运行命令在后续阶段补齐。
+v0.3替代此前局部MVP基线。M1运行命令和性能实测已提供；M2增量、M3实时和M4完整系统运行按后续阶段推进。
+
+
+## M1性能与后续阶段
+
+显式性能检查：
+
+```bash
+go test -tags=integration,performance ./internal/store -run TestM1Performance -count=1 -v -timeout=5m
+```
+
+需要专用可达MySQL和PNL_TEST_MYSQL_DSN；仅创建/清理自己新建的随机测试库，不能使用已有开发库作清理对象。M1实测10000物理记录（含修订）导入约4.28秒、查询约63–64毫秒、完整参考计算约21毫秒；同一Go测试进程累积峰值约64MiB，包含客户端/服务/驱动/生成器/参考计算，非单独服务器或MySQL内存。预算、范围、原始JSON和自动检查边界见P07报告，不是M4最终SLO。
+
+下一步P08必须先关闭D05的多计价币期初/充提分配问题，再扩展第三币费用和增量。最终Z01–Z40仍需按M2–M4逐项实际验证。

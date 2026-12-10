@@ -1,0 +1,19 @@
+{
+  "fresh_compose_started": true,
+  "nonroot_uid": "65532",
+  "g_pnl": "9",
+  "g_data_version": "2",
+  "duplicate_count": 2,
+  "correction_pnl": "14",
+  "correction_data_version": "3",
+  "gap_daily_pnl": [
+    "10",
+    null,
+    null,
+    "10"
+  ],
+  "gap_period_pnl": "40",
+  "gap_cumulative_rate": null,
+  "app_restart_preserves_results": true,
+  "credentials_absent_from_logs": true
+}

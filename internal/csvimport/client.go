@@ -1,0 +1,135 @@
+package csvimport
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type client struct {
+	http     *http.Client
+	options  Options
+	endpoint string
+}
+
+func ValidateURL(value string) (string, error) {
+	u, err := url.Parse(value)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.RawPath != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
+		return "", errors.New("--url must be an HTTP(S) origin without credentials, query or path")
+	}
+	return strings.TrimSuffix(u.String(), "/"), nil
+}
+func newClient(o Options) (*client, error) {
+	if o.Kind != "events" && o.Kind != "prices" {
+		return nil, errors.New("--kind must be events or prices")
+	}
+	if !accountID.MatchString(o.Account) {
+		return nil, errors.New("invalid --account")
+	}
+	base, err := ValidateURL(o.URL)
+	if err != nil {
+		return nil, err
+	}
+	if len(o.Token) < 32 || len(o.Token) > 256 || strings.ContainsAny(o.Token, " \t\r\n") {
+		return nil, errors.New("PNL_OPERATOR_TOKEN is required (32–256 characters)")
+	}
+	if o.Timeout <= 0 || o.Timeout > 5*time.Minute {
+		return nil, errors.New("timeout must be positive and <=5m")
+	}
+	return &client{&http.Client{Timeout: o.Timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, o, base + "/api/v1/accounts/" + o.Account + "/" + o.Kind}, nil
+}
+
+var classification = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,63}$`)
+var requestIdentity = regexp.MustCompile(`^req-[a-f0-9]{32}$`)
+
+func (c *client) send(ctx context.Context, rows []record) (Summary, error) {
+	values := make([]json.RawMessage, len(rows))
+	for i, r := range rows {
+		values[i] = r.JSON
+	}
+	b, _ := json.Marshal(map[string]any{c.options.Kind: values})
+	e := &ImportError{First: rows[0].Line, Last: rows[len(rows)-1].Line, Code: "HTTP_ERROR", Reason: "INVALID_RESPONSE"}
+	request, err := http.NewRequestWithContext(ctx, "POST", c.endpoint, bytes.NewReader(b))
+	if err != nil {
+		return Summary{}, e
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Authorization", "Bearer "+c.options.Token)
+	response, err := c.http.Do(request)
+	if err != nil {
+		e.Reason = "REQUEST_FAILED"
+		e.Unknown = true
+		return Summary{}, e
+	}
+	defer response.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(response.Body, (1<<20)+1))
+	if err != nil || len(raw) > 1<<20 {
+		e.Unknown = true
+		return Summary{}, e
+	}
+	var body struct {
+		Data struct {
+			Added      *int `json:"added"`
+			Duplicates *int `json:"duplicates"`
+		} `json:"data"`
+		Meta struct {
+			Version string `json:"data_version"`
+			Rules   string `json:"rules_version"`
+		} `json:"meta"`
+		Error struct {
+			Code    string `json:"code"`
+			Details struct {
+				Reason  string `json:"reason"`
+				Field   string `json:"field"`
+				EventID string `json:"event_id"`
+			} `json:"details"`
+		} `json:"error"`
+		RequestID string `json:"request_id"`
+	}
+	if json.Unmarshal(raw, &body) != nil {
+		e.Unknown = response.StatusCode >= 500 || (response.StatusCode >= 200 && response.StatusCode < 300)
+		return Summary{}, e
+	}
+	if response.StatusCode != 200 {
+		if classification.MatchString(body.Error.Code) {
+			e.Code = body.Error.Code
+		}
+		if classification.MatchString(body.Error.Details.Reason) {
+			e.Reason = body.Error.Details.Reason
+		}
+		if requestIdentity.MatchString(body.RequestID) {
+			e.RequestID = body.RequestID
+		}
+		parts := strings.Split(body.Error.Details.Field, "/")
+		if len(parts) >= 3 && parts[1] == c.options.Kind {
+			if i, err := strconv.Atoi(parts[2]); err == nil && i >= 0 && i < len(rows) {
+				e.Line = rows[i].Line
+			}
+		}
+		if e.Line == 0 && c.options.Kind == "events" {
+			for _, r := range rows {
+				if r.ID == body.Error.Details.EventID {
+					e.Line = r.Line
+					break
+				}
+			}
+		}
+		// A 5xx may follow a successful COMMIT whose response was lost.
+		e.Unknown = response.StatusCode >= 500
+		return Summary{}, e
+	}
+	_, versionErr := strconv.ParseUint(body.Meta.Version, 10, 64)
+	if body.Data.Added == nil || body.Data.Duplicates == nil || *body.Data.Added < 0 || *body.Data.Duplicates < 0 || *body.Data.Added+*body.Data.Duplicates != len(rows) || versionErr != nil || body.Meta.Rules == "" {
+		e.Unknown = true
+		return Summary{}, e
+	}
+	return Summary{Added: *body.Data.Added, Duplicates: *body.Data.Duplicates, Version: body.Meta.Version, Rules: body.Meta.Rules}, nil
+}

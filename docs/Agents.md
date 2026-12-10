@@ -6,7 +6,7 @@
 
 项目最终必须与Zeng现货PNL文档对齐。阅读[对齐基线](zeng-alignment.md)及本次工作涉及的需求、API、技术、验收和实施文档。业务来源优先于为图方便引入的算法；原文有矛盾时遵循已记录D决策，未关闭项不能冒充已对齐。
 
-M0–M4只安排交付顺序，不删除最终目标。不得再把“三表、11接口、32项、永不维护派生结果、延期全部收益指标”作为最终约束。当前已实现M0及M1/P04–P06 Service/MySQL/HTTP；P07及后续步骤、最终验收未完成，当前进度见[p06-report.md](p06-report.md)。
+M0–M4只安排交付顺序，不删除最终目标。不得再把“三表、11接口、32项、永不维护派生结果、延期全部收益指标”作为最终约束。当前已实现M0–M1/P00–P07，包含CSV/Web、Compose与本地自动验收；M2–M4和最终签收未完成，当前进度见[p07-report.md](p07-report.md)。
 
 本文件是全局实现规范唯一正文，根AGENTS.md只提供入口。修改规范不新增用户批准流程；已有用户指令优先，范围/口径变更必须同步相关契约并明确记录。
 
@@ -28,6 +28,8 @@ M0–M4只安排交付顺序，不删除最终目标。不得再把“三表、1
 | httpapi | 路由、认证、JSON/DTO、错误、HTTP/WS协议 | 金融算法、修订决策、SQL事务 |
 | stream | M3 Kafka消费与来源消息适配，调用Service | 另一套余额/PNL公式 |
 | readmodel | M3缓存/分析镜像、版本检查和同步适配 | 另定义指标或静默降精度 |
+| csvimport | CSV语法/物理行号、有界批次、稳定身份、HTTP客户端 | SQL、金融计算、自动重排/跳过记录 |
+| web | 无凭据静态壳、API取数、版本/时点一致展示与图形坐标 | 成本/PNL/比率计算、Token持久化 |
 | cmd/CLI | 配置、构造、启动关闭、文件适配和输出 | 临时创建全局客户端、绕过用例直接写表 |
 
 源码httpapi→service→pnl，store→service实现消费方契约。stream通过service，外部读模型契约由真实消费者定义；业务包不反查全局Provider。Store可用pnl输入/结果类型，不得调用金融计算函数。
@@ -116,4 +118,4 @@ MySQL测试使用integration标签与PNL_TEST_MYSQL_DSN，仅操作本次新建�
 
 WeKnora与psych-core-api/docs/Agents.md用于职责划分、构造注入、薄Controller、避免空层和逐链路核对。它们不决定本项目金融口径，也不取代Zeng的最终目标。
 
-不搬入其完整容器、IDL/Hertz/Wire或每层接口体系；参考文件允许不新增单测的规则不替代本项目财务/真实事务验收。M0及P04–P06已通过纯计算、CLI、Service、真实MySQL与HTTP检查；Store没有调用金融计算，显式维护仍由Service生成投影。HTTP只做协议转换；CSV/Web及后续系统边界仍须实际实现和验证。
+不搬入其完整容器、IDL/Hertz/Wire或每层接口体系；参考文件允许不新增单测的规则不替代本项目财务/真实事务验收。M0及P04–P06已通过纯计算、CLI、Service、真实MySQL与HTTP检查；Store没有调用金融计算，显式维护仍由Service生成投影。HTTP只做协议转换；P07的CSV/Web和Compose已实际验证；M2–M4系统边界仍须实现和验证。

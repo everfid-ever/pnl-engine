@@ -1,0 +1,52 @@
+name: pnl-engine
+services:
+  mysql:
+    image: mysql:8.4.7
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Generate .env first}
+      MYSQL_DATABASE: pnl_engine
+      MYSQL_USER: pnl
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Generate .env first}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test:
+        [
+          CMD-SHELL,
+          "MYSQL_PWD=$$MYSQL_PASSWORD mysql --user=pnl --database=pnl_engine --execute='SELECT 1' >/dev/null 2>&1",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+  migrate:
+    build: .
+    entrypoint: [/app/pnl-db]
+    command: [migrate]
+    environment:
+      PNL_MYSQL_DSN: pnl:${MYSQL_PASSWORD:?Generate .env first}@tcp(mysql:3306)/pnl_engine
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: "no"
+  app:
+    build: .
+    environment:
+      PNL_MYSQL_DSN: pnl:${MYSQL_PASSWORD:?Generate .env first}@tcp(mysql:3306)/pnl_engine
+      PNL_OPERATOR_TOKEN: ${PNL_OPERATOR_TOKEN:?Generate .env first}
+      PNL_REQUEST_TIMEOUT: ${PNL_REQUEST_TIMEOUT:-30s}
+      PNL_SHUTDOWN_TIMEOUT: ${PNL_SHUTDOWN_TIMEOUT:-10s}
+    ports:
+      - "127.0.0.1:${PNL_HTTP_PORT:-8080}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, /app/pnl-cli, ready, --url, "http://127.0.0.1:8080"]
+      interval: 5s
+      timeout: 6s
+      retries: 12
+    stop_grace_period: 15s
+    restart: unless-stopped
+volumes:
+  mysql-data:

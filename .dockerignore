@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+!.env.example
+bin
+work
+outputs
+node_modules
+*.test
+coverage*.out
+.DS_Store

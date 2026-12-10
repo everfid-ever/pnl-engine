@@ -1,0 +1,2 @@
+event_id,revision,type,occurred_at,sequence,payload
+trade-2,2,TRADE,2026-12-08T10:00:00Z,1,"{""symbol"":""BTC-USDT"",""side"":""BUY"",""quantity"":""1"",""price"":""95"",""quote_amount"":""95"",""fee_asset"":""USDT"",""fee_amount"":""1""}"

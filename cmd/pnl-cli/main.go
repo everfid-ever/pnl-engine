@@ -2,19 +2,24 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"reflect"
+	"syscall"
 
 	"github.com/everfid-ever/pnl-engine/internal/pnl"
 )
 
 func main() {
-	if err := run(os.Args[1:], os.Stdout, os.Stderr); err != nil {
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	if err := runContext(ctx, os.Args[1:], os.Stdout, os.Stderr); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return
 		}
@@ -24,8 +29,17 @@ func main() {
 }
 
 func run(args []string, stdout, stderr io.Writer) error {
+	return runContext(context.Background(), args, stdout, stderr)
+}
+func runContext(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	if len(args) > 0 && args[0] == "import" {
+		return runImport(ctx, args[1:], stdout, stderr, os.Getenv)
+	}
+	if len(args) > 0 && args[0] == "ready" {
+		return runReady(ctx, args[1:], stdout, stderr)
+	}
 	if len(args) == 0 || args[0] != "replay" {
-		return fmt.Errorf("usage: pnl-cli replay --input FILE [--rules FILE] [--at UTC] [--expect FILE]")
+		return fmt.Errorf("usage: pnl-cli replay --input FILE [--rules FILE] [--at UTC] [--expect FILE] | import --kind events|prices --file FILE --account ID [--url ORIGIN] | ready [--url ORIGIN]")
 	}
 	f := flag.NewFlagSet("replay", flag.ContinueOnError)
 	f.SetOutput(stderr)
@@ -70,6 +84,9 @@ func run(args []string, stdout, stderr io.Writer) error {
 	}
 	report, err := engine.Analyze(input)
 	if err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	output, err := json.MarshalIndent(report, "", "  ")

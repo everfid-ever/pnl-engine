@@ -1,6 +1,6 @@
 # 设计审查与调整记录
 
-日期：2026-12-10 · 当前基线：v0.3 · 状态：M0及P04–P06完成；完整系统待实现
+日期：2026-12-10 · 当前基线：v0.3 · 状态：M0–M1实现及本地自动检查完成；完整系统待实现
 
 ## 1. 当前结论
 
@@ -38,7 +38,7 @@ Go分层、手工构造、精确数值、不可变输入、幂等/事务继续�
 
 结果表和增量计算加入后，边界仍不变：Service计算Change，Store提交；不能把金融回放重新塞回Store。Kafka和批处理也必须调用同一业务基线，不维护无对照的第二套结果。
 
-M0实际依赖为CLI→pnl→apd/标准库，核心无外部I/O或自行取当前时间；测试见阶段报告。P04已实现Service→pnl及消费方Storage契约；P05实际依赖Store→Service/pnl类型、database/sql和MySQL驱动，Store没有调用金融计算函数。维护也由Service生成投影。真实事务已验证；P06已实现HTTP→Service，Handler没有金融运算。交易筛选后的汇总及独立时点占比复用pnl函数，CSV/Web及后续系统行为尚未实现，不能以现有检查认证未来全部工程质量。
+M0实际依赖为CLI→pnl→apd/标准库，核心无外部I/O或自行取当前时间；测试见阶段报告。P04已实现Service→pnl及消费方Storage契约；P05实际依赖Store→Service/pnl类型、database/sql和MySQL驱动，Store没有调用金融计算函数。维护也由Service生成投影。真实事务已验证；P06已实现HTTP→Service，Handler没有金融运算。交易筛选后的汇总及独立时点占比复用pnl函数，P07的CSV/Web已实现；无框架静态页面只展示API结果，CSV仅写HTTP，M2–M4系统行为尚未实现，不能以现有检查认证未来全部工程质量。
 
 ## 5. 尚待解决与签收边界
 
@@ -47,4 +47,4 @@ M0实际依赖为CLI→pnl→apd/标准库，核心无外部I/O或自行取当�
 - M4的目标规模/并发/更新和恢复目标需要实测前锁定；不能继续用初期10000事件保护限额替代最终目标。
 - 多来源重复归并与实际接入源清单需实施时明确，模拟源不能冒称真实交易所已接入。
 
-M0阶段已核对离线计算、CLI样例和依赖边界，详见[m0-report.md](m0-report.md)，P04用例与序列化约定见[p04-report.md](p04-report.md)。P05数据库步骤及未完成范围见[p05-report.md](p05-report.md)；P06 HTTP证据见[p06-report.md](p06-report.md)，CSV/Web和最终系统步骤仍未执行，不把阶段检查扩大为整体验收通过。
+M0阶段已核对离线计算、CLI样例和依赖边界，详见[m0-report.md](m0-report.md)，P04用例与序列化约定见[p04-report.md](p04-report.md)。P05数据库步骤及未完成范围见[p05-report.md](p05-report.md)；P06 HTTP证据见[p06-report.md](p06-report.md)，P07 CSV/Web、Compose及性能证据见[p07-report.md](p07-report.md)，最终系统步骤仍未执行，不把阶段检查扩大为整体验收通过。

@@ -1,10 +1,10 @@
 # pnl-engine 实现路径
 
-版本：v0.3 · 日期：2026-12-10 · 状态：P00–P06完成；P07–P15待实施
+版本：v0.3 · 日期：2026-12-10 · 状态：P00–P07完成本地自动检查；P08–P15待实施
 
 ## 1. 最终目标和起点
 
-当前已具备Go工程、纯计算核心、固定样例和offline replay CLI；M0报告见[m0-report.md](m0-report.md)，P04 Service及候选结果计算也已完成，见[p04-report.md](p04-report.md)，P05 MySQL、迁移、原子发布和重建也已完成，见[p05-report.md](p05-report.md)；P06 HTTP也已完成，见[p06-report.md](p06-report.md)。[对齐基线](zeng-alignment.md)约束最终交付，[需求](requirements.md)定义业务，[验收](acceptance-criteria.md)Z01–Z40定义通过证据。本文不把阶段演示当作最终完成，不再以三表/11操作/旧32项限定项目。
+当前已具备Go工程、纯计算核心、固定样例和offline replay CLI；M0报告见[m0-report.md](m0-report.md)，P04 Service及候选结果计算也已完成，见[p04-report.md](p04-report.md)，P05 MySQL、迁移、原子发布和重建也已完成，见[p05-report.md](p05-report.md)；P06 HTTP已完成，见[p06-report.md](p06-report.md)；P07 CSV/Web、Compose与M1检查也已完成，见[p07-report.md](p07-report.md)。[对齐基线](zeng-alignment.md)约束最终交付，[需求](requirements.md)定义业务，[验收](acceptance-criteria.md)Z01–Z40定义通过证据。本文不把阶段演示当作最终完成，不再以三表/11操作/旧32项限定项目。
 
 Go分层、具体函数与手工构造贯穿所有阶段；外部组件按当前步骤需要加入。实现文件名可随实际代码量合并，职责和口径不可悄悄改变。以下每步均先验证行为再推进，不先建整棵空目录。
 
@@ -79,7 +79,7 @@ Update回调从锁定Snapshot生成输入追加和受影响结果Change；只做
 
 **完成条件：** Z12/Z13、Z25/Z28及G完整HTTP链路通过；ROI/收益率/摊薄/BTC/占比全部可查询，不把必需指标留成“以后再说”。已满足P06部分，协议/真实MySQL/实际服务进程证据见P06报告；P07 CSV/Web与M1性能/新环境交付尚未完成。
 
-### P07 CSV、Web与M1交付
+### P07 CSV、Web与M1交付（DONE）
 
 落点cmd/pnl-cli、web、README、Compose和配置样本。真实CSV通过HTTP写入同一Service；展示两类PNL与完整业务指标，明确比率、统计holding、真实quantity和已导入数据范围。
 
@@ -87,7 +87,7 @@ CSV规范：UTF-8，可选仅文件开头BOM；事件表头`event_id,revision,ty
 
 按文件记录顺序提交，事件最多500、价格1000且正文<=2MiB；同逻辑身份的新一条修订进入下一批，不能塞在同批。已提交前缀必须合法，跨批不承诺原子；失败停止、非零退出，不自动重排修订/跳过非法行。先导入必需价格，重复文件保持身份稳定。
 
-**完成条件：** Z26/Z27、M1的Z15/Z23/Z24/Z28/Z39通过；另一开发者从空环境复现G。记录“完成M1”，不能写“项目已最终完成”。
+**完成条件：** Z26/Z27、M1的Z15/Z23/Z24/Z28/Z39通过；另一开发者从空环境复现G。已完成本地自动检查，证据及人工独立复核边界见P07报告。记录“完成M1实现与本地自动验收”，不能写“项目已最终完成”。
 
 ## 5. M2：累计增量与多币种
 

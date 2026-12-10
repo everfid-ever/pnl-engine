@@ -1,0 +1,186 @@
+package csvimport
+
+import (
+	"bytes"
+	"context"
+	"encoding/csv"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+const token = "csv-test-token-0123456789-abcdef-0123"
+
+func eventsCSV(n int) string {
+	var buffer bytes.Buffer
+	w := csv.NewWriter(&buffer)
+	_ = w.Write([]string{"event_id", "revision", "type", "occurred_at", "sequence", "payload"})
+	for i := 0; i < n; i++ {
+		_ = w.Write([]string{fmt.Sprintf("flow-%03d", i), "1", "TRANSFER_IN", "2026-12-08T10:00:00Z", fmt.Sprint(i + 1), `{"asset":"USDT","quantity":"1","basis_mode":"PROVIDED","total_cost_usdt":"1"}`})
+	}
+	w.Flush()
+	return buffer.String()
+}
+func options(url string) Options { return Options{"events", "demo", url, token, time.Second} }
+func success(w http.ResponseWriter, n int, version int) {
+	fmt.Fprintf(w, `{"data":{"added":%d,"duplicates":0},"meta":{"data_version":"%d","rules_version":"test"}}`, n, version)
+}
+
+func TestBatchPrefixServerRowAndPhysicalMultiline(t *testing.T) {
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.Header.Get("Authorization") != "Bearer "+token {
+			t.Error("missing auth")
+		}
+		var body struct {
+			Events []json.RawMessage `json:"events"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		if calls == 1 {
+			if len(body.Events) != 500 {
+				t.Error(len(body.Events))
+			}
+			success(w, 500, 1)
+			return
+		}
+		w.WriteHeader(422)
+		fmt.Fprint(w, `{"error":{"code":"VALIDATION_FAILED","details":{"reason":"INSUFFICIENT_BALANCE","field":"/events/0"}},"request_id":"req-0123456789abcdef0123456789abcdef"}`)
+	}))
+	defer server.Close()
+	text := eventsCSV(501)
+	result, err := Import(context.Background(), strings.NewReader(text), options(server.URL), nil)
+	var failure *ImportError
+	if !errors.As(err, &failure) || failure.Line != 502 || failure.Committed != 500 || result.Records != 500 || calls != 2 {
+		t.Fatal(result, err, calls)
+	}
+	// BOM and blank lines retain physical positions; a quoted payload spans lines.
+	calls = 1
+	input := "\xef\xbb\xbf" + "event_id,revision,type,occurred_at,sequence,payload\n\n" + "multi,1,TRANSFER_IN,2026-12-08T10:00:00Z,1,\"{\n\"\"asset\"\":\"\"USDT\"\"}\"\n"
+	_, err = Import(context.Background(), strings.NewReader(input), options(server.URL), nil)
+	if !errors.As(err, &failure) || failure.Line != 3 {
+		t.Fatal("multiline start", err)
+	}
+}
+func TestRevisionBoundaryAndPriceDefault(t *testing.T) {
+	counts := []int{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string][]map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		rows := body["events"]
+		if rows == nil {
+			rows = body["prices"]
+			if rows[0]["voided"] != nil {
+				t.Error("blank voided became explicit invalid value")
+			}
+		}
+		counts = append(counts, len(rows))
+		success(w, len(rows), len(counts))
+	}))
+	defer server.Close()
+	input := eventsCSV(1)
+	input += strings.Replace(strings.Split(eventsCSV(1), "\n")[1], ",1,TRANSFER_IN,", ",2,TRANSFER_IN,", 1) + "\n"
+	result, err := Import(context.Background(), strings.NewReader(input), options(server.URL), nil)
+	if err != nil || result.Batches != 2 || len(counts) != 2 {
+		t.Fatal(result, err, counts)
+	}
+	o := options(server.URL)
+	o.Kind = "prices"
+	_, err = Import(context.Background(), strings.NewReader("price_usdt,asset,observed_at,voided,revision\n100,BTC,2026-12-08T10:00:00Z,,1\n"), o, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+func TestLocalFailureDiscardsPendingBatchAndNoSecrets(t *testing.T) {
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls++; success(w, 1, 1) }))
+	defer server.Close()
+	for _, input := range []string{
+		"event_id,event_id,type,occurred_at,sequence,payload\n",
+		eventsCSV(1) + "bad,not-integer,VOID,,,\n",
+		eventsCSV(1) + "bad,2,VOID,,,\xef\xbb\xbf\n",
+		eventsCSV(1) + "\"unclosed\n",
+	} {
+		if _, err := Import(context.Background(), strings.NewReader(input), options(server.URL), nil); err == nil {
+			t.Fatal("invalid CSV accepted")
+		}
+	}
+	if calls != 0 {
+		t.Fatal("pending prefix submitted after local failure", calls)
+	}
+	o := options(server.URL + "?token=" + token)
+	if _, err := Import(context.Background(), strings.NewReader(eventsCSV(1)), o, nil); err == nil || strings.Contains(err.Error(), token) {
+		t.Fatal("unsafe origin accepted or leaked")
+	}
+	redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, server.URL, 307) }))
+	defer redirect.Close()
+	_, err := Import(context.Background(), strings.NewReader(eventsCSV(1)), options(redirect.URL), nil)
+	if err == nil || calls != 0 {
+		t.Fatal("followed authenticated redirect")
+	}
+}
+func TestBodySplitsAndCancellation(t *testing.T) {
+	counts := []int{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Events []json.RawMessage `json:"events"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		counts = append(counts, len(body.Events))
+		success(w, len(body.Events), len(counts))
+	}))
+	defer server.Close()
+	var buffer bytes.Buffer
+	w := csv.NewWriter(&buffer)
+	_ = w.Write([]string{"event_id", "revision", "type", "occurred_at", "sequence", "payload"})
+	for i := range 3 {
+		_ = w.Write([]string{fmt.Sprint("x", i), "1", "TRANSFER_IN", "2026-12-08T10:00:00Z", "1", `{"padding":"` + strings.Repeat("x", 900000) + `"}`})
+	}
+	w.Flush()
+	result, err := Import(context.Background(), &buffer, options(server.URL), nil)
+	if err != nil || result.Batches != 2 || counts[0] != 2 || counts[1] != 1 {
+		t.Fatal(result, err, counts)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := Import(ctx, strings.NewReader(eventsCSV(1)), options(server.URL), nil); err == nil {
+		t.Fatal("cancelled import succeeded")
+	}
+}
+
+func TestMalformedHeaderUsesActualPhysicalStart(t *testing.T) {
+	_, err := Import(context.Background(), strings.NewReader("\n\n\"unclosed header"), options("http://127.0.0.1:1"), nil)
+	var failure *ImportError
+	if !errors.As(err, &failure) || failure.Line != 3 {
+		t.Fatal(err)
+	}
+}
+
+func TestUncertainHTTPOutcomeKeepsOriginalIdentities(t *testing.T) {
+	for _, status := range []int{200, 500, 503} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			calls := 0
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				w.WriteHeader(status)
+				fmt.Fprint(w, "upstream response "+token)
+			}))
+			defer server.Close()
+			result, err := Import(context.Background(), strings.NewReader(eventsCSV(1)), options(server.URL), nil)
+			var failure *ImportError
+			if !errors.As(err, &failure) || !failure.Unknown || result.Records != 0 || calls != 1 {
+				t.Fatal(result, err, calls)
+			}
+			if strings.Contains(err.Error(), token) || !strings.Contains(err.Error(), "retry with original identities") {
+				t.Fatal("unsafe retry guidance", err)
+			}
+		})
+	}
+}
