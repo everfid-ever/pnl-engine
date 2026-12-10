@@ -2,7 +2,7 @@
 
 日期：2026-12-10 · 基线：v0.3 · rules_version：zeng-pnl-v1 · 阶段：M1/P06
 
-工程结构已迁移为architecture-v1；下文保留该阶段业务证据，代码链接已映射到现位置。当前统一构造、DTO和接口规范见[Agents](Agents.md)，迁移证据见[重构报告](refactoring-report.md)。
+工程结构已迁移为architecture-v2；下文仅保留该阶段业务证据，当前生成/装配流程以Agents为准，代码链接已映射到现位置。当前统一构造、DTO和接口规范见[Agents](Agents.md)，迁移证据见[重构报告](refactoring-report.md)。
 本文保留P06的历史范围和证据；当前P07 CSV与M1后端本地自动检查已完成，见[P07报告](p07-report.md)，下一步为P08关闭D05。
 当前交付边界按用户要求调整：本仓库仅后端API、CSV与Compose，内置Web已移除；文中的早期Web计划属于历史范围，独立前端见[前端设计](frontend-design.md)。
 ## 1. 完成范围
@@ -17,9 +17,9 @@
 
 | 位置 | 责任 |
 |---|---|
-| [api.go](../biz/adaptor/controller/pnlapi/api.go) | ServeMux、认证、服务生成request_id、信封/错误、日志、健康特例 |
-| [input.go](../biz/adaptor/controller/pnlapi/input.go) | 严格对象、类型、时间、整数范围、金额语法与2MiB正文 |
-| [分组Controller](../biz/adaptor/controller/pnlapi/analysis.go) | 14 REST及阶段声明，协议DTO/参数转换 |
+| [api.go](../biz/adaptor/httpcompat/api.go) | 当前由Hertz生成业务路由，认证、服务生成request_id、信封/错误、日志、健康特例 |
+| [input.go](../biz/application/service/binding.go) | 严格对象、类型、时间、整数范围、金额语法与2MiB正文 |
+| [分组Controller](../biz/adaptor/controller/pnl_api/analysis_service.go) | 14 REST及阶段声明，协议DTO/参数转换 |
 | [configuration.go](../biz/domain/portfolio/configuration.go) | 只读规则副本与配置查询 |
 | [readiness.go](../biz/domain/portfolio/readiness.go) | 就绪检查及消费方ReadinessStorage契约 |
 | [events.go](../biz/domain/portfolio/events.go) | 事件最高修订、筛选、排序及版本分页 |
@@ -29,7 +29,7 @@
 | [jsonstrict](../pkg/jsonstrict/json.go) | 重复键/null/UTF-8/嵌套/单值扫描；复用于HTTP、离线CLI和规则文件 |
 | [cmd/pnl-engine](../cmd/pnl-engine/main.go) / [config.go](../biz/conf/config.go) | 环境/规则校验、构造、监听、超时及信号关闭 |
 
-当前依赖Controller→Application接口→PortfolioDomain→pnl；Mapper实现Domain消费方IPortfolioRepository和IReadinessRepository。迁移后HTTP持有Application接口，经DTO映射调用PortfolioDomain，没有SQL/事务对象或金融运算。构造为pnlapi.New(application, token, logger)，运行时由Provider统一装配，采用统一Controller/Application/Domain/Mapper结构。
+当前依赖Controller→Application接口→PortfolioDomain→pnl；Mapper实现Domain消费方IPortfolioRepository和IReadinessRepository。当前HTTP Controller使用Provider中的Application Service及生成Req/Resp调用PortfolioDomain，没有SQL/事务对象或金融运算。当前由Provider/Wire装配Service，Controller经Provider.Get调用，协议输出集中httpx；httpcompat保留原HTTP生命周期和认证。
 
 事件分页在Service对一次Snapshot进行最高修订、过滤、排序和切页，不在Handler再查一次版本。资产占比独立调用时点持仓，不再要求先有完整日；交易范围过滤后由pnl重新汇总，未选中资产缺价不会污染选中范围。
 
@@ -84,19 +84,19 @@ curl -sS http://127.0.0.1:8080/readyz
 curl -sS -H "Authorization: Bearer $PNL_OPERATOR_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"account_id":"demo","name":"演示账户"}' \
-  http://127.0.0.1:8080/api/v1/accounts
-python3 -c 'import json; v=json.load(open("testdata/g/input.json")); print(json.dumps({"prices":v["prices"]}))' | \
+  http://127.0.0.1:8080/account/create
+python3 -c 'import json; v=json.load(open("testdata/g/input.json")); print(json.dumps({"account_id":"demo","prices":v["prices"]}))' | \
   curl -sS -H "Authorization: Bearer $PNL_OPERATOR_TOKEN" \
   -H 'Content-Type: application/json' --data-binary @- \
-  http://127.0.0.1:8080/api/v1/accounts/demo/prices
-python3 -c 'import json; v=json.load(open("testdata/g/input.json")); print(json.dumps({"events":v["events"]}))' | \
+  http://127.0.0.1:8080/valuation_price/import
+python3 -c 'import json; v=json.load(open("testdata/g/input.json")); print(json.dumps({"account_id":"demo","events":v["events"]}))' | \
   curl -sS -H "Authorization: Bearer $PNL_OPERATOR_TOKEN" \
   -H 'Content-Type: application/json' --data-binary @- \
-  http://127.0.0.1:8080/api/v1/accounts/demo/events
+  http://127.0.0.1:8080/event/import
 curl -sS -H "Authorization: Bearer $PNL_OPERATOR_TOKEN" \
-  'http://127.0.0.1:8080/api/v1/accounts/demo/summary?from_date=2026-12-08&to_date=2026-12-09'
+  'http://127.0.0.1:8080/analysis/asset_summary?account_id=demo&from_date=2026-12-08&to_date=2026-12-09'
 curl -sS -H "Authorization: Bearer $PNL_OPERATOR_TOKEN" \
-  'http://127.0.0.1:8080/api/v1/accounts/demo/trade-pnl?from_date=2026-12-08&to_date=2026-12-09'
+  'http://127.0.0.1:8080/analysis/trade_pnl?account_id=demo&from_date=2026-12-08&to_date=2026-12-09'
 ```
 
 期望价格版本1、事件版本2、账户PNL=9、交易closing=-1/U=10/total=9/ROI=0.09。重复原事件返回duplicates=2、版本仍2。demo已有其他修订时不能按空库版本预期签收，使用新账户/新专用库。
@@ -113,9 +113,9 @@ go test ./...
 go test -race ./...
 go vet ./...
 go vet -tags=integration ./biz/infra/mapper/mysql
-go test -race -tags=integration ./biz/infra/mapper/mysql -count=1 -v -timeout=120s
+go test -race -tags=integration ./biz/infra/mapper/mysql ./tests/integration -count=1 -v -timeout=120s
 go build ./cmd/...
-go list -f '{{.ImportPath}}: {{join .Imports ", "}}' ./biz/adaptor/controller/pnlapi ./biz/domain/portfolio ./biz/infra/mapper/mysql
+go list -f '{{.ImportPath}}: {{join .Imports ", "}}' ./biz/adaptor/controller/pnl_api ./biz/domain/portfolio ./biz/infra/mapper/mysql
 ```
 
 适用检查PASS。集成检查需要PNL_TEST_MYSQL_DSN，仅创建随机pnl_test_专用库并清理自己创建成功的库，忽略DSN已有数据库名；缺配置仍明确BLOCKED/失败。构建二进制和运行临时文件没有加入仓库。

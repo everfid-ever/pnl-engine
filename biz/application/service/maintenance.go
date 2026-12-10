@@ -3,15 +3,15 @@ package service
 import (
 	"context"
 
-	"github.com/everfid-ever/pnl-engine/biz/application/convert"
-	"github.com/everfid-ever/pnl-engine/biz/application/dto"
+	"github.com/google/wire"
+
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
 )
 
 type IMaintenanceService interface {
 	Migrate(context.Context) error
-	RebuildProjection(context.Context, string) (dto.WriteResult, error)
+	RebuildProjection(context.Context, string) (portfolio.WriteResult, error)
 }
 type MaintenanceService struct {
 	Domain   portfolio.IPortfolioDomain
@@ -20,12 +20,12 @@ type MaintenanceService struct {
 
 var _ IMaintenanceService = (*MaintenanceService)(nil)
 
-func (s *MaintenanceService) RebuildProjection(ctx context.Context, id string) (dto.WriteResult, error) {
+func (s *MaintenanceService) RebuildProjection(ctx context.Context, id string) (portfolio.WriteResult, error) {
 	v, err := s.Domain.RebuildProjection(ctx, id)
 	if err != nil {
-		return dto.WriteResult{}, err
+		return portfolio.WriteResult{}, err
 	}
-	return convert.FromWriteResult(v)
+	return v, nil
 }
 
 type IMaintenanceMapper interface{ Migrate(context.Context) error }
@@ -36,3 +36,5 @@ func (s *MaintenanceService) Migrate(ctx context.Context) error {
 	}
 	return s.Database.Migrate(ctx)
 }
+
+var MaintenanceServiceSet = wire.NewSet(wire.Struct(new(MaintenanceService), "*"), wire.Bind(new(IMaintenanceService), new(*MaintenanceService)))

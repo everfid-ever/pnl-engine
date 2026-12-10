@@ -2,7 +2,7 @@
 
 日期：2026-12-10 · 基线：v0.3 · rules_version：zeng-pnl-v1 · 阶段：M1/P04
 
-工程结构已迁移为architecture-v1；下文保留该阶段业务证据，代码链接已映射到现位置。当前统一构造、DTO和接口规范见[Agents](Agents.md)，迁移证据见[重构报告](refactoring-report.md)。
+工程结构已迁移为architecture-v2；下文保留该阶段业务证据，代码链接已映射到现位置。当前统一构造、DTO和接口规范见[Agents](Agents.md)，迁移证据见[重构报告](refactoring-report.md)。
 本文保留本阶段的历史范围与检查；当前已完成P07与M1后端本地自动检查，见[P07报告](p07-report.md)，下一步为P08关闭D05。
 当前交付边界按用户要求调整：本仓库仅后端API、CSV与Compose，内置Web已移除；文中的早期Web计划属于历史范围，独立前端见[前端设计](frontend-design.md)。
 ## 1. 已完成范围
@@ -25,7 +25,7 @@
 | [projection.go](../biz/domain/pnl/projection.go) | 完整输入合法性、资产/交易结果及完整精度状态 |
 | [canonical金样例](../testdata/canonical/v1.json) | 六组独立canonical字节和SHA-256 |
 
-实际依赖Service→pnl；没有具体Store、HTTP类型、SQL或DI框架。构造函数为`service.New(storage, rules, limits, now)`，limits使用DefaultLimits或显式配置。时钟/规则由调用者注入；规则映射由计算核心复制。
+实际依赖Service→pnl；没有具体Store、HTTP类型、SQL或DI框架。当时构造函数为`service.New(storage, rules, limits, now)`（历史P04落点；当前规则归PortfolioDomain，生产装配见[Agents](Agents.md)，已无service.New），limits使用DefaultLimits或显式配置。时钟/规则由调用者注入；规则映射由计算核心复制。
 
 ## 3. canonical输入格式v1
 

@@ -1,0 +1,14 @@
+namespace go base
+
+struct Meta {
+    1: string request_id (go.tag = 'json:"request_id"'),
+    2: string data_version (go.tag = 'json:"data_version,omitempty"'),
+    3: string rules_version (go.tag = 'json:"rules_version,omitempty"'),
+    4: string metric_basis (go.tag = 'json:"metric_basis,omitempty"'),
+    5: string value_basis (go.tag = 'json:"value_basis,omitempty"'),
+}
+
+struct WriteData {
+    1: i32 added (go.tag = 'json:"added"'),
+    2: i32 duplicates (go.tag = 'json:"duplicates"'),
+}

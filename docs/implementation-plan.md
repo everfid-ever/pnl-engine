@@ -6,7 +6,7 @@
 
 当前已具备Go工程、纯计算核心、固定样例和offline replay CLI；M0报告见[m0-report.md](m0-report.md)，P04 Service及候选结果计算也已完成，见[p04-report.md](p04-report.md)，P05 MySQL、迁移、原子发布和重建也已完成，见[p05-report.md](p05-report.md)；P06 HTTP已完成，见[p06-report.md](p06-report.md)；P07 CSV、Compose与M1后端检查也已完成，见[p07-report.md](p07-report.md)。[对齐基线](zeng-alignment.md)约束最终交付，[需求](requirements.md)定义业务，[验收](acceptance-criteria.md)Z01–Z40定义通过证据。本文不把阶段演示当作最终完成，不再以三表/11操作/旧32项限定项目。
 
-当前工程规范已统一为psych-core-api主模板，见[Agents](Agents.md)及[结构重构计划](refactoring-plan.md)；Provider集中装配、Application接口和显式DTO转换贯穿所有阶段；外部组件按当前步骤需要加入。实现文件名可随实际代码量合并，职责和口径不可悄悄改变。以下每步均先验证行为再推进，不先建整棵空目录。
+当前工程规范已统一为psych-core-api主模板，见[Agents](Agents.md)及[结构重构计划](refactoring-plan.md)；Provider/Wire装配、生成Req/Resp和薄Controller贯穿所有阶段；Service通过进程Provider的具体字段统一获取，HTTP启动前Init一次、命令入口直接使用生成构造函数及cleanup；外部组件按当前步骤需要加入。实现文件名可随实际代码量合并，职责和口径不可悄悄改变。以下每步均先验证行为再推进，不先建整棵空目录。
 
 ## 2. 阶段路径
 
@@ -59,7 +59,7 @@ flowchart TD
 
 ### P04 Service用例与契约（DONE）
 
-已建立biz/domain/portfolio/{portfolio,repository,canonical,import,query}.go，并增加biz/application/service与独立DTO；结果金融计算由biz/domain/pnl/projection.go承担。定义Storage Snapshot/Update、账户创建/列表和实际消费的契约；注入不可变Rules与时钟。规范化、SHA-256内容哈希、幂等、修订、批内身份、保护限额归PortfolioDomain；pnl统一金融规则。
+已建立biz/domain/portfolio/{portfolio,repository,canonical,import,query}.go，并增加biz/application/service与生成Req/Resp；结果金融计算由biz/domain/pnl/projection.go承担。定义Storage Snapshot/Update、账户创建/列表和实际消费的契约；注入不可变Rules与时钟。规范化、SHA-256内容哈希、幂等、修订、批内身份、保护限额归PortfolioDomain；pnl统一金融规则。
 
 Update回调从锁定Snapshot生成输入追加和受影响结果Change；只做确定性内存处理。内存Storage仅为用例测试，不模拟SQL隔离证据。
 
@@ -75,7 +75,7 @@ Update回调从锁定Snapshot生成输入追加和受影响结果Change；只做
 
 ### P06 14个REST操作（DONE）
 
-落点cmd/pnl-engine与biz/adaptor/controller/pnlapi，由Provider统一装配依赖。按API-01–14实现认证、严格JSON、状态映射、元数据、日期范围、分页、查询和健康特例。positions只表达真实余额；交易模型在trade-pnl，不能沿用旧cost/R/U字段。
+落点cmd/pnl-engine与biz/adaptor/controller/pnl_api，由Provider统一装配依赖。按API-01–14实现认证、严格JSON、状态映射、元数据、日期范围、分页、查询和健康特例。positions只表达真实余额；交易模型在trade-pnl，不能沿用旧cost/R/U字段。
 
 **完成条件：** Z12/Z13、Z25/Z28及G完整HTTP链路通过；ROI/收益率/摊薄/BTC/占比全部可查询，不把必需指标留成“以后再说”。已满足P06部分，协议/真实MySQL/实际服务进程证据见P06报告；P07后端CSV与M1性能/新环境交付现已完成，见P07报告；页面实现已移出本仓库。
 
@@ -149,7 +149,7 @@ M0已执行的命令和结果见阶段报告；以下检查按实际存在的包
 
 ```bash
 go test ./biz/domain/pnl/... ./biz/domain/portfolio/...
-go test -tags=integration ./biz/infra/mapper/mysql/... -count=1
+go test -tags=integration ./biz/infra/mapper/mysql ./tests/integration/... -count=1
 go test ./...
 go test -race ./...
 go vet ./...

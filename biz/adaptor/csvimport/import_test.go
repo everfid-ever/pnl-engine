@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -35,14 +36,21 @@ func TestBatchPrefixServerRowAndPhysicalMultiline(t *testing.T) {
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
+		if r.Method != "POST" || r.URL.Path != "/event/import" || r.URL.RawQuery != "" {
+			t.Errorf("wrong import target: %s %s", r.Method, r.URL.String())
+		}
 		if r.Header.Get("Authorization") != "Bearer "+token {
 			t.Error("missing auth")
 		}
 		var body struct {
-			Events []json.RawMessage `json:"events"`
+			AccountID string            `json:"account_id"`
+			Events    []json.RawMessage `json:"events"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Error(err)
+		}
+		if body.AccountID != "demo" {
+			t.Error("account_id missing from POST body")
 		}
 		if calls == 1 {
 			if len(body.Events) != 500 {
@@ -182,5 +190,48 @@ func TestUncertainHTTPOutcomeKeepsOriginalIdentities(t *testing.T) {
 				t.Fatal("unsafe retry guidance", err)
 			}
 		})
+	}
+}
+
+// Two records fit the old envelope exactly; the public account_id must cause a split.
+func TestAccountEnvelopeCountsTowardBodyLimit(t *testing.T) {
+	account := strings.Repeat("a", 64)
+	wire := `{"event_id":"edge-0","revision":1,"type":"TRANSFER_IN","occurred_at":"2026-12-08T10:00:00Z","sequence":"1","payload":{"padding":""}}`
+	padding := (maxBodyBytes-len(`{"events":[]}`)-1)/2 - len(wire)
+	var input bytes.Buffer
+	writer := csv.NewWriter(&input)
+	_ = writer.Write([]string{"event_id", "revision", "type", "occurred_at", "sequence", "payload"})
+	for i := 0; i < 2; i++ {
+		_ = writer.Write([]string{fmt.Sprint("edge-", i), "1", "TRANSFER_IN", "2026-12-08T10:00:00Z", "1", `{"padding":"` + strings.Repeat("x", padding) + `"}`})
+	}
+	writer.Flush()
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		raw, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+		}
+		if len(raw) > maxBodyBytes {
+			t.Errorf("account envelope exceeded limit: %d", len(raw))
+		}
+		var body struct {
+			AccountID string            `json:"account_id"`
+			Events    []json.RawMessage `json:"events"`
+		}
+		if json.Unmarshal(raw, &body) != nil || body.AccountID != account || len(body.Events) != 1 {
+			t.Error("wrong account carrier or batch size")
+		}
+		if r.URL.Path != "/event/import" || r.URL.RawQuery != "" {
+			t.Error("wrong import URL")
+		}
+		success(w, len(body.Events), calls)
+	}))
+	defer server.Close()
+	o := options(server.URL)
+	o.Account = account
+	result, err := Import(context.Background(), &input, o, nil)
+	if err != nil || result.Records != 2 || result.Batches != 2 || calls != 2 {
+		t.Fatal(result, err, calls)
 	}
 }

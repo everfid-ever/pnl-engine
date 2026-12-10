@@ -1,6 +1,6 @@
 # pnl-engine 技术方案
 
-版本：v0.3 · 日期：2026-12-10 · 状态：M0–M1后端实现及本地自动检查完成；M2–M4待实施
+版本：v0.3 · 日期：2026-12-11 · 状态：M0–M1后端实现及本地自动检查完成；M2–M4待实施
 
 ## 1. 目标与阶段
 
@@ -16,36 +16,41 @@
 
 M0/M1限额用于保护初期实现；最终负载目标须在M4之前用实际基准确定。不能把单机演示标为原文能力全部实现。
 
-## 2. 统一目录与依赖边界
+## 2. 工程结构与生成链路
 
-以psych-core-api为唯一主模板，工程规范见[Agents](Agents.md)，完整目标和迁移步骤见[重构计划](refactoring-plan.md)，实际证据见[重构报告](refactoring-report.md)。主模板决定职责和构造，不改变金融/API基线；net/http、SQL、Decimal及现有命令保留。
+按本地 psych-core-api 的 Agents 原规范实现，见 [全局规范](Agents.md)、[重构计划](refactoring-plan.md) 与 [报告](refactoring-report.md)。
 
 ```text
-cmd/                         进程、命令参数、启动关闭、调用Provider
-biz/adaptor/controller/pnlapi HTTP绑定/输入格式、应用接口和集中协议输出
-biz/adaptor/router/          REST路由定义，保留ServeMux
-biz/adaptor/csvimport/       CSV有界读取和HTTP提交
-biz/application/dto/         独立输入/输出类型
-biz/application/convert/     显式DTO/领域转换，金额展示不回写状态
-biz/application/service/     Account/Config/Ingest/Analysis/Maintenance及Offline接口与实现
-biz/domain/portfolio/        IPortfolioDomain、规范化/快照/发布/查询及Repository契约
-biz/domain/pnl/              ICalculator及原纯金融内核
-biz/infra/mapper/mysql/      SQL行、迁移、锁、事务、版本化状态与真实集成测试
-biz/conf/                    环境和规则加载
-pkg/jsonstrict/              共享严格JSON边界
-pkg/errorx/                  共享结构化错误
-pkg/authn/                   Bearer字符语法
-provider/                    唯一生产装配和资源关闭
-architecture/                导入/DTO/构造/金融归属检查
+.hz                               # hz 生成的目录配置
+idl/                              # api.thrift 聚合 + base.thrift + 四组业务模型/*_svc.thrift
+cmd/                              # pnl-engine / pnl-cli / pnl-db
+biz/
+  adaptor/
+    controller/pnl_api/            # *_service.go：account/config/ingest/analysis 薄 Controller
+    router/pnl_api/                # Hertz 生成 Router 与 middleware scaffold
+    httpcompat/                   # v0.3 net/http 生命周期/认证/日志 → Hertz
+    csvimport/                    # 有界 CSV → HTTP
+  application/
+    dto/{base,account,config,ingest,analysis,pnl_api}/ # 真实 Thrift 生成代码
+    service/                      # IFeatureService / 实现 / FeatureServiceSet
+  domain/
+    portfolio/                    # IPortfolioDomain / DomainSet / 输入修订与发布
+    pnl/                          # 跨离线与 HTTP 复用的纯金融内核
+  infra/mapper/mysql/             # SQL/事务/迁移/私有事务集成测试
+  conf/                           # 配置读取与规则验证
+provider/                         # Provider / wire.go / wire_gen.go
+pkg/{httpx,errorx,jsonstrict,authn}/
+tests/integration/                # 原 HTTP/CSV/MySQL/性能端到端测试
+tests/architecture_test.go        # 分层与构造约束，随 go test ./... 执行
+scripts/check_generated.py        # 只读核验：复制后执行相同的 make update
+Makefile                          # 直接 hz update / wire / check-generated / check
 ```
 
-Controller只依赖Application接口/DTO、Router和协议辅助；应用服务依赖IPortfolioDomain，显式映射DTO，不直接把领域对象输出JSON。PortfolioDomain只依赖pnl与共享错误，定义IPortfolioRepository/IReadinessRepository/IProjectionRepository；Mapper实现这些契约，不反向导入Application。事务/连接不穿过接口，领域不依赖SQL或HTTP。
+根目录 .hz + make update 直接驱动 hz update（Thrift/extends），生成分业务 DTO、Router 和 Controller scaffold；Controller 绑定后从 provider.Get() 取得具体 Service，统一经 httpx.PostProcess 输出。Service 接收/返回生成 Req/Resp，完成格式/业务校验、领域调用和 DTO 组装；按业务组注册 wire.Struct/wire.Bind。Domain 负责已有跨接口不变量，不为 CRUD 增加空转发层。Provider 汇总 ApplicationSet/DomainSet/InfrastructureSet，并由 Wire 真实生成运行时图。 HTTP启动在处理请求前Init一次，Controller和就绪检查统一通过Get()访问业务Service；不保留请求上下文Provider或Services聚合。维护/离线命令直接调用生成构造函数，数据库资源使用Wire返回的cleanup释放；规则默认值/校验直接调用领域入口。测试隔离装配只存在于tests/testutil。
 
-Provider构造Mapper、Domain、Application和Controller，负责初始化失败时关闭资源。cmd不再自行创建数据库或另一套Service，Application/Domain不反查Provider。统一显式构造图；不引入已停维Wire、Hertz/IDL或参考项目心理业务。
+v0.3 专用 httpx 与 net/http→Hertz 适配保持重复头/严格 JSON/原始 query 诊断、认证、错误信封、null、字符串金额及退出/超时；运行时业务路由只来自 IDL。Service/Domain 不依赖框架或反查 Provider。领域 Decimal/事件/Report 真实跨 HTTP、SQL 状态和离线入口复用；HTTP 显示转换只在 Service，不能回写精确状态。没有镜像 Application DTO 或独立 convert 层。
 
-纯金融模型/算法保持原代码；既有canonical-v1及投影state是固定内部序列化协议。它们的JSON定义用于内部精度/持久化兼容，不表示可以作为外部DTO。API和离线报告序列化前都经过显式DTO映射，金额18位显示不反写领域完整精度。
-
-不提前创建M3空包。后续Kafka适配进入biz/adaptor/stream，读模型进入biz/infra/readmodel，通过同一Application/Domain接口和Provider装配。数据库模型留Mapper、业务对象留Domain、传输对象留DTO；分层检查作为go test的一部分执行。
+Mapper 保持 SQL、锁、事务和 schema；新增 Client 通过 Provider 注入。未来 Kafka、Redis/ClickHouse 按真实阶段接入，不提前创建空目录。生成/维护流程见 Agents。
 
 ## 3. 计算模型
 
@@ -179,6 +184,6 @@ HTTP请求默认30秒上下文，Header/正文读取超时5/10秒、WriteTimeout
 
 CSV在biz/adaptor/csvimport维护有界流式读取、物理行号和HTTP批次；cmd/pnl-cli只解析参数/环境、打开文件并调用适配器。所有真实写入进入既有REST→Application→PortfolioDomain，不连接SQL或复制金融校验/计算。事件500、价格1000、正文2MiB；同身份遇新记录先结束上一批。按原文件顺序，格式/服务端失败停止，已提交批次保留；单文件32MiB是M1资源保护，与最终规模目标无关。
 
-前端按D10独立实现和部署，后端无web包、Go embed静态壳或SPA fallback。API继续提供完整财务字符串/null、版本和实际时间边界，供外部客户端一致取数。capabilities.web=false表示不托管页面；独立前端设计见[frontend-design.md](frontend-design.md)。开发代理/生产网关转发/api/v1到Go，当前不为拆分预先增加CORS/BFF/用户系统。
+前端按D10独立实现和部署，后端无web包、Go embed静态壳或SPA fallback。API继续提供完整财务字符串/null、版本和实际时间边界，供外部客户端一致取数。capabilities.web=false表示不托管页面；独立前端设计见[frontend-design.md](frontend-design.md)。开发代理/生产网关按/account/、/config/、/event/、/valuation_price/、/analysis/、/notification/转发到Go，当前不为拆分预先增加CORS/BFF/用户系统。
 
 Dockerfile仅生成非root的三个Go命令；Compose使用独立MySQL数据卷、数据库健康依赖、一次性migrate和应用HTTP就绪检查。scripts/init_env.py以0600且不覆盖已有.env生成本地凭据；环境文件不进入镜像。全新后端Compose和M1性能证据见[P07报告](p07-report.md)。这不是M3消息链路或M4部署方案的替代。

@@ -1,5 +1,5 @@
 {
-  "scope": "architecture-v1 Provider/DTO backend",
+  "scope": "psych-core-api Agents refactor: real Hertz/Proto/Wire production graph",
   "fresh_compose_started": true,
   "former_static_routes_no_html": true,
   "config_web": false,
@@ -21,5 +21,5 @@
   "gap_cumulative_rate": null,
   "app_restart_preserves_results": true,
   "credentials_absent_from_logs": true,
-  "maintenance_rebuild_preserves_version": true
+  "maintenance_rebuild_preserves_version": "3"
 }

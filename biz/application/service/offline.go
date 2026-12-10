@@ -1,26 +1,19 @@
 package service
 
 import (
-	"github.com/everfid-ever/pnl-engine/biz/application/convert"
-	"github.com/everfid-ever/pnl-engine/biz/application/dto"
+	"github.com/google/wire"
+
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 )
 
 type IOfflineService interface {
-	Replay(dto.Input) (dto.Report, error)
+	Replay(pnl.Input) (pnl.Report, error)
 }
 type OfflineService struct{ Calculator pnl.ICalculator }
 
 var _ IOfflineService = (*OfflineService)(nil)
+var OfflineServiceSet = wire.NewSet(wire.Struct(new(OfflineService), "*"), wire.Bind(new(IOfflineService), new(*OfflineService)))
 
-func (s *OfflineService) Replay(input dto.Input) (dto.Report, error) {
-	in, err := convert.ToInput(input)
-	if err != nil {
-		return dto.Report{}, err
-	}
-	out, err := s.Calculator.Analyze(in)
-	if err != nil {
-		return dto.Report{}, err
-	}
-	return convert.FromReport(out)
+func (s *OfflineService) Replay(input pnl.Input) (pnl.Report, error) {
+	return s.Calculator.Analyze(input)
 }

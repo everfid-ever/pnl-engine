@@ -1,65 +1,60 @@
-# architecture-v1 统一架构重构报告
+# pnl-engine Provider精简报告
 
-日期：2026-12-10 · 主模板：psych-core-api · 金融/API：v0.3 · rules_version：zeng-pnl-v1
+日期：2026-12-11 · architecture-v2 · HTTP v0.4 · 金融v0.3 / zeng-pnl-v1
 
-## 1. 结果与范围
+## 1. 最终结构
 
-已按U01–U06完成统一规范、目录、Application接口、DTO转换、Provider装配、代码迁移和回归。原工作区尚未提交的Service文件整理及文档已作为输入基线保留并迁移；未自动提交或修改Git索引。工程规范见[Agents](Agents.md)，目标目录和步骤见[重构计划](refactoring-plan.md)。
+保留根目录provider独立包，按本地psych-core-api/docs/Agents.md的Provider/Wire规范统一获取方式：Controller与就绪检查使用 `provider.Get().<Feature>Service`。ApplicationSet直接汇总各业务ServiceSet，Provider直接持有具体业务Service接口。
 
-本次改变工程边界，不新增M2–M4业务、不关闭D05，也不恢复内置前端。现有API、CSV、三命令、配置和Compose继续可运行。采用单一Provider显式构造图，不增加Wire/Hertz/IDL或新的运行依赖。
+已删除重复Services/IAPIService聚合、service.New测试装配入口、未使用Error别名、Get(ctx)/WithContext/FromServices请求级适配、NewWithProvider，以及New/NewMaintenance/NewOffline、Maintenance/Close和规则转发包装。原service/service.go随聚合移除，不再保留空文件。
 
-## 2. 实际落点
+HTTP入口直接调用Wire生成的NewProvider，检查error、defer cleanup后Init进程Provider，再创建适配器并监听。就绪检查访问ConfigService；维护命令直接使用p.MaintenanceService，离线命令直接调用生成的NewOfflineService。默认规则/校验直接使用pnl领域入口；Wire实际消费的规则、限额、时钟构造依赖保留。
 
-| 原职责 | 当前位置 | 迁移内容 |
-|---|---|---|
-| HTTP入口/协议 | [Controller](../biz/adaptor/controller/pnlapi/api.go)、[路由定义](../biz/adaptor/router/router.go) | 按accounts/configuration/inputs/history/analysis组织，集中协议/认证/错误；只消费应用接口与DTO |
-| 应用用例 | [应用服务](../biz/application/service/service.go) | Account、Config、Ingest、Analysis、Maintenance、Offline均有接口/实现与编译期断言 |
-| 传输模型 | [DTO](../biz/application/dto/analysis.go)、[显式转换](../biz/application/convert/analysis.go) | 独立结构与字符串Decimal，按输入/配置/分析/应用元数据组织，不别名或嵌入领域结果 |
-| 原Service领域职责 | [PortfolioDomain](../biz/domain/portfolio/domain.go)、[Repository](../biz/domain/portfolio/repository.go) | 修订、规范化、快照、发布和查询在领域，应用服务负责转换和入口 |
-| 纯计算 | [pnl](../biz/domain/pnl/analyze.go)、[ICalculator](../biz/domain/pnl/calculator.go) | 八个原生产金融文件字节不变，增加计算器接口 |
-| 持久化 | [MySQL Mapper](../biz/infra/mapper/mysql/store.go) | 原SQL/行模型/锁/事务/迁移及全套真实集成测试迁移，实现金融领域消费方接口 |
-| 配置/装配 | [conf](../biz/conf/config.go)、[Provider](../provider/provider.go) | 配置校验归conf，服务/维护/离线入口统一经Provider构造并清理资源 |
-| CSV/共享辅助 | [CSV](../biz/adaptor/csvimport/import.go)、[JSON](../pkg/jsonstrict/json.go)、[错误](../pkg/errorx/error.go)、[Token语法](../pkg/authn/token.go) | 复用原行为，禁止第二条直写SQL或认证规则路径 |
-| 可执行约束 | [架构测试](../architecture/architecture_test.go) | Controller/DTO/Domain依赖、别名、反查Provider、Mapper计算和数据库构造边界 |
+与模板相同采用进程Provider；本项目Init接收已生成的图，以保持cmd对启动配置、连接超时和cleanup的显式控制。原子发布与未初始化检查保留，生产只在开始处理请求前初始化一次，不在请求中替换。完整规则见[Agents](Agents.md)，目标结构见[重构计划](refactoring-plan.md)。
 
-Mapper拥有数据库行、投影清单和SQL对象；既有state/canonical属于发布过的内部精确序列化协议，保留结构与哈希。领域类型中的既有JSON定义不作为外部API入口：HTTP和CLI完整报告现在都序列化独立DTO。
+## 2. 测试隔离与边界
 
-## 3. 行为等价证据
+测试装配集中在tests/testutil，显式构造各业务Service，不提供第二套生产容器。既有内存/SQL测试需要在同一进程运行不同规则的服务器时，fixture Handler在互斥锁内选择对应Provider并执行整次请求；原有不同版本就绪、损坏、重建、重启和错误保密断言保留。
 
-迁移前先捕获28组API完整响应，包含配置、认证/健康、空账户、G各指标/资产/币对/历史、重复、错误、更正、旧分页版本及阶段stream。迁移后由[TestFrozenAPIContract](../biz/adaptor/controller/pnlapi/contract_test.go)比较状态、Content-Type/Cache-Control及JSON所有字段。仅移除每次生成的request_id，业务值、创建时钟（固定测试时钟）、数组顺序、版本和null均保留。金样例见[api-v0.3.json](../testdata/contract/api-v0.3.json)，不由新DTO转换器生成预期。
+该测试隔离不进入生产请求链。架构检查阻止生产导入tests包、携带上下文调用Get或在请求层Init。fixture串行化不代表生产并发能力证明；生产实例按进程隔离，后续多实例/负载仍按M4验收。
 
-[TestFrozenCLIReports](../cmd/pnl-cli/contract_test.go)对迁移前的[五组完整CLI金样例](../testdata/contract/cli-v0.3.json)逐字段对比：G、G更正、费用、买卖交错、充提，全部一致。没有只比较最终PNL或依赖报告中有限expected字段来声称完整等价。
+## 3. 行为保持
 
-八个纯金融生产源码（decimal/types/rules/input/balance/analyze/trade/projection）迁移前后字节一致；原规则文件、go.mod/go.sum、schema.sql、001迁移、canonical六组字节/哈希、Dockerfile、Compose及金融fixtures保持。现有命名测试全部保留，仅调整包/路径/应用入口；未删除故障断言或改变精度预期。
+本轮113个领域、存储、配置、IDL、生成DTO/Router、CSV客户端、httpx、依赖、SQL、Docker/Compose和金融Service文件逐字节不变。HTTP业务路径、account_id载体、Bearer、状态码/错误信封、request_id、限额、字符串金额、null与空数组保持。资源清理改为直接使用Wire返回的cleanup，构造失败仍清理已创建Mapper。
 
-## 4. 已执行检查
+原101个命名测试全部保留。[28组完整HTTP响应](../testdata/contract/api-v0.3.json)、[5组CLI报告](../testdata/contract/cli-v0.3.json)、canonical-v1和全部金融fixture未改写或重采。Decimal80/HalfEven、显示精度18、修订/幂等、账户隔离、原子发布、估值边界与缺价处理保持。
+
+## 4. 实际验证
 
 ```bash
-go fmt ./...
-go test ./...
+make update
+make check-generated
+make wire
 go test -race ./...
 go vet ./...
-go vet -tags=integration,performance ./biz/infra/mapper/mysql
+go vet -tags=integration,performance ./biz/infra/mapper/mysql ./tests/integration
 go build ./cmd/...
-go test -race -tags=integration ./biz/infra/mapper/mysql -count=1 -v -timeout=120s
-go test -tags=integration,performance ./biz/infra/mapper/mysql -run TestM1Performance -count=1 -v -timeout=5m
+go test -race -tags=integration ./biz/infra/mapper/mysql ./tests/integration -count=1 -timeout=120s
+go test -tags=integration,performance ./tests/integration -run TestM1Performance -count=1 -timeout=5m
 ```
 
-以上检查通过。真实MySQL8.4.7覆盖CSV→HTTP→Application→Domain→Mapper，幂等、更正、500成功/501失败、BOM/多行、dirty迁移、RR快照、原子回滚、并发、损坏拒绝与重建、丢失提交响应、等待锁取消等原有场景。测试只创建/删除独立随机pnl_test_库，未使用已有开发数据。
+以上检查通过。Wire真实再生，原生hz update与只读生成检查一致。首次受限执行因测试监听端口被禁止而失败，允许本地测试端口后完整竞态检查通过。
 
-全新隔离Compose从空卷构建：数据库健康→显式迁移→Provider启动HTTP并ready；UID65532，14 REST、csv=true、web=false，旧页面无HTML，认证保留。G=9/版本2，重跑duplicates=2不增版本，更正=14/版本3；缺价期间40、累计率null；应用重启保持结果；pnl-db rebuild经新维护服务保持版本3；日志未含测试凭据。证据见[refactoring-compose.json](evidence/refactoring-compose.json)。
+真实MySQL8.4.7与全新隔离Compose验证实际HTTP启动、显式迁移、维护重建、CSV、认证、旧路径404、非root UID65532、G=9/版本2、重试不增版本、更正=14/版本3、缺价期间PNL=40且累计率null、重启保持结果及凭据不进入日志。
 
-## 5. 本次性能边界
+| 物理事件 | CSV→HTTP→SQL | summary中位数 | trade中位数 | 累积进程峰值RSS |
+|---|---:|---:|---:|---:|
+| 1000 | 546.920ms | 10.586ms | 10.374ms | 35.19MiB |
+| 10000 | 4499.765ms | 65.049ms | 65.735ms | 73.22MiB |
 
-沿用原M1预先声明的1000/10000物理记录预算与512MiB进程RSS上限，未降低目标。新应用/DTO链路的本次结果：
+沿用原M1预算及512MiB RSS上限，全部通过。查询为3次中位数；RSS包含Go测试进程内客户端、服务、SQL驱动、fixture和参考计算，不含MySQL VM。本轮MySQL集成和性能检查使用同一专用MySQL容器内不同随机数据库，可能存在负载竞争；这些数字是本地M1回归证据，不能代替M4 SLO。
 
-| 物理事件 | CSV→HTTP→SQL | summary中位数 | trade中位数 | 参考全计算 | 累积进程峰值RSS |
-|---|---:|---:|---:|---:|---:|
-| 1000 | 411.325ms | 9.656ms | 9.428ms | 2.274ms | 24.89MiB |
-| 10000 | 4116.205ms | 62.596ms | 62.567ms | 21.932ms | 59.83MiB |
+保留清单、命名测试、工具版本、Compose与性能原始结果见[Provider精简证据](evidence/provider-simplification.json)。先前[接口路径迁移](api-path-migration.md)、[路径验证证据](evidence/api-path-migration.json)及[Thrift迁移证据](evidence/thrift-migration.json)保留历史范围和结果，当前规范以Agents为准。
 
-金额/费用/PT/余额/版本和重复导入均通过原独立预期，全部M1预算通过。原始数据见[refactoring-performance.json](evidence/refactoring-performance.json)。环境Go1.25.5/darwin/arm64、10逻辑CPU、MySQL8.4.7；查询为3次中位数，导入包含CSV适配/真实HTTP/SQL，不包含独立CLI进程启动/磁盘读取。RSS是含测试客户端/服务/驱动/fixture/参考计算的同一Go进程累计峰值，不含MySQL VM/浏览器，不是生产服务单独RSS，也不是M4 SLO。
+## 5. 范围
 
-## 6. 完成边界
+保留用户既有工作和删除，不修改Git索引、不自动commit。前端继续独立；本次装配精简不改变金融基线，不代表D05、M2–M4或最终项目验收完成。
 
-U01–U06是本次结构迁移，不代表项目最终对齐。独立前端、D05及M2–M4仍按原计划实施。原P07性能/验收证据保留历史范围，本报告提供本次新链路的证据；没有以目录迁移代替原业务或系统验收。
+## 6. 架构检查归入tests
+
+分层和构造约束测试迁到 `tests/architecture_test.go`，包名改为tests，删除根目录architecture目录。测试函数、全部断言及相对仓库根目录的定位保持不变；常规 `go test ./...` 继续发现并执行TestArchitectureBoundaries。本次只调整测试位置和目录说明，生产代码、API与金融规则不变。

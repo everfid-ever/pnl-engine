@@ -1,36 +1,48 @@
 # pnl-engine 接口文档
 
-版本：v0.3 · 日期：2026-12-10 · 状态：M1 REST/CSV已实现并完成本地验证；独立前端另行实现；M3 WebSocket待实现；替代v0.2
+版本：v0.4 · 日期：2026-12-11 · 状态：M1 REST/CSV已实现并完成本地验证；独立前端另行实现；M3 WebSocket待实现；替代HTTP v0.3；金融规则仍为v0.3/zeng-pnl-v1
 
 业务定义见[需求](requirements.md)，来源决策见[对齐基线](zeng-alignment.md)。当前已提供本地可运行HTTP服务，命令和证据见[P06报告](p06-report.md)，未部署为公共服务。接口名和JSON结构是本项目补充，指标含义受对齐基线约束。
 
 ## 1. 操作清单与阶段
 
-基础路径`/api/v1`。M1为14个REST操作，M3增加1个WebSocket升级入口；不能继续按旧“11接口即完成”验收。
+路径采用业务/用例命名，无公共前缀；多单词使用 snake_case。M1为14个REST操作，M3增加1个WebSocket升级入口；不能继续按旧“11接口即完成”验收。
 
 | ID | 方法及路径 | 用途 | 阶段 |
 |---|---|---|---|
-| API-01 | POST /accounts | 创建账户 | M1 |
-| API-02 | GET /accounts | 账户列表 | M1 |
-| API-03 | GET /config | 资产、币对、规则和阶段能力 | M1 |
-| API-04 | POST /accounts/{id}/events | 事件及完整修订 | M1 |
-| API-05 | GET /accounts/{id}/events | 输入/修订历史 | M1 |
-| API-06 | POST /accounts/{id}/prices | 价格及修订 | M1 |
-| API-07 | GET /accounts/{id}/positions | 实际持仓与市值 | M1 |
-| API-08 | GET /accounts/{id}/summary | 账户资产期间金额与收益率 | M1 |
-| API-09 | GET /accounts/{id}/daily | 账户/资产每日金额与收益率 | M1 |
+| API-01 | POST /account/create | 创建账户 | M1 |
+| API-02 | GET /account/list | 账户列表 | M1 |
+| API-03 | GET /config/get | 资产、币对、规则和阶段能力 | M1 |
+| API-04 | POST /event/import | 事件及完整修订 | M1 |
+| API-05 | GET /event/list | 输入/修订历史 | M1 |
+| API-06 | POST /valuation_price/import | 价格及修订 | M1 |
+| API-07 | GET /analysis/balances | 实际持仓与市值 | M1 |
+| API-08 | GET /analysis/asset_summary | 账户资产期间金额与收益率 | M1 |
+| API-09 | GET /analysis/asset_daily | 账户/资产每日金额与收益率 | M1 |
 | API-10 | GET /healthz，根路径 | 存活 | M1 |
 | API-11 | GET /readyz，根路径 | 已启用依赖、迁移和规则就绪 | M1 |
-| API-12 | GET /accounts/{id}/trade-pnl | 币对/基础资产/全部币对交易统计 | M1/M2 |
-| API-13 | GET /accounts/{id}/allocation | 资产占比 | M1 |
-| API-14 | GET /accounts/{id}/benchmark/btc | BTC同期基准 | M1 |
-| API-15 | GET /stream，WebSocket升级 | 提交后版本通知 | M3 |
+| API-12 | GET /analysis/trade_pnl | 币对/基础资产/全部币对交易统计 | M1/M2 |
+| API-13 | GET /analysis/asset_allocation | 资产占比 | M1 |
+| API-14 | GET /analysis/btc_benchmark | BTC同期基准 | M1 |
+| API-15 | GET /notification/stream，WebSocket升级 | 提交后版本通知 | M3 |
 
 ## 2. 通用协议
 
-后端不托管HTML/CSS/JS、无SPA fallback；除GET /healthz与GET /readyz，其他请求先校验Bearer。访问/、/index.html、/styles.css、/app.mjs、/model.mjs、/icon.svg等旧页面路径，无Token返回401，合法Token返回404，均无页面内容。当前未配置跨源CORS；独立前端通过开发代理或部署网关访问/api/v1，不应自行假定浏览器可直接跨源调用。
+后端不托管HTML/CSS/JS、无SPA fallback；除GET /healthz与GET /readyz，其他请求先校验Bearer。访问/、/index.html、/styles.css、/app.mjs、/model.mjs、/icon.svg等旧页面路径，无Token返回401，合法Token返回404，均无页面内容。当前未配置跨源CORS；独立前端通过开发代理或部署网关访问各业务路径，不应自行假定浏览器可直接跨源调用。
 
-### 2.1 输入类型
+### 2.1 路径与账户范围
+
+所有业务路径直接从根开始，例如 `/account/create`、`/analysis/asset_summary`，没有 API 公共前缀或 URL 版本段。旧路径已经下线，不提供别名或重定向，合法 Token 访问旧路径返回404。路径对大小写和末尾斜杠敏感。本文 v0.4 是协议文档修订号，不写入 URL。
+
+- `GET /event/list` 和六个 `/analysis/` 查询必须在 query 提供且仅提供一个非空 `account_id`；GET 不接受非空正文。
+- `POST /account/create`、`POST /event/import`、`POST /valuation_price/import` 的 `account_id` 必须是 JSON body 的顶层字符串。POST 不接受查询参数，不从 URL、GET body、请求头或其他位置补齐账户。
+- `GET /account/list`、`GET /config/get` 是全局查询，不接受 `account_id` 或其他未定义参数。
+- `GET /notification/stream` 仍是 M3 占位；账户范围放 query，当前未启用时返回503 FEATURE_UNAVAILABLE。
+- 缺失、空、重复、非字符串账户字段以及重复/未知 query 均为400。账户语法与不存在账户的处理仍遵守后文规则。
+
+例：`GET /analysis/asset_summary?account_id=demo&from_date=2026-12-08&to_date=2026-12-09`；事件导入正文为 `{"account_id":"demo","events":[...]}`，估值价导入正文为 `{"account_id":"demo","prices":[...]}`。
+
+### 2.2 输入类型
 
 - REST业务接口使用Bearer操作员Token，运行配置为PNL_OPERATOR_TOKEN（32–256位ASCII Bearer字符）；写入Content-Type为application/json。Token、DSN不得出现在日志或配置响应中。
 - 账户ID为1–64位ASCII：字母数字开头，后续字母数字/`_`/`-`。事件ID为1–96位，可增加`._:`，区分大小写。资产为`[A-Z][A-Z0-9]{0,15}`，币对由配置定义base/quote，标准显示为BASE-QUOTE。
@@ -39,7 +51,7 @@
 - 时间RFC3339 UTC、Z结尾、最多微秒，范围1000-01-01至本次请求捕获时钟；日期YYYY-MM-DD。发生时间不能在未来，系统创建时间不参与业务去重。
 - 未知/重复JSON字段、额外顶层JSON值、错误类型、非法null拒绝；HTTP字段名区分大小写，UTF-8且嵌套最多64层，未知或重复查询参数同样400。不支持压缩请求体；Content-Type允许application/json或带charset=utf-8，重复该头拒绝。输入格式错误400，合法格式但违反精度/业务约束422。
 
-### 2.2 信封、版本与空值
+### 2.3 信封、版本与空值
 
 ```json
 {"data":{"added":2,"duplicates":0},"meta":{"request_id":"req-1","data_version":"2","rules_version":"zeng-pnl-v1"}}
@@ -53,7 +65,7 @@
 
 issues统一为`{asset,at,reason}`，reason仅MISSING_PRICE/STALE_PRICE。查不到价时mark_price_usdt、mark_at均null；陈旧价时这两字段保留最近观测供诊断，market_value等依赖金额为null。零仓位市值0、无需价，非USDT mark字段可null。未知不填0。
 
-### 2.3 状态和错误
+### 2.4 状态和错误
 
 | HTTP | code | 情况 |
 |---|---|---|
@@ -75,15 +87,15 @@ VALIDATION_FAILED.reason：UNSUPPORTED_ASSET、UNSUPPORTED_SYMBOL、INVALID_FEE�
 
 ## 3. 账户与配置
 
-### API-01 POST /accounts
+### API-01 POST /account/create
 
 请求`{"account_id":"demo","name":"演示账户"}`。name去首尾空白后1–128个Unicode码点。初始data_version=0，201；同ID同规范名称重试200，异名409。返回account_id/name/data_version/created_at。暂不提供改名/删除。
 
-### API-02 GET /accounts
+### API-02 GET /account/list
 
 返回`{items:[{account_id,name,data_version,created_at}]}`，按account_id排序。M1默认100账户、一次返回；最终上限随M4目标负载锁定，任何调整同步配置与验收。
 
-### API-03 GET /config
+### API-03 GET /config/get
 
 返回stage、capabilities、valuation_asset=USDT、rules_version、rate_method、assets、symbols、估值策略及limits。assets包含asset/quantity_scale；symbols包含symbol/base/quote/price_scale/settlement_scale。M1默认USDT18、BTC8、ETH8，BASE-USDT价格/结算8位。
 
@@ -93,9 +105,9 @@ VALIDATION_FAILED.reason：UNSUPPORTED_ASSET、UNSUPPORTED_SYMBOL、INVALID_FEE�
 
 ## 4. 输入接口
 
-### API-04 POST /accounts/{id}/events
+### API-04 POST /event/import
 
-请求`{"events":[...]}`，1–500条、正文<=2MiB。事件公共字段：event_id、revision、type；非VOID还必须有occurred_at、sequence、payload。VOID只允许已有身份的新修订，必须省略其余业务字段。
+请求`{"account_id":"demo","events":[...]}`，1–500条、正文<=2MiB。事件公共字段：event_id、revision、type；非VOID还必须有occurred_at、sequence、payload。VOID只允许已有身份的新修订，必须省略其余业务字段。
 
 | type | payload | 规则 |
 |---|---|---|
@@ -112,30 +124,30 @@ TRADE.side为BUY/SELL。quantity/price/quote_amount>0，quote_amount等于quanti
 同批同逻辑身份出现两次为422 DUPLICATE_BATCH_ID。成功同步200，data={added,duplicates}；有新增时一次推进版本并发布相应结果，纯重复不推进。任意失败整批输入/结果/版本回滚。修订可以改类型、时间、sequence和完整payload，不是patch。
 
 ```json
-{"events":[{"event_id":"opening-1","revision":1,"type":"OPENING","occurred_at":"2026-12-08T09:00:00Z","sequence":"1","payload":{"holdings":[{"asset":"USDT","quantity":"101","basis_mode":"PROVIDED","total_cost_usdt":"101"}]}},{"event_id":"trade-2","revision":1,"type":"TRADE","occurred_at":"2026-12-08T10:00:00Z","sequence":"1","payload":{"symbol":"BTC-USDT","side":"BUY","quantity":"1","price":"100","quote_amount":"100","fee_asset":"USDT","fee_amount":"1"}}]}
+{"account_id":"demo","events":[{"event_id":"opening-1","revision":1,"type":"OPENING","occurred_at":"2026-12-08T09:00:00Z","sequence":"1","payload":{"holdings":[{"asset":"USDT","quantity":"101","basis_mode":"PROVIDED","total_cost_usdt":"101"}]}},{"event_id":"trade-2","revision":1,"type":"TRADE","occurred_at":"2026-12-08T10:00:00Z","sequence":"1","payload":{"symbol":"BTC-USDT","side":"BUY","quantity":"1","price":"100","quote_amount":"100","fee_asset":"USDT","fee_amount":"1"}}]}
 ```
 
 提交未知/超时后原身份、原修订、原内容重试；不要生成新ID。没有通用幂等回执表。
 
-### API-05 GET /accounts/{id}/events
+### API-05 GET /event/list
 
-参数event_id?、history=false、page=1、page_size=100（1–500）、data_version?（第二页起必填）。按event_id/revision排序，返回items/total/page/page_size。history=false取各身份最高修订，包含VOID；true包含所有修订。新增字段created_at、该行data_version、is_latest；VOID业务字段返回null。
+参数account_id（必填）、event_id?、history=false、page=1、page_size=100（1–500）、data_version?（第二页起必填）。按event_id/revision排序，返回items/total/page/page_size。history=false取各身份最高修订，包含VOID；true包含所有修订。新增字段created_at、该行data_version、is_latest；VOID业务字段返回null。
 
 meta.data_version来自当前一致快照，客户端传入版本不等则409 DATA_CHANGED，不保留服务器分页会话。账户不存在404，event_id无匹配为空。
 
-### API-06 POST /accounts/{id}/prices
+### API-06 POST /valuation_price/import
 
-请求`{"prices":[{asset,observed_at,revision,price_usdt,voided?}]}`，1–1000条、正文<=2MiB。非USDT已配置资产，价格>0，时间不未来；正常记录voided省略等于false。撤销已有观测用voided=true，并省略price_usdt。
+请求`{"account_id":"demo","prices":[{asset,observed_at,revision,price_usdt,voided?}]}`，1–1000条、正文<=2MiB。非USDT已配置资产，价格>0，时间不未来；正常记录voided省略等于false。撤销已有观测用voided=true，并省略price_usdt。
 
 身份为asset/observed_at；先取最高修订再过滤撤销。可同批撤销错误时间、添加正确时间。价格候选集合必须使已有事件的必需估值仍有效，否则422回滚；查询日末缺价本身允许null。成功200返回added/duplicates，与事件共用账户版本。
 
 ## 5. 查询范围与实际持仓
 
-日期查询from_date/to_date同时提供或都省略。默认最近30个完整UTC日，默认起点收敛到最早有效事件所在UTC日；显式区间不收敛。from<to，to<=当前UTC日期、最长366日、from不早于分析起点。无有效事件422 NO_EVENTS，无完整日422 NO_COMPLETE_DAYS。
+所有本节查询必须提供 query.account_id。日期查询from_date/to_date同时提供或都省略。默认最近30个完整UTC日，默认起点收敛到最早有效事件所在UTC日；显式区间不收敛。from<to，to<=当前UTC日期、最长366日、from不早于分析起点。无有效事件422 NO_EVENTS，无完整日422 NO_COMPLETE_DAYS。
 
 金融查询均返回metric_basis。账户/资产为ZENG_ASSET_CHANGE，交易为ZENG_PERIOD_AGGREGATE；不能让客户端猜测字段属于哪个模型。
 
-### API-07 GET /accounts/{id}/positions
+### API-07 GET /analysis/balances
 
 at可选，默认请求捕获时刻。事件<at、价格<=at；显式at未来或早于分析起点422。空账户默认查询返回items=[]、equity_usdt="0"；空账户显式历史at为422 NO_EVENTS。
 
@@ -143,13 +155,13 @@ data={at,equity_usdt,items,issues}；items按asset排序，每项asset/quantity/
 
 ## 6. 资产金额与收益率
 
-### API-08 GET /accounts/{id}/summary
+### API-08 GET /analysis/asset_summary
 
 日期参数遵循第5节。data包含from_date/to_date、start_equity_usdt/end_equity_usdt、external_in_usdt/external_out_usdt、pnl_usdt、cumulative_pnl_rate、rate_method、issues。期间金额按端点与外部流计算，累计比率按完整日序列链接，不能用金额除单个本金替代。
 
 中间日缺价但端点可知时pnl仍可有值，cumulative_pnl_rate为null；端点未知则pnl为null。metric_basis=ZENG_ASSET_CHANGE。
 
-### API-09 GET /accounts/{id}/daily
+### API-09 GET /analysis/asset_daily
 
 日期参数同summary，asset可选；省略为账户汇总，提供为该资产。每天一项、不分页。data包含from_date/to_date/asset/items/rate_method。
 
@@ -157,7 +169,7 @@ items字段：date、opening_value_usdt、closing_value_usdt、external_in_usdt�
 
 ## 7. 交易PNL与附加指标
 
-### API-12 GET /accounts/{id}/trade-pnl
+### API-12 GET /analysis/trade_pnl
 
 日期参数同第5节，另有asset或symbol，互斥；都省略为全部币对。mode默认period；mode=cumulative时from固定为分析起点，只接受可选to_date（省略取当前UTC日），不能额外提供from_date；M1同样受366日查询保护限制，不能静默截短累计起点。M1每个base仅一个USDT币对；M2启用多币对前须关闭D05并更新分配协议及样例。
 
@@ -177,11 +189,11 @@ data包含from_date/to_date/scope/items/totals/issues。scope为all、asset或sy
 
 totals只汇总可相加的USDT金额和费用，roi=总PNL/总Bv，不汇总跨币种数量、均价或各桶ROI。返回metric_basis=ZENG_PERIOD_AGGREGATE、value_basis=QUOTE_CONVERTED；未知任一必要桶会使相关总额null。
 
-### API-13 GET /accounts/{id}/allocation
+### API-13 GET /analysis/asset_allocation
 
 at规则同positions，data={at,equity_usdt,items,issues}，items为asset/market_value_usdt/ratio。权益>0且全部估值可用时ratio为市值/权益；权益0或未知时ratio=null，不能返回全部0冒充完整占比。
 
-### API-14 GET /accounts/{id}/benchmark/btc
+### API-14 GET /analysis/btc_benchmark
 
 日期参数同第5节，data={from_date,to_date,start_price_usdt,end_price_usdt,btc_return_rate,issues}。使用该账户BTC价格，起始不可用时比率null；不需要账户持有BTC。M1配置必须包含BTC，才能签收该必需指标。
 
@@ -191,7 +203,7 @@ at规则同positions，data={at,equity_usdt,items,issues}，items为asset/market
 
 根路径，无Token。存活200`{"status":"ok"}`；就绪200`{"status":"ready"}`，依赖/迁移/规则重建未就绪503`{"status":"not_ready"}`。不使用业务信封，不公开秘密。单账户查询缺价不影响全局就绪；尚未启用的阶段组件不被伪装为已就绪。
 
-### API-15 GET /stream
+### API-15 GET /notification/stream
 
 M3启用WebSocket，query.account_id必填，URL中不得包含Token。非浏览器客户端可使用Authorization；浏览器客户端升级后5秒内发送authenticate消息提供Token，仅留内存，不写静态页面、URL或日志。通过认证前不订阅、不下发业务消息；检查允许的Origin，认证失败关闭连接。该协议是本项目补充，不引入用户注册系统。
 

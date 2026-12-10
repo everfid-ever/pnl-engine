@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	httpapi "github.com/everfid-ever/pnl-engine/biz/adaptor/httpcompat"
 	"github.com/everfid-ever/pnl-engine/biz/conf"
 	"github.com/everfid-ever/pnl-engine/provider"
 )
@@ -36,13 +37,17 @@ func main() {
 }
 func run(ctx context.Context, c conf.Config, logger *slog.Logger) error {
 	connectCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	p, err := provider.New(connectCtx, c, logger)
+	p, cleanup, err := provider.NewProvider(connectCtx, c)
 	cancel()
 	if err != nil {
 		return err
 	}
-	defer p.Close()
-	api := p.HTTP
+	defer cleanup()
+	provider.Init(p)
+	api, err := httpapi.New(c.Token, logger)
+	if err != nil {
+		return err
+	}
 	listener, err := net.Listen("tcp", c.Address)
 	if err != nil {
 		return fmt.Errorf("cannot listen on PNL_ADDR")

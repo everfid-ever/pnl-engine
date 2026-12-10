@@ -2,6 +2,23 @@ package router
 
 type Definition struct{ Pattern, Action string }
 
+// Definitions is the HTTP business/use-case manifest for diagnostics and contract checks.
+// Runtime business routes are generated from idl/api.thrift in pnl_api.Register.
 func Definitions() []Definition {
-	return []Definition{{"POST /api/v1/accounts", "createAccount"}, {"GET /api/v1/accounts", "accounts"}, {"GET /api/v1/config", "config"}, {"POST /api/v1/accounts/{id}/events", "importEvents"}, {"GET /api/v1/accounts/{id}/events", "events"}, {"POST /api/v1/accounts/{id}/prices", "importPrices"}, {"GET /api/v1/accounts/{id}/positions", "positions"}, {"GET /api/v1/accounts/{id}/summary", "summary"}, {"GET /api/v1/accounts/{id}/daily", "daily"}, {"GET /api/v1/accounts/{id}/trade-pnl", "trades"}, {"GET /api/v1/accounts/{id}/allocation", "allocation"}, {"GET /api/v1/accounts/{id}/benchmark/btc", "benchmark"}, {"GET /api/v1/stream", "stream"}, {"/", "notFound"}}
+	return []Definition{
+		{"POST /account/create", "createAccount"},
+		{"GET /account/list", "accounts"},
+		{"GET /config/get", "config"},
+		{"POST /event/import", "importEvents"},
+		{"GET /event/list", "events"},
+		{"POST /valuation_price/import", "importPrices"},
+		{"GET /analysis/balances", "positions"},
+		{"GET /analysis/asset_summary", "summary"},
+		{"GET /analysis/asset_daily", "daily"},
+		{"GET /analysis/trade_pnl", "trades"},
+		{"GET /analysis/asset_allocation", "allocation"},
+		{"GET /analysis/btc_benchmark", "benchmark"},
+		{"GET /notification/stream", "stream"},
+		{"/", "notFound"},
+	}
 }

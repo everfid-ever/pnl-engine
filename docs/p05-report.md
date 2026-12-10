@@ -2,7 +2,7 @@
 
 日期：2026-12-10 · 基线：v0.3 · rules_version：zeng-pnl-v1 · 阶段：M1/P05
 
-工程结构已迁移为architecture-v1；下文保留该阶段业务证据，代码链接已映射到现位置。当前统一构造、DTO和接口规范见[Agents](Agents.md)，迁移证据见[重构报告](refactoring-report.md)。
+工程结构已迁移为architecture-v2；下文保留该阶段业务证据，代码链接已映射到现位置。当前统一构造、DTO和接口规范见[Agents](Agents.md)，迁移证据见[重构报告](refactoring-report.md)。
 本文保留P05阶段的历史范围和证据；当前P07与M1本地自动检查已完成，见[P07报告](p07-report.md)，下一步为P08关闭D05。
 当前交付边界按用户要求调整：本仓库仅后端API、CSV与Compose，内置Web已移除；文中的早期Web计划属于历史范围，独立前端见[前端设计](frontend-design.md)。
 ## 1. 已完成范围
@@ -84,7 +84,7 @@ go fmt ./...
 go test ./...
 go test -race ./...
 go vet ./...
-go test -race -tags=integration ./biz/infra/mapper/mysql -count=1 -v -timeout=120s
+go test -race -tags=integration ./biz/infra/mapper/mysql ./tests/integration -count=1 -v -timeout=120s
 go vet -tags=integration ./biz/infra/mapper/mysql
 go build ./cmd/...
 go list -f '{{.ImportPath}}: {{join .Imports ", "}}' ./biz/domain/portfolio ./biz/infra/mapper/mysql

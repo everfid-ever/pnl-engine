@@ -9,8 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/everfid-ever/pnl-engine/biz/application/dto"
-	"github.com/everfid-ever/pnl-engine/biz/application/service"
+	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/pkg/jsonstrict"
 )
 
@@ -35,26 +34,7 @@ func readFile(path string) ([]byte, error) {
 // Scan before decoding: encoding/json's unknown-field option does not reject
 // duplicate keys. Input nulls are forbidden; expected results can contain null.
 func validateJSON(b []byte, allowNull bool) error { return jsonstrict.Validate(b, allowNull) }
-func decodeStrict(b []byte, v any) error {
-	if err := jsonstrict.Decode(b, v); err != nil {
-		return err
-	}
-	switch value := v.(type) {
-	case *dto.Holding:
-		return service.ValidateHolding(*value)
-	case *dto.Trade:
-		return service.ValidateTrade(*value)
-	case *struct {
-		Holdings []dto.Holding `json:"holdings"`
-	}:
-		for _, holding := range value.Holdings {
-			if err := service.ValidateHolding(holding); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
+func decodeStrict(b []byte, v any) error          { return jsonstrict.Decode(b, v) }
 func required(b []byte, names ...string) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(b, &fields); err != nil {
@@ -85,7 +65,7 @@ func parseTime(s string) (time.Time, error) {
 type eventInput struct {
 	ID       string          `json:"event_id"`
 	Revision uint32          `json:"revision"`
-	Type     dto.EventType   `json:"type"`
+	Type     pnl.EventType   `json:"type"`
 	At       *string         `json:"occurred_at"`
 	Sequence *string         `json:"sequence"`
 	Payload  json.RawMessage `json:"payload"`
@@ -106,12 +86,12 @@ type replayInput struct {
 	Prices []priceInput `json:"prices"`
 }
 
-func parseInput(b []byte) (dto.Input, error) {
+func parseInput(b []byte) (pnl.Input, error) {
 	var raw replayInput
 	if err := decodeStrict(b, &raw); err != nil {
-		return dto.Input{}, err
+		return pnl.Input{}, err
 	}
-	var input dto.Input
+	var input pnl.Input
 	var err error
 	input.Now, err = parseTime(raw.Now)
 	if err != nil {
@@ -132,8 +112,8 @@ func parseInput(b []byte) (dto.Input, error) {
 		}
 	}
 	for i, v := range raw.Events {
-		e := dto.Event{ID: v.ID, Revision: v.Revision, Type: v.Type}
-		if v.Type == dto.Void {
+		e := pnl.Event{ID: v.ID, Revision: v.Revision, Type: v.Type}
+		if v.Type == pnl.Void {
 			if v.At != nil || v.Sequence != nil || len(v.Payload) != 0 {
 				return input, fmt.Errorf("events[%d]: VOID must omit time, sequence and payload", i)
 			}
@@ -153,22 +133,22 @@ func parseInput(b []byte) (dto.Input, error) {
 				return input, err
 			}
 			switch v.Type {
-			case dto.Opening:
+			case pnl.Opening:
 				var body struct {
-					Holdings []dto.Holding `json:"holdings"`
+					Holdings []pnl.Holding `json:"holdings"`
 				}
 				err = decodeStrict(v.Payload, &body)
 				e.Opening = body.Holdings
-			case dto.TransferIn, dto.TransferOut:
+			case pnl.TransferIn, pnl.TransferOut:
 				err = required(v.Payload, "asset", "quantity", "basis_mode")
 				if err == nil {
-					e.Transfer = new(dto.Holding)
+					e.Transfer = new(pnl.Holding)
 					err = decodeStrict(v.Payload, e.Transfer)
 				}
-			case dto.TradeEvent:
+			case pnl.TradeEvent:
 				err = required(v.Payload, "symbol", "side", "quantity", "price", "quote_amount", "fee_asset", "fee_amount")
 				if err == nil {
-					e.Trade = new(dto.Trade)
+					e.Trade = new(pnl.Trade)
 					err = decodeStrict(v.Payload, e.Trade)
 				}
 			default:
@@ -181,7 +161,7 @@ func parseInput(b []byte) (dto.Input, error) {
 		input.Events = append(input.Events, e)
 	}
 	for i, v := range raw.Prices {
-		p := dto.Price{Asset: v.Asset, Revision: v.Revision, Voided: v.Voided}
+		p := pnl.Price{Asset: v.Asset, Revision: v.Revision, Voided: v.Voided}
 		p.ObservedAt, err = parseTime(v.At)
 		if err != nil {
 			return input, fmt.Errorf("prices[%d]: %w", i, err)
@@ -191,7 +171,7 @@ func parseInput(b []byte) (dto.Input, error) {
 				return input, fmt.Errorf("prices[%d]: voided price must omit price_usdt", i)
 			}
 		} else {
-			p.Value = new(dto.Decimal)
+			p.Value = new(pnl.Decimal)
 			if len(v.Price) == 0 {
 				return input, fmt.Errorf("prices[%d]: price_usdt required", i)
 			}

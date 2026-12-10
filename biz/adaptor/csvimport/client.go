@@ -44,18 +44,22 @@ func newClient(o Options) (*client, error) {
 	if o.Timeout <= 0 || o.Timeout > 5*time.Minute {
 		return nil, errors.New("timeout must be positive and <=5m")
 	}
-	return &client{&http.Client{Timeout: o.Timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, o, base + "/api/v1/accounts/" + o.Account + "/" + o.Kind}, nil
+	return &client{&http.Client{Timeout: o.Timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, o, base + map[string]string{"events": "/event/import", "prices": "/valuation_price/import"}[o.Kind]}, nil
 }
 
 var classification = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,63}$`)
 var requestIdentity = regexp.MustCompile(`^req-[a-f0-9]{32}$`)
+
+func (c *client) body(values []json.RawMessage) ([]byte, error) {
+	return json.Marshal(map[string]any{"account_id": c.options.Account, c.options.Kind: values})
+}
 
 func (c *client) send(ctx context.Context, rows []record) (Summary, error) {
 	values := make([]json.RawMessage, len(rows))
 	for i, r := range rows {
 		values[i] = r.JSON
 	}
-	b, _ := json.Marshal(map[string]any{c.options.Kind: values})
+	b, _ := c.body(values)
 	e := &ImportError{First: rows[0].Line, Last: rows[len(rows)-1].Line, Code: "HTTP_ERROR", Reason: "INVALID_RESPONSE"}
 	request, err := http.NewRequestWithContext(ctx, "POST", c.endpoint, bytes.NewReader(b))
 	if err != nil {

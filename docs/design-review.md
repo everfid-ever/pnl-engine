@@ -1,40 +1,27 @@
-# 设计审查与统一架构记录
+# 结构规范对照记录
 
-日期：2026-12-10 · 金融/API基线v0.3 · 工程规范architecture-v1
+日期：2026-12-11 · architecture-v2 · 金融v0.3 / HTTP v0.4
 
-## 1. 当前唯一结论
+## 工程基线
 
-按用户明确要求，以psych-core-api为唯一工程主模板，采用biz/adaptor、biz/application、biz/domain、biz/infra及Provider。此前“参考多个项目但各处采用不同简化”的活动结构决定已撤销，不再将cmd零散装配、具体Service直连Controller、领域结果直接序列化作为现行规范。
+原模板为本地 psych-core-api/docs/Agents.md。此前“仅参考目录、排除 Hertz/IDL/Wire、禁止 Provider.Get、强制镜像 DTO”的解释有误，已由 [Agents](Agents.md) 和 [重构计划](refactoring-plan.md) 替代。
 
-规范见[Agents](Agents.md)，目录和步骤见[重构计划](refactoring-plan.md)，已执行结果见[重构报告](refactoring-report.md)。金融公式、SQL和API仍以Zeng、需求和接口为准；工程模板不覆盖业务口径。
-
-## 2. psych-core-api对应关系
-
-| 参考项目职责 | pnl-engine当前对应 |
+| 原规范要求 | 本项目实现 |
 |---|---|
-| adaptor/controller、router | Controller按账户/配置/输入/历史/分析分组，Router定义REST操作 |
-| application/service | 六组应用接口/实现，处理DTO/领域转换和用例入口 |
-| application/dto | 独立结构，禁止别名/嵌入领域结果 |
-| domain | PortfolioDomain负责输入/快照/发布，pnl纯计算器负责金融规则 |
-| infra/mapper | MySQL Mapper拥有SQL、事务、锁和版本化状态 |
-| Provider/Wire装配职责 | Provider集中显式构造图和Close，所有生产入口统一使用 |
+| IDL 驱动 DTO 与 Router | 根目录 .hz + make update → hz update，idl/api.thrift 聚合四组业务 *_svc.thrift 为源，生成一致性只读核验 |
+| 薄 Controller → Provider.Get → Service → httpx | controller/pnl_api，错误与固定协议序列化集中 pkg/httpx |
+| IFeatureService/实现/ServiceSet | Account/Config/Ingest/Analysis；wire.Struct/wire.Bind 字段注入 |
+| 常规 HTTP Service 使用生成 Req/Resp | 删除镜像 DTO 和 convert；业务组直接使用 pnl_api |
+| Domain 按归属/复用而非机械分层 | 保留修订、隔离和原子发布的 PortfolioDomain；纯金融内核供离线复用 |
+| DomainSet 与可注入 Mapper/Client | portfolio.DomainSet，MySQL 实现消费方接口，无 SQL 对象穿透 |
+| Provider/Wire 生产装配 | 独立provider包、具体Service字段、Get()单例；启动Init一次，真实Wire图及cleanup；测试装配仅tests/testutil |
+| 固定协议可以有专用 httpx | 保持 v0.3 金额/null/错误/严格 JSON，不改成心理项目 code/msg |
+| 保留现有测试 | 全套断言保留，跨层端到端测试移 tests/integration 解决测试导入环 |
 
-参考本地psych-core-api HEAD 7251719的Agents、Dashboard/User链路及Provider。模板中Hertz/IDL、心理业务DTO和Wire不是现有PNL协议的组成部分，本次不引入；Wire已归档的工具选择在Agents统一说明。采用单一Provider构造方式，避免混用生成/反射/全局服务查找。
+PNL IDL 存放本仓库而非心理项目的独立 IDL 仓库；原 net/http 连接生命周期经兼容层运行 Hertz 生成路由。这两点服务于当前独立后端和固定 API 契约，已明确文档化；不是排除生成链或维护另一套业务 Controller。前端仍独立，D05/M2–M4 仍待完成。
 
-## 3. 接口和模型边界
+实际执行的行为和组件验证见 [重构报告](refactoring-report.md)。
 
-Application按account/config/ingest/analysis/maintenance/offline用例组定义接口与实现，消费IPortfolioDomain/ICalculator；Domain定义持久化契约，Mapper实现。Controller不导入Domain或Mapper；cmd不直接打开SQL或创建Domain。接口实现用编译期断言，架构测试核验导入和构造边界。
+生成入口与参考项目一致：根目录 `.hz` 管理目录，Makefile 直接 `hz update`；旧 Python 写回生成器已移除。IDL 按业务拆分 Thrift，维护说明与生成工具版本统一到 Agents，运行依赖版本以go.mod为准。
 
-DTO与Domain类型独立，显式转换保留nil、空集合、字符串Decimal和UTC/版本。既有领域state/canonical/Decimal的内部JSON兼容性保留，外部API和CLI报告必须先映射DTO。转换不使用反射或JSON往返，不从显示舍入值反推业务状态。
-
-## 4. 金融和运行约束
-
-沿用已关闭来源解释：费用不资本化、出账纳入统计卖出、单资产不扣J、真实quantity区别于统计holding，日链接/ROI/摊薄/BTC/占比完整输出。Decimal、规则文件、SQL迁移、canonical金样例及纯金融算法不因结构改变。
-
-输入修订只追加、幂等版本、整批原子发布、RR快照、损坏拒绝/显式重建保持。CSV走HTTP同一用例链，Compose保持MySQL→迁移→服务就绪、非root及数据卷。前端仍由用户独立实现。
-
-## 5. 参考范围和未完成项
-
-WeKnora与inno-agent保留为背景参考，不再为本仓库增加另一套规范。此前对两者和psych-core-api代表链路的检查不是全仓库认证；参考项目自身可包含全局服务、框架DTO或持久化类型，这不自动成为PNL的实现要求。
-
-本次统一结构不代表M2–M4业务完成。D05仍阻止多计价币签收，增量/消息/数仓/多来源/多实例/最终负载恢复及独立前端联调仍按既定阶段验证。不得因重构通过而宣称最终Z01–Z40全部PASS。
+按最新用户要求，IDL 采用 inno-agent 的 api.thrift + base.thrift + 业务模型/*_svc.thrift。分层与 Provider/Wire 继续按 psych-core-api；项目不再维护 Proto 接口或 Proto 适配实现。

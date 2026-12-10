@@ -13,7 +13,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/everfid-ever/pnl-engine/biz/application/dto"
+	"github.com/everfid-ever/pnl-engine/biz/conf"
+	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/pkg/jsonstrict"
 	"github.com/everfid-ever/pnl-engine/provider"
 )
@@ -44,7 +45,7 @@ func run(ctx context.Context, args []string, out, stderr io.Writer, getenv func(
 	if f.NArg() != 0 || *timeout <= 0 {
 		return fmt.Errorf("invalid arguments/timeout")
 	}
-	var rules dto.Rules
+	var rules pnl.Rules
 	if args[0] == "rebuild" {
 		if account == "" {
 			return fmt.Errorf("--account is required")
@@ -61,7 +62,7 @@ func run(ctx context.Context, args []string, out, stderr io.Writer, getenv func(
 		if err := jsonstrict.Decode(b, &rules); err != nil {
 			return fmt.Errorf("invalid rules JSON")
 		}
-		if err := provider.ValidateRules(rules); err != nil {
+		if _, err := pnl.New(rules); err != nil {
 			return fmt.Errorf("invalid calculation rules")
 		}
 	}
@@ -71,24 +72,23 @@ func run(ctx context.Context, args []string, out, stderr io.Writer, getenv func(
 	}
 	ctx, cancel := context.WithTimeout(ctx, *timeout)
 	defer cancel()
-	var targetRules *dto.Rules
-	if args[0] == "rebuild" {
-		targetRules = &rules
+	if args[0] == "migrate" {
+		rules = pnl.DefaultRules()
 	}
-	p, err := provider.NewMaintenance(ctx, dsn, targetRules)
+	p, cleanup, err := provider.NewProvider(ctx, conf.Config{DSN: dsn, Rules: rules})
 	if err != nil {
 		return err
 	}
-	defer p.Close()
+	defer cleanup()
 	if args[0] == "migrate" {
-		if err := p.Service.Migrate(ctx); err != nil {
+		if err := p.MaintenanceService.Migrate(ctx); err != nil {
 			return fmt.Errorf("migration failed; check MySQL 8.4 and schema_migrations version/checksum/dirty state")
 		}
 		return json.NewEncoder(out).Encode(struct {
 			SchemaVersion int `json:"schema_version"`
 		}{1})
 	}
-	r, err := p.Service.RebuildProjection(ctx, account)
+	r, err := p.MaintenanceService.RebuildProjection(ctx, account)
 	if err != nil {
 		return err
 	}

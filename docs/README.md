@@ -1,15 +1,16 @@
 # pnl-engine 文档
 
-当前活动基线v0.3，M0纯计算与离线CLI已实现，M0–M1/P00–P07后端范围已完成本地自动检查，前端由用户另行实现，M2–M4及最终签收尚未完成。最终目标是与Zeng文档对齐，M0–M4只区分开发和阶段签收。
+当前金融基线v0.3、HTTP协议v0.4，M0纯计算与离线CLI已实现，M0–M1/P00–P07后端范围已完成本地自动检查，前端由用户另行实现，M2–M4及最终签收尚未完成。最终目标是与Zeng文档对齐，M0–M4只区分开发和阶段签收。
 
 | 文档 | 用途 |
 |---|---|
 | [对齐基线与决策](zeng-alignment.md) | A01–A08来源索引、D决策、最终约束和待关闭D05 |
 | [需求](requirements.md) | R01–R13、两类PNL、收益率/ROI/摊薄/基准/占比 |
-| [统一架构重构计划](refactoring-plan.md) | psych-core-api主模板、目标目录、U01–U06及行为冻结 |
-| [统一架构重构报告](refactoring-report.md) | 已实施目录/Provider/接口/DTO及实际回归证据 |
+| [统一架构重构计划](refactoring-plan.md) | psych-core-api主模板、目标目录、R01–R06及行为冻结 |
+| [统一架构重构报告](refactoring-report.md) | 当前Provider精简、业务拆分Thrift/接口及实际回归证据 |
 | [技术方案](technical-design.md) | Go分层、五表发布、增量、实时/数仓、多实例 |
 | [独立前端设计](frontend-design.md) | 参考psych-admin的目录/路由/API/状态组织、前后端契约和独立交付计划 |
+| [接口迁移](api-path-migration.md) | 旧路径到业务/用例路径映射、query/body账户范围、客户端迁移 |
 | [接口](api.md) | M1的14个REST操作与M3的WebSocket，字段/错误/空值 |
 | [数据库结构](schema.sql) | 五张业务表及发布清单；与迁移001一致，真实MySQL已验证 |
 | [验收标准](acceptance-criteria.md) | Z01–Z40、阶段门槛、G样例和最终证据要求 |

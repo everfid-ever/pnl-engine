@@ -1,6 +1,6 @@
 # pnl-engine 独立前端设计
 
-日期：2026-12-10 · 对接API：v0.3 · 状态：设计完成，前端尚未实现
+日期：2026-12-11 · 对接API：v0.4 · 状态：设计完成，前端尚未实现
 
 ## 1. 交付边界与目标
 
@@ -98,13 +98,13 @@ pnl-admin/
 
 | URL | 内容 | 后端接口 |
 |---|---|---|
-| /connect | 输入Token、验证连接、明确清除会话 | GET /api/v1/config |
-| /accounts | 账户列表、创建、选择账户 | GET/POST /api/v1/accounts |
-| /accounts/$accountId/overview | 两种PNL分别展示、期初/期末权益、外部流、日与累计率、BTC基准、占比 | summary、daily、trade-pnl、positions、allocation、benchmark/btc |
-| /accounts/$accountId/trades | 全部/资产/币对视图、period/cumulative、统计明细与汇总 | trade-pnl |
-| /accounts/$accountId/positions | 真实quantity、市值、报价时间和估值状态 | positions、allocation，共用at |
-| /accounts/$accountId/daily | 账户/单资产每日表与曲线、issues | daily |
-| /accounts/$accountId/events | 事件及修订历史，筛选、分页、有效/撤销标记 | GET events |
+| /connect | 输入Token、验证连接、明确清除会话 | GET /config/get |
+| /accounts | 账户列表、创建、选择账户 | GET /account/list、POST /account/create |
+| /accounts/$accountId/overview | 两种PNL分别展示、期初/期末权益、外部流、日与累计率、BTC基准、占比 | /analysis/asset_summary、asset_daily、trade_pnl、balances、asset_allocation、btc_benchmark |
+| /accounts/$accountId/trades | 全部/资产/币对视图、period/cumulative、统计明细与汇总 | /analysis/trade_pnl |
+| /accounts/$accountId/positions | 真实quantity、市值、报价时间和估值状态 | /analysis/balances、/analysis/asset_allocation，共用at |
+| /accounts/$accountId/daily | 账户/单资产每日表与曲线、issues | /analysis/asset_daily |
+| /accounts/$accountId/events | 事件及修订历史，筛选、分页、有效/撤销标记 | GET /event/list |
 
 概览分别标明资产变化模型ZENG_ASSET_CHANGE与交易统计模型ZENG_PERIOD_AGGREGATE，不合成一个含义不明的总收益。交易详情展示Bq/Bv、Sq/Sv、均价、matched/holding、分币种费用、总费/PT、closing/unrealized/total、ROI及diluted_cost；字段名按api.md。PT属于总费，不重复扣减。真实quantity与统计holding使用不同列名。
 
@@ -143,7 +143,7 @@ request.ts注入Authorization: Bearer TOKEN，禁止在请求参数/URL里传Tok
 
 ## 6. 查询状态与一致快照
 
-账户ID使用路由路径参数；URL搜索参数使用from_date、to_date、at及页面适用的asset/symbol/mode/page/page_size，事件历史另有event_id/history/data_version。Token不在URL。资产与币对互斥；cumulative只发to_date，不发from_date。日期是UTC日历字符串，明确结束日不含；持仓时点为UTC/Z且最多微秒，不用本地时区把YYYY-MM-DD变成前一天。
+前端从页面路由参数取得账户ID；HTTP GET在query发送account_id，POST在body发送account_id；URL搜索参数使用from_date、to_date、at及页面适用的asset/symbol/mode/page/page_size，事件历史另有event_id/history/data_version。Token不在URL。资产与币对互斥；cumulative只发to_date，不发from_date。日期是UTC日历字符串，明确结束日不含；持仓时点为UTC/Z且最多微秒，不用本地时区把YYYY-MM-DD变成前一天。
 
 用户可选“区间末持仓估值”，把at明确设为to_date的UTC00:00；若另选at，则持仓/占比与期间指标分开标注。参数先经路由校验再请求，后端最终判定业务有效性；范围最长366日，取配置中的资产/币对，不硬编码多计价币已启用。
 
@@ -193,11 +193,11 @@ Recharts仅允许将已知且有限的值转Number绘图，保留rawValue供tool
 
 ## 8. 开发与部署
 
-开发时Vite提供前端页面，通过/api/v1代理访问http://127.0.0.1:8080，路径原样转发，不剥掉/api/v1。前端请求baseURL使用/api/v1，接口函数使用/accounts等相对操作路径，避免重复前缀。健康检查如有需要，另配置/healthz和/readyz代理；不把后端根路径当页面或健康接口。
+开发时Vite提供前端页面，按 `/account/`、`/config/`、`/event/`、`/valuation_price/`、`/analysis/`、`/notification/` 前缀代理到后端 origin，保留原路径。Axios baseURL 使用空字符串（同域）或后端 origin；接口函数传完整业务路径，如 `/account/list`。健康接口按需单独代理。页面 `/accounts/...` 的路由参数只用于前端状态，HTTP账户通过query/body发送。
 
-生产由独立静态服务器/网关提供前端dist，/api/v1/代理到Go，其他页面路由才允许回退index.html。API路径的401/404/503必须原样返回，绝不能被SPA fallback改成HTML成功；保留Authorization、X-Request-ID和Cache-Control。部署后验深链接刷新。静态资源和Go进程分别发布，后端不读前端dist。
+生产网关把上述业务前缀和健康路径优先转发到Go；API 的401/404/503原样返回，其余前端页面才允许SPA fallback。前端静态资源与后端分别发布，部署后检查深链接与业务404，后端不读前端dist。
 
-当前Go未提供跨源CORS。优先采用同域反向代理；若将来确定必须跨源部署，再单独设计允许Origin、Authorization预检及凭据策略并加后端测试，不在本次移除中自动引入。M3启用后，网关再支持/api/v1/stream升级和已定义认证消息；web=false与websocket能力是独立字段，不因此删除WS计划。
+当前Go未提供跨源CORS。优先采用同域反向代理；若将来确定必须跨源部署，再单独设计允许Origin、Authorization预检及凭据策略并加后端测试，不在本次移除中自动引入。M3启用后，网关再支持/notification/stream升级和已定义认证消息；web=false与websocket能力是独立字段，不因此删除WS计划。
 
 前端环境变量只放公开的应用标题和API路径；Token运行时输入，不在构建环境注入。首版不新增BFF、账户体系或全局服务容器。前端仓库自行提供pnpm dev/build/type-check/check/test等命令及独立部署说明，后端README和Compose保持Go交付流程。
 

@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/google/wire"
+
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 )
 
@@ -25,3 +27,5 @@ type IPortfolioDomain interface {
 }
 
 var _ IPortfolioDomain = (*PortfolioDomain)(nil)
+
+var DomainSet = wire.NewSet(New, wire.Bind(new(IPortfolioDomain), new(*PortfolioDomain)))

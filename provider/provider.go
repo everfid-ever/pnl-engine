@@ -1,16 +1,13 @@
-// Package provider is the single production composition root.
 package provider
 
 import (
 	"context"
 	"fmt"
-	"log/slog"
-	"net/http"
+	"sync/atomic"
 	"time"
 
-	"github.com/everfid-ever/pnl-engine/biz/adaptor/controller/pnlapi"
-	"github.com/everfid-ever/pnl-engine/biz/application/convert"
-	"github.com/everfid-ever/pnl-engine/biz/application/dto"
+	"github.com/google/wire"
+
 	"github.com/everfid-ever/pnl-engine/biz/application/service"
 	"github.com/everfid-ever/pnl-engine/biz/conf"
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
@@ -19,80 +16,45 @@ import (
 )
 
 type Provider struct {
-	HTTP     http.Handler
-	Services *service.Services
-	mapper   *mysql.Store
+	Config             conf.Config
+	Mapper             *mysql.Store
+	AccountService     service.IAccountService
+	ConfigService      service.IConfigService
+	IngestService      service.IIngestService
+	AnalysisService    service.IAnalysisService
+	MaintenanceService service.IMaintenanceService
 }
 
-func (p *Provider) Close() error { return p.mapper.Close() }
-func New(ctx context.Context, c conf.Config, logger *slog.Logger) (*Provider, error) {
+var active atomic.Pointer[Provider]
+
+// Init publishes the startup dependency graph. Call once before serving requests.
+func Init(p *Provider) {
+	if p == nil {
+		panic("provider is required")
+	}
+	active.Store(p)
+}
+
+func Get() *Provider {
+	p := active.Load()
+	if p == nil {
+		panic("provider not initialized")
+	}
+	return p
+}
+
+func OpenMapper(ctx context.Context, c conf.Config) (*mysql.Store, func(), error) {
 	s, err := mysql.Open(ctx, c.DSN)
 	if err != nil {
-		return nil, fmt.Errorf("cannot connect MySQL; check PNL_MYSQL_DSN and database availability")
+		return nil, nil, fmt.Errorf("cannot connect MySQL; check PNL_MYSQL_DSN and database availability")
 	}
-	ok := false
-	defer func() {
-		if !ok {
-			_ = s.Close()
-		}
-	}()
-	domain, err := portfolio.New(s, c.Rules, portfolio.DefaultLimits(), time.Now)
-	if err != nil {
-		return nil, fmt.Errorf("invalid service configuration")
-	}
-	services := service.New(domain)
-	services.IMaintenanceService = &service.MaintenanceService{Domain: domain, Database: s}
-	handler, err := pnlapi.New(services, c.Token, logger)
-	if err != nil {
-		return nil, err
-	}
-	ok = true
-	return &Provider{handler, services, s}, nil
+	return s, func() { _ = s.Close() }, nil
 }
+func Rules(c conf.Config) pnl.Rules { return c.Rules }
+func Limits() portfolio.Limits      { return portfolio.DefaultLimits() }
+func Clock() func() time.Time       { return time.Now }
 
-type Maintenance struct {
-	Service service.IMaintenanceService
-	mapper  *mysql.Store
-}
-
-func (p *Maintenance) Close() error { return p.mapper.Close() }
-func NewMaintenance(ctx context.Context, dsn string, rules *dto.Rules) (*Maintenance, error) {
-	s, err := mysql.Open(ctx, dsn)
-	if err != nil {
-		return nil, err
-	}
-	var domain portfolio.IPortfolioDomain
-	if rules != nil {
-		r, err := convert.ToRules(*rules)
-		if err != nil {
-			_ = s.Close()
-			return nil, err
-		}
-		domain, err = portfolio.New(s, r, portfolio.DefaultLimits(), time.Now)
-		if err != nil {
-			_ = s.Close()
-			return nil, fmt.Errorf("invalid service configuration")
-		}
-	}
-	return &Maintenance{&service.MaintenanceService{Domain: domain, Database: s}, s}, nil
-}
-func DefaultRules() dto.Rules { r, _ := convert.FromRules(pnl.DefaultRules()); return r }
-func ValidateRules(r dto.Rules) error {
-	v, err := convert.ToRules(r)
-	if err != nil {
-		return err
-	}
-	_, err = pnl.New(v)
-	return err
-}
-func NewOffline(r dto.Rules) (service.IOfflineService, error) {
-	v, err := convert.ToRules(r)
-	if err != nil {
-		return nil, err
-	}
-	engine, err := pnl.New(v)
-	if err != nil {
-		return nil, err
-	}
-	return &service.OfflineService{Calculator: engine}, nil
-}
+var ApplicationSet = wire.NewSet(service.AccountServiceSet, service.ConfigServiceSet, service.IngestServiceSet, service.AnalysisServiceSet, service.MaintenanceServiceSet)
+var DomainSet = portfolio.DomainSet
+var InfrastructureSet = wire.NewSet(OpenMapper, Rules, Limits, Clock, wire.Bind(new(portfolio.IPortfolioRepository), new(*mysql.Store)), wire.Bind(new(service.IMaintenanceMapper), new(*mysql.Store)))
+var AllProvider = wire.NewSet(ApplicationSet, DomainSet, InfrastructureSet, wire.Struct(new(Provider), "*"))

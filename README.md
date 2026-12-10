@@ -4,7 +4,13 @@
 
 已完成M0–M1（P00–P07）后端范围的实现与本地自动检查：纯计算、MySQL/14 REST、CSV及Compose。当前证据见[P07与M1报告](docs/p07-report.md)。M2–M4、D05及最终项目签收尚未完成，阶段简化不删除最终目标。
 
-工程组织统一采用psych-core-api主模板，规范见[Agents](docs/Agents.md)，目标目录和实施步骤见[重构计划](docs/refactoring-plan.md)，迁移证据见[重构报告](docs/refactoring-report.md)。
+工程组织逐条采用psych-core-api的Agents规范：Thrift/Hertz按业务生成DTO和路由、薄Controller、Provider/Wire与生成Req/Resp。开发生成命令见[全局规范](docs/Agents.md)。工程组织统一采用psych-core-api主模板，规范见[Agents](docs/Agents.md)，目标目录和实施步骤见[重构计划](docs/refactoring-plan.md)，迁移证据见[重构报告](docs/refactoring-report.md)。
+
+Provider保持独立，业务服务统一从 `provider.Get().<Feature>Service` 获取；HTTP启动一次初始化，维护/离线入口直接使用Wire生成构造函数及cleanup。测试装配只在tests/testutil。
+
+## 接口代码生成
+
+根目录 `.hz` 保存 Hertz 生成目录配置。修改 `idl/<业务>/<业务>.thrift` 或 `<业务>_svc.thrift` 后执行 `make update`，主入口为 `idl/api.thrift`，Makefile 会在仓库中直接调用 `hz update`，再核对并实现 Controller/Service。用 `make check-generated` 检查生成结果是否一致，工具安装与完整流程见 [Agents](docs/Agents.md)。运行依赖版本见 [go.mod](go.mod)，生成工具版本见全局规范。
 
 ## 快速启动（Compose）
 
@@ -13,7 +19,7 @@ python3 scripts/init_env.py
 docker compose up --build --detach --wait
 ```
 
-服务地址为http://127.0.0.1:8080，可用curl访问/healthz、/readyz及带Bearer认证的/api/v1接口；根路径不提供页面。生成脚本以0600创建随机凭据，不覆盖已有.env或打印值。Compose依次等待MySQL健康、显式迁移成功和HTTP就绪，以非root运行，数据保存在项目卷中；MySQL不暴露宿主端口。PNL_HTTP_PORT可修改默认8080。
+服务地址为http://127.0.0.1:8080，可用curl访问/healthz、/readyz及带Bearer认证的业务接口；根路径不提供页面。生成脚本以0600创建随机凭据，不覆盖已有.env或打印值。Compose依次等待MySQL健康、显式迁移成功和HTTP就绪，以非root运行，数据保存在项目卷中；MySQL不暴露宿主端口。PNL_HTTP_PORT可修改默认8080。
 
 停止用docker compose stop；docker compose down保留数据卷。使用不同project-name可从空卷独立复现；不要把已有数据目录当成新环境演示。原生Go运行仍使用自备MySQL及环境DSN，程序不自动读.env或执行迁移。
 
@@ -28,7 +34,7 @@ set +a
 curl -sS -H "Authorization: Bearer $PNL_OPERATOR_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"account_id":"demo","name":"演示账户"}' \
-  http://127.0.0.1:8080/api/v1/accounts
+  http://127.0.0.1:8080/account/create
 docker compose exec -T app /app/pnl-cli import --kind prices --file testdata/csv/g-prices.csv --account demo
 docker compose exec -T app /app/pnl-cli import --kind events --file testdata/csv/g-events.csv --account demo
 ```
@@ -37,11 +43,11 @@ docker compose exec -T app /app/pnl-cli import --kind events --file testdata/csv
 
 ```bash
 curl -sS -H "Authorization: Bearer $PNL_OPERATOR_TOKEN" \
-  'http://127.0.0.1:8080/api/v1/accounts/demo/summary?from_date=2026-12-08&to_date=2026-12-09'
+  'http://127.0.0.1:8080/analysis/asset_summary?account_id=demo&from_date=2026-12-08&to_date=2026-12-09'
 curl -sS -H "Authorization: Bearer $PNL_OPERATOR_TOKEN" \
-  'http://127.0.0.1:8080/api/v1/accounts/demo/trade-pnl?from_date=2026-12-08&to_date=2026-12-09'
+  'http://127.0.0.1:8080/analysis/trade_pnl?account_id=demo&from_date=2026-12-08&to_date=2026-12-09'
 curl -sS -H "Authorization: Bearer $PNL_OPERATOR_TOKEN" \
-  'http://127.0.0.1:8080/api/v1/accounts/demo/positions?at=2026-12-09T00:00:00Z'
+  'http://127.0.0.1:8080/analysis/balances?account_id=demo&at=2026-12-09T00:00:00Z'
 ```
 
 预期资产PNL9、交易closing−1/U10/total9、ROI0.09、权益110。日期固定；默认窗口会随实际时钟前进，未导入行情的后续日返回null是正常的。
@@ -102,7 +108,7 @@ export PNL_OPERATOR_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex
 go run ./cmd/pnl-engine
 ```
 
-默认127.0.0.1:8080；/healthz、/readyz无需Token，/api/v1业务接口使用Authorization: Bearer。Token为32–256位字符，不放进URL；配置示例见[.env.example](.env.example)，程序不会自动读取该文件。服务不自动迁移或重建。
+默认127.0.0.1:8080；/healthz、/readyz无需Token，业务接口使用Authorization: Bearer。Token为32–256位字符，不放进URL；配置示例见[.env.example](.env.example)，程序不会自动读取该文件。服务不自动迁移或重建。
 
 14 REST覆盖账户、配置、事件历史/修订、输入、实际持仓、两类PNL、收益率、ROI、摊薄成本、占比和BTC基准。严格JSON、2MiB正文、批次/日期/分页版本、缺价null和阶段能力遵循[API](docs/api.md)。迁移/规则/投影未就绪时readyz=503，单账户缺价不影响就绪。SIGINT/SIGTERM有界关闭。
 
@@ -124,7 +130,7 @@ go build -o bin/pnl-engine ./cmd/pnl-engine
 
 ```bash
 export PNL_TEST_MYSQL_DSN='root:YOUR_TEST_PASSWORD@tcp(127.0.0.1:3306)/'
-go test -race -tags=integration ./biz/infra/mapper/mysql -count=1 -v -timeout=120s
+go test -race -tags=integration ./biz/infra/mapper/mysql ./tests/integration -count=1 -v -timeout=120s
 ```
 
 测试账户需能创建/删除专用新库；测试不使用DSN中已有的数据库，只创建随机pnl_test_库并清理自己创建的库。缺DSN时显式失败，不会skip后报成功。
@@ -157,7 +163,7 @@ v0.3替代此前局部MVP基线。M1运行命令和性能实测已提供；M2增
 显式性能检查：
 
 ```bash
-go test -tags=integration,performance ./biz/infra/mapper/mysql -run TestM1Performance -count=1 -v -timeout=5m
+go test -tags=integration,performance ./tests/integration -run TestM1Performance -count=1 -v -timeout=5m
 ```
 
 需要专用可达MySQL和PNL_TEST_MYSQL_DSN；仅创建/清理自己新建的随机测试库，不能使用已有开发库作清理对象。M1实测10000物理记录（含修订）导入约4.28秒、查询约63–64毫秒、完整参考计算约21毫秒；同一Go测试进程累积峰值约64MiB，包含客户端/服务/驱动/生成器/参考计算，非单独服务器或MySQL内存。预算、范围、原始JSON和自动检查边界见P07报告，不是M4最终SLO。

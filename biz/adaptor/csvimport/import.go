@@ -234,7 +234,8 @@ func Import(ctx context.Context, input io.Reader, options Options, progress io.W
 	}
 	batch := []record{}
 	seen := make(map[string]bool)
-	overhead := len(`{"`+options.Kind+`":[`) + 2
+	emptyBody, _ := client.body([]json.RawMessage{})
+	overhead := len(emptyBody)
 	bodySize := overhead
 	flush := func() error {
 		if len(batch) == 0 {
