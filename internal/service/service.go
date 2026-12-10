@@ -74,6 +74,7 @@ type Service struct {
 	engine       *pnl.Engine
 	limits       Limits
 	rulesVersion string
+	rules        pnl.Rules
 	now          func() time.Time
 }
 
@@ -88,7 +89,7 @@ func New(storage Storage, rules pnl.Rules, limits Limits, now func() time.Time) 
 	if err != nil {
 		return nil, err
 	}
-	return &Service{storage: storage, engine: engine, limits: limits, rulesVersion: rules.Version, now: now}, nil
+	return &Service{storage: storage, engine: engine, limits: limits, rulesVersion: rules.Version, rules: cloneRules(rules), now: now}, nil
 }
 
 var accountSyntax = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)

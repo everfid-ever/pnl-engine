@@ -1,6 +1,6 @@
 # pnl-engine 技术方案
 
-版本：v0.3 · 日期：2026-12-10 · 状态：M0及M1/P04–P05已实现；P06及后续待实现
+版本：v0.3 · 日期：2026-12-10 · 状态：M0及M1/P04–P06已实现；P07及后续待实现
 
 ## 1. 目标与阶段
 
@@ -33,6 +33,8 @@ testdata/            独立预期、原文覆盖ID与故障/增量样例
 web/                 页面模板和静态展示
 docs/                活动契约及来源决策
 ```
+
+P06已建立cmd/pnl-engine及internal/httpapi，使用标准库ServeMux、SHA-256/常量时间Token比较、严格JSON和集中信封/错误转换。事件历史筛选/最高修订/分页归Service，只读一次Snapshot；金额汇总与占比仍在pnl。jsonstrict作为HTTP、离线CLI和规则文件的共享语法检查，不读取数据库或定义业务公式。
 
 不提前创建M3空包。HTTP/stream/CLI真实输入统一进入Service；pnl不做I/O、不读配置、不取当前时间；Store不调用金融函数。源码依赖httpapi→service→pnl、store→service；Store可用领域数据类型。cmd组装具体实现，不引入Wire、全局Provider或通用Repository框架。
 
@@ -155,3 +157,12 @@ M4新增数据源时只在适配层完成身份、资产/币对、费用、时�
 Go、net/http、database/sql、MySQL 8.4、apd/v3；依赖和工具链在建工程时锁定。Decimal80位、HalfEven，结果状态保留完整内部精度，API显示最多18位；SQL数值列不能导致累计值溢出或精度反馈。
 
 计算单测不启动数据库；Service用内存Storage；Store通过真实MySQL证明锁/事务/发布；协议用httptest；M2差分，M3系统集成，M4多实例/恢复。最终检查[Z01–Z40](acceptance-criteria.md)，不沿用旧32项全部通过即完成的标准。
+
+
+## P06运行补充
+
+服务读取PNL_MYSQL_DSN、PNL_OPERATOR_TOKEN、PNL_RULES_FILE、PNL_ADDR及请求/关闭超时；规则先完整校验，默认监听127.0.0.1:8080。不会自动读取.env或执行迁移/规则重建。Token为32–256个Bearer字符，保存在进程环境/内存；配置响应和日志不输出凭据。
+
+healthz不访问数据库；readyz用3秒上下文检查迁移版本/checksum/dirty、五业务表和当前枚举账户的投影/规则一致性。缺价是金融数据状态，不使全局就绪失败。M1就绪检查仍扫描账户快照，规模优化随M2/M4推进，不伪装轻量缓存检查。
+
+HTTP请求默认30秒上下文，Header/正文读取超时5/10秒、WriteTimeout为请求超时+5秒，空闲60秒，头部32KiB。SIGINT/SIGTERM先停止监听并等待请求，默认10秒关闭预算；超时取消请求并关闭连接，再关闭数据库。请求日志只记服务生成的request_id、路由模板、账户、版本、错误分类和耗时，不记原始URL/query/Header/body/数据库错误。实际进程故障与关闭证据见[P06报告](p06-report.md)。

@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/everfid-ever/pnl-engine/internal/jsonstrict"
 	"github.com/everfid-ever/pnl-engine/internal/pnl"
 	"github.com/everfid-ever/pnl-engine/internal/service"
 	"github.com/everfid-ever/pnl-engine/internal/store"
@@ -54,13 +55,12 @@ func run(ctx context.Context, args []string, out, stderr io.Writer, getenv func(
 			return fmt.Errorf("cannot read rules file")
 		}
 		defer file.Close()
-		d := json.NewDecoder(io.LimitReader(file, 1<<20))
-		d.DisallowUnknownFields()
-		if err := d.Decode(&rules); err != nil {
-			return fmt.Errorf("invalid rules JSON")
+		b, err := io.ReadAll(io.LimitReader(file, (1<<20)+1))
+		if err != nil || len(b) > 1<<20 {
+			return fmt.Errorf("rules file exceeds 1 MiB or cannot be read")
 		}
-		if err := d.Decode(new(any)); err != io.EOF {
-			return fmt.Errorf("extra rules JSON value")
+		if err := jsonstrict.Decode(b, &rules); err != nil {
+			return fmt.Errorf("invalid rules JSON")
 		}
 		if _, err := pnl.New(rules); err != nil {
 			return fmt.Errorf("invalid calculation rules")

@@ -2,7 +2,7 @@
 
 用Go实现现货资产与交易PNL分析，最终业务口径和工程能力与Zeng文档对齐。
 
-已完成M0（P00–P03）：纯计算核心、固定样例、离线replay CLI及阶段检查。M1/P04–P05的Service、MySQL、原子发布和投影重建已完成，见[P04报告](docs/p04-report.md)和[P05报告](docs/p05-report.md)；HTTP、Web、CSV和实时能力按后续阶段推进，阶段简化不删除最终目标。
+已完成M0（P00–P03）：纯计算核心、固定样例、离线replay CLI及阶段检查。M1/P04–P06的Service、MySQL和14 REST已完成，见[P04报告](docs/p04-report.md)、[P05报告](docs/p05-report.md)和[P06报告](docs/p06-report.md)；Web、CSV和实时能力按后续阶段推进，阶段简化不删除最终目标。
 
 ## 运行M0
 
@@ -34,7 +34,23 @@ go run ./cmd/pnl-db rebuild --account demo --rules config/rules.json
 
 迁移建立五张业务表和schema_migrations运维表；重复迁移校验版本/checksum，部分DDL失败保留dirty并拒绝继续。重建仅替换现有账户的派生结果/规则，保持输入和data_version；规则改变必须使用新版本。两个命令均支持--timeout，默认2分钟。
 
-P05尚无账户创建/导入的对外入口；rebuild要求账户已存在，HTTP与CSV分别在P06/P07接入。迁移恢复、锁/快照、测试和限制见[P05报告](docs/p05-report.md)。
+P06已提供账户创建/输入的HTTP入口；rebuild要求账户已存在，CSV留P07。迁移恢复、锁/快照、测试和限制见[P05报告](docs/p05-report.md)。
+
+## HTTP服务（P06）
+
+完成迁移后，在仓库根目录运行：
+
+```bash
+export PNL_MYSQL_DSN='pnl:YOUR_PASSWORD@tcp(127.0.0.1:3306)/pnl_engine'
+export PNL_OPERATOR_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+go run ./cmd/pnl-engine
+```
+
+默认127.0.0.1:8080；/healthz、/readyz无需Token，/api/v1业务接口使用Authorization: Bearer。Token为32–256位字符，不放进URL；配置示例见[.env.example](.env.example)，程序不会自动读取该文件。服务不自动迁移或重建。
+
+14 REST覆盖账户、配置、事件历史/修订、输入、实际持仓、两类PNL、收益率、ROI、摊薄成本、占比和BTC基准。严格JSON、2MiB正文、批次/日期/分页版本、缺价null和阶段能力遵循[API](docs/api.md)。迁移/规则/投影未就绪时readyz=503，单账户缺价不影响就绪。SIGINT/SIGTERM有界关闭。
+
+[HTTP运行与G样例](docs/p06-report.md)提供完整curl流程和实际进程证据。G查询需显式固定日期2026-12-08至09；实际时钟的默认窗口可能含未导入行情的后续日，不应把null误认为计算失败。CSV、Web尚未实现，M1仍待P07。
 
 ## 检查
 
@@ -45,9 +61,10 @@ go test -race ./...
 go vet ./...
 go build -o bin/pnl-cli ./cmd/pnl-cli
 go build -o bin/pnl-db ./cmd/pnl-db
+go build -o bin/pnl-engine ./cmd/pnl-engine
 ```
 
-实际覆盖和未完成范围见[M0实现报告](docs/m0-report.md)。Service用例和新的结果状态检查见[P04报告](docs/p04-report.md)。默认测试不含MySQL集成。真实SQL证据见[P05报告](docs/p05-report.md)；HTTP和最终系统验收尚未完成。
+实际覆盖和未完成范围见[M0实现报告](docs/m0-report.md)。Service用例和新的结果状态检查见[P04报告](docs/p04-report.md)。默认测试不含MySQL集成。真实SQL证据见[P05报告](docs/p05-report.md)；HTTP证据见[P06报告](docs/p06-report.md)，CSV/Web和最终系统验收尚未完成。
 
 ```bash
 export PNL_TEST_MYSQL_DSN='root:YOUR_TEST_PASSWORD@tcp(127.0.0.1:3306)/'
@@ -68,7 +85,8 @@ go test -race -tags=integration ./internal/store -count=1 -v -timeout=120s
 - [M0实现报告](docs/m0-report.md)
 - [P04实现报告与存储契约](docs/p04-report.md)
 - [P05实现报告与数据库运行](docs/p05-report.md)
+- [P06实现报告与HTTP运行](docs/p06-report.md)
 - [全局实现规范](docs/Agents.md)
 - [设计审查与调整记录](docs/design-review.md)
 
-v0.3替代此前局部MVP基线。迁移/重建命令已提供；服务启动、CSV和完整系统运行命令在后续阶段补齐。
+v0.3替代此前局部MVP基线。迁移/重建及HTTP启动命令已提供；CSV和完整系统运行命令在后续阶段补齐。

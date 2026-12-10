@@ -1,8 +1,8 @@
 # pnl-engine 接口文档
 
-版本：v0.3 · 日期：2026-12-10 · 状态：待实现；替代v0.2
+版本：v0.3 · 日期：2026-12-10 · 状态：P06 REST已实现并完成本地验证；M3 WebSocket待实现；替代v0.2
 
-业务定义见[需求](requirements.md)，来源决策见[对齐基线](zeng-alignment.md)。当前无已上线接口。接口名和JSON结构是本项目补充，指标含义受对齐基线约束。
+业务定义见[需求](requirements.md)，来源决策见[对齐基线](zeng-alignment.md)。当前已提供本地可运行HTTP服务，命令和证据见[P06报告](p06-report.md)，未部署为公共服务。接口名和JSON结构是本项目补充，指标含义受对齐基线约束。
 
 ## 1. 操作清单与阶段
 
@@ -30,12 +30,12 @@
 
 ### 2.1 输入类型
 
-- REST业务接口使用Bearer操作员Token；写入Content-Type为application/json。Token、DSN不得出现在日志或配置响应中。
+- REST业务接口使用Bearer操作员Token，运行配置为PNL_OPERATOR_TOKEN（32–256位ASCII Bearer字符）；写入Content-Type为application/json。Token、DSN不得出现在日志或配置响应中。
 - 账户ID为1–64位ASCII：字母数字开头，后续字母数字/`_`/`-`。事件ID为1–96位，可增加`._:`，区分大小写。资产为`[A-Z][A-Z0-9]{0,15}`，币对由配置定义base/quote，标准显示为BASE-QUOTE。
 - revision为JSON整数1–4294967295；sequence/data_version为uint64范围的十进制字符串，sequence从1起。超范围在应用边界拒绝，不等待SQL溢出。
 - 金额/价格/数量为普通十进制字符串，最多18位小数、绝对值<10^20，满足资产与币对精度。不接收科学计数法、JSON number、NaN或Infinity。输出金额/比率为字符串或null。
 - 时间RFC3339 UTC、Z结尾、最多微秒，范围1000-01-01至本次请求捕获时钟；日期YYYY-MM-DD。发生时间不能在未来，系统创建时间不参与业务去重。
-- 未知/重复JSON字段、额外顶层JSON值、错误类型、非法null拒绝；未知查询参数同样400。输入格式错误400，合法格式但违反精度/业务约束422。
+- 未知/重复JSON字段、额外顶层JSON值、错误类型、非法null拒绝；HTTP字段名区分大小写，UTF-8且嵌套最多64层，未知或重复查询参数同样400。不支持压缩请求体；Content-Type允许application/json或带charset=utf-8，重复该头拒绝。输入格式错误400，合法格式但违反精度/业务约束422。
 
 ### 2.2 信封、版本与空值
 
@@ -47,7 +47,7 @@
 {"error":{"code":"VALIDATION_FAILED","message":"历史估值缺失","details":{"reason":"MISSING_HISTORICAL_PRICE","field":"/events/0/payload/asset","event_id":"in-1"}},"request_id":"req-2"}
 ```
 
-响应设置X-Request-ID和Cache-Control:no-store。账户读取/输入返回data_version；金融结果同时返回rules_version、metric_basis及实际业务边界，账户外接口不伪造账户版本。rates均为比率字符串，0.1表示10%。
+响应设置X-Request-ID和Cache-Control:no-store。request_id由服务生成（req-加32位十六进制），不回显客户端自带ID；成功的meta.request_id或错误的request_id与响应头一致。金融metric_basis及交易value_basis位于meta，实际from/to/at位于data。账户读取/输入返回data_version；金融结果同时返回rules_version、metric_basis及实际业务边界，账户外接口不伪造账户版本。rates均为比率字符串，0.1表示10%。
 
 issues统一为`{asset,at,reason}`，reason仅MISSING_PRICE/STALE_PRICE。查不到价时mark_price_usdt、mark_at均null；陈旧价时这两字段保留最近观测供诊断，market_value等依赖金额为null。零仓位市值0、无需价，非USDT mark字段可null。未知不填0。
 
@@ -155,9 +155,9 @@ items字段：date、opening_value_usdt、closing_value_usdt、external_in_usdt�
 
 ### API-12 GET /accounts/{id}/trade-pnl
 
-日期参数同第5节，另有asset或symbol，互斥；都省略为全部币对。mode默认period；mode=cumulative时from固定为分析起点，只接受to_date，不能额外提供from_date。M1每个base仅一个USDT币对；M2启用多币对前须关闭D05并更新分配协议及样例。
+日期参数同第5节，另有asset或symbol，互斥；都省略为全部币对。mode默认period；mode=cumulative时from固定为分析起点，只接受可选to_date（省略取当前UTC日），不能额外提供from_date；M1同样受366日查询保护限制，不能静默截短累计起点。M1每个base仅一个USDT币对；M2启用多币对前须关闭D05并更新分配协议及样例。
 
-data包含from_date/to_date/scope/items/totals/issues。items中的每个统计桶有：
+data包含from_date/to_date/scope/items/totals/issues。scope为all、asset或symbol；all/symbol输出币对桶（asset=null、symbol有值），asset输出基础资产桶（asset有值、symbol=null）。过滤后重新按选中桶计算totals和issues，不受其他未选中桶缺价影响。items中的每个统计桶有：
 
 | 字段 | 含义 |
 |---|---|
@@ -201,4 +201,4 @@ M3启用WebSocket，query.account_id必填，URL中不得包含Token。非浏览
 
 把trade-2以revision=2改为价/金额95，其他不变：现金5、权益115、资产PNL=14；交易closing=−1、U=15、total=14、ROI=14/95、diluted_cost=95，账户版本3。旧版C=96/U=14的示例撤销。
 
-这些金额已由M0离线CLI及独立expected字段验证；尚无HTTP、CSV或页面端到端验证。CSV和页面必须复现相同模型与版本，不在浏览器重写公式。
+这些金额已由M0离线CLI、独立expected字段及P06 HTTP验证，G、修订、幂等和SQL失败链路已通过真实MySQL；实际服务进程也复现G。CSV和页面端到端尚未验证。CSV和页面必须复现相同模型与版本，不在浏览器重写公式。

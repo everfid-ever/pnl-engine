@@ -1,10 +1,10 @@
 # pnl-engine 实现路径
 
-版本：v0.3 · 日期：2026-12-10 · 状态：P00–P05完成；P06–P15待实施
+版本：v0.3 · 日期：2026-12-10 · 状态：P00–P06完成；P07–P15待实施
 
 ## 1. 最终目标和起点
 
-当前已具备Go工程、纯计算核心、固定样例和offline replay CLI；M0报告见[m0-report.md](m0-report.md)，P04 Service及候选结果计算也已完成，见[p04-report.md](p04-report.md)，P05 MySQL、迁移、原子发布和重建也已完成，见[p05-report.md](p05-report.md)；HTTP尚未实现。[对齐基线](zeng-alignment.md)约束最终交付，[需求](requirements.md)定义业务，[验收](acceptance-criteria.md)Z01–Z40定义通过证据。本文不把阶段演示当作最终完成，不再以三表/11操作/旧32项限定项目。
+当前已具备Go工程、纯计算核心、固定样例和offline replay CLI；M0报告见[m0-report.md](m0-report.md)，P04 Service及候选结果计算也已完成，见[p04-report.md](p04-report.md)，P05 MySQL、迁移、原子发布和重建也已完成，见[p05-report.md](p05-report.md)；P06 HTTP也已完成，见[p06-report.md](p06-report.md)。[对齐基线](zeng-alignment.md)约束最终交付，[需求](requirements.md)定义业务，[验收](acceptance-criteria.md)Z01–Z40定义通过证据。本文不把阶段演示当作最终完成，不再以三表/11操作/旧32项限定项目。
 
 Go分层、具体函数与手工构造贯穿所有阶段；外部组件按当前步骤需要加入。实现文件名可随实际代码量合并，职责和口径不可悄悄改变。以下每步均先验证行为再推进，不先建整棵空目录。
 
@@ -73,11 +73,11 @@ Update回调从锁定Snapshot生成输入追加和受影响结果Change；只做
 
 **完成条件：** Z20–Z22、Z29和Z23存储部分通过真实MySQL；重启与未知提交结果重试可复现。已满足，真实MySQL 8.4.7的SQL故障、RR屏障、InnoDB等待锁取消、数据库重启和维护CLI证据见P05报告；HTTP分页/就绪及M4完整运行验收尚未完成。
 
-### P06 14个REST操作
+### P06 14个REST操作（DONE）
 
 落点cmd/pnl-engine与internal/httpapi，手工装配依赖。按API-01–14实现认证、严格JSON、状态映射、元数据、日期范围、分页、查询和健康特例。positions只表达真实余额；交易模型在trade-pnl，不能沿用旧cost/R/U字段。
 
-**完成条件：** Z12/Z13、Z25/Z28及G完整HTTP链路通过；ROI/收益率/摊薄/BTC/占比全部可查询，不把必需指标留成“以后再说”。
+**完成条件：** Z12/Z13、Z25/Z28及G完整HTTP链路通过；ROI/收益率/摊薄/BTC/占比全部可查询，不把必需指标留成“以后再说”。已满足P06部分，协议/真实MySQL/实际服务进程证据见P06报告；P07 CSV/Web与M1性能/新环境交付尚未完成。
 
 ### P07 CSV、Web与M1交付
 

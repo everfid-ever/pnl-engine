@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -10,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/everfid-ever/pnl-engine/internal/jsonstrict"
 	"github.com/everfid-ever/pnl-engine/internal/pnl"
 )
 
@@ -33,69 +33,8 @@ func readFile(path string) ([]byte, error) {
 
 // Scan before decoding: encoding/json's unknown-field option does not reject
 // duplicate keys. Input nulls are forbidden; expected results can contain null.
-func validateJSON(b []byte, allowNull bool) error {
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.UseNumber()
-	var value func(int) error
-	value = func(depth int) error {
-		if depth > 64 {
-			return fmt.Errorf("JSON nesting exceeds 64")
-		}
-		t, err := d.Token()
-		if err != nil {
-			return err
-		}
-		if t == nil && !allowNull {
-			return fmt.Errorf("input null is not allowed")
-		}
-		if delim, ok := t.(json.Delim); ok {
-			switch delim {
-			case '{':
-				seen := make(map[string]bool)
-				for d.More() {
-					key, err := d.Token()
-					if err != nil {
-						return err
-					}
-					name, ok := key.(string)
-					if !ok || seen[name] {
-						return fmt.Errorf("duplicate or invalid JSON key: %v", key)
-					}
-					seen[name] = true
-					if err := value(depth + 1); err != nil {
-						return err
-					}
-				}
-			case '[':
-				for d.More() {
-					if err := value(depth + 1); err != nil {
-						return err
-					}
-				}
-			default:
-				return fmt.Errorf("unexpected JSON delimiter")
-			}
-			_, err = d.Token()
-			return err
-		}
-		return nil
-	}
-	if err := value(0); err != nil {
-		return err
-	}
-	if _, err := d.Token(); err != io.EOF {
-		return fmt.Errorf("expected exactly one JSON value")
-	}
-	return nil
-}
-func decodeStrict(b []byte, v any) error {
-	if err := validateJSON(b, false); err != nil {
-		return err
-	}
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.DisallowUnknownFields()
-	return d.Decode(v)
-}
+func validateJSON(b []byte, allowNull bool) error { return jsonstrict.Validate(b, allowNull) }
+func decodeStrict(b []byte, v any) error          { return jsonstrict.Decode(b, v) }
 func required(b []byte, names ...string) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(b, &fields); err != nil {

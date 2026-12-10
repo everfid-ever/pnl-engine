@@ -5,7 +5,6 @@ import "time"
 func (e *Engine) tradePNL(h history, book priceBook, start Valuation, from, to time.Time) ([]TradePNL, TradeTotals, error) {
 	m := new(arithmetic)
 	rows := []TradePNL{}
-	totals := TradeTotals{BuyValue: amount(Decimal{}), ClosingPNL: amount(Decimal{}), UnrealizedPNL: amount(Decimal{}), TotalPNL: amount(Decimal{})}
 	for i, asset := range e.assets {
 		if asset == "USDT" {
 			continue
@@ -89,6 +88,21 @@ func (e *Engine) tradePNL(h history, book priceBook, start Valuation, from, to t
 		if row.TotalPNL != nil && row.BuyValue != nil && row.BuyValue.Sign() > 0 {
 			row.ROI = amount(m.quo(*row.TotalPNL, *row.BuyValue))
 		}
+		rows = append(rows, row)
+	}
+	if m.err != nil {
+		return nil, TradeTotals{}, m.err
+	}
+	totals, _, err := SummarizeTrades(rows)
+	return rows, totals, err
+}
+
+// SummarizeTrades applies the same amount/ROI rules to a selected scope.
+func SummarizeTrades(rows []TradePNL) (TradeTotals, []Issue, error) {
+	m := new(arithmetic)
+	totals := TradeTotals{BuyValue: amount(Decimal{}), ClosingPNL: amount(Decimal{}), UnrealizedPNL: amount(Decimal{}), TotalPNL: amount(Decimal{})}
+	issues := []Issue{}
+	for _, row := range rows {
 		totals.BuyValue = m.nullableSum(totals.BuyValue, row.BuyValue)
 		totals.SellValue = m.add(totals.SellValue, row.SellValue)
 		totals.FeeValue = m.add(totals.FeeValue, row.FeeValue)
@@ -96,10 +110,10 @@ func (e *Engine) tradePNL(h history, book priceBook, start Valuation, from, to t
 		totals.ClosingPNL = m.nullableSum(totals.ClosingPNL, row.ClosingPNL)
 		totals.UnrealizedPNL = m.nullableSum(totals.UnrealizedPNL, row.UnrealizedPNL)
 		totals.TotalPNL = m.nullableSum(totals.TotalPNL, row.TotalPNL)
-		rows = append(rows, row)
+		issues = mergeIssues(issues, row.Issues)
 	}
 	if totals.TotalPNL != nil && totals.BuyValue != nil && totals.BuyValue.Sign() > 0 {
 		totals.ROI = amount(m.quo(*totals.TotalPNL, *totals.BuyValue))
 	}
-	return rows, totals, m.err
+	return totals, issues, m.err
 }

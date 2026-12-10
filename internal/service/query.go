@@ -7,7 +7,10 @@ import (
 	"github.com/everfid-ever/pnl-engine/internal/pnl"
 )
 
-type Query struct{ From, To, At *time.Time }
+type Query struct {
+	From, To, At *time.Time
+	Cumulative   bool
+}
 type ReadMeta struct {
 	AccountID    string
 	DataVersion  uint64
@@ -35,7 +38,7 @@ func (s *Service) Analyze(ctx context.Context, id string, query Query) (Analysis
 	if err := ctx.Err(); err != nil {
 		return AnalysisResult{}, err
 	}
-	if (query.From == nil) != (query.To == nil) {
+	if (!query.Cumulative && (query.From == nil) != (query.To == nil)) || (query.Cumulative && query.From != nil) {
 		return AnalysisResult{}, problem("VALIDATION_FAILED", "INVALID_DATE_RANGE", "from_date/to_date", "")
 	}
 	snap, err := s.snapshot(ctx, id)
@@ -52,7 +55,14 @@ func (s *Service) Analyze(ctx context.Context, id string, query Query) (Analysis
 		return AnalysisResult{}, problem("VALIDATION_FAILED", "NO_EVENTS", "", "")
 	}
 	from, to := utcDay(now).AddDate(0, 0, -30), utcDay(now)
-	if query.From == nil {
+	if query.Cumulative {
+		from = *snap.Projection.From
+		if query.To != nil {
+			to = *query.To
+		} else if !from.Before(to) {
+			return AnalysisResult{}, problem("VALIDATION_FAILED", "NO_COMPLETE_DAYS", "", "")
+		}
+	} else if query.From == nil {
 		if from.Before(*snap.Projection.From) {
 			from = *snap.Projection.From
 		}

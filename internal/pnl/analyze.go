@@ -93,12 +93,9 @@ func (e *Engine) Analyze(input Input) (Report, error) {
 	in, out := flowValues(m, h.flows, input.From, input.To, "")
 	r.Summary = Summary{From: input.From.Format(time.DateOnly), To: input.To.Format(time.DateOnly), Opening: start.Equity, Closing: end.Equity, In: in, Out: out,
 		PNL: periodPNL(m, start.Equity, end.Equity, in, out), CumulativeRate: linkedValue(m, cumulative), RateMethod: "ZENG_DAILY_LINKED", Issues: mergeIssues(allIssues, start.Issues, end.Issues)}
-	for _, p := range positions.Items {
-		row := Allocation{Asset: p.Asset, Value: p.Value}
-		if positions.Equity != nil && positions.Equity.Sign() > 0 && p.Value != nil {
-			row.Ratio = amount(m.quo(*p.Value, *positions.Equity))
-		}
-		r.Allocation = append(r.Allocation, row)
+	r.Allocation, err = Allocations(positions)
+	if err != nil {
+		return Report{}, err
 	}
 	r.BTC = benchmark(m, book, input.From, input.To, e.age(true))
 	r.Trades, r.TradeTotals, err = e.tradePNL(h, book, start, input.From, input.To)
@@ -186,4 +183,18 @@ func benchmark(m *arithmetic, book priceBook, from, to time.Time, age time.Durat
 		r.Rate = amount(m.quo(m.sub(*end, *start), *start))
 	}
 	return r
+}
+
+// Allocations needs only one point valuation, including empty/current-day accounts.
+func Allocations(positions Valuation) ([]Allocation, error) {
+	m := new(arithmetic)
+	rows := []Allocation{}
+	for _, p := range positions.Items {
+		row := Allocation{Asset: p.Asset, Value: p.Value}
+		if positions.Equity != nil && positions.Equity.Sign() > 0 && p.Value != nil {
+			row.Ratio = amount(m.quo(*p.Value, *positions.Equity))
+		}
+		rows = append(rows, row)
+	}
+	return rows, m.err
 }
