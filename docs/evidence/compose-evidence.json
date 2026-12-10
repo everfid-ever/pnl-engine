@@ -1,5 +1,10 @@
 {
+  "scope": "backend-only after frontend removal",
   "fresh_compose_started": true,
+  "former_static_routes_no_html": true,
+  "config_web": false,
+  "config_csv": true,
+  "rest_operations": 14,
   "nonroot_uid": "65532",
   "g_pnl": "9",
   "g_data_version": "2",

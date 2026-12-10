@@ -1,6 +1,6 @@
 # pnl-engine 技术方案
 
-版本：v0.3 · 日期：2026-12-10 · 状态：M0–M1实现及本地自动检查完成；M2–M4待实施
+版本：v0.3 · 日期：2026-12-10 · 状态：M0–M1后端实现及本地自动检查完成；M2–M4待实施
 
 ## 1. 目标与阶段
 
@@ -9,7 +9,7 @@
 | 阶段 | 计算和存储 | 外部能力 |
 |---|---|---|
 | M0 | 纯函数、JSON样例、完整回放参考结果 | 无数据库即可运行 |
-| M1 | MySQL三类输入＋两类结果；先完整计算再原子写入 | 14个REST操作、CLI、Web和完整BASE/USDT指标 |
+| M1 | MySQL三类输入＋两类结果；先完整计算再原子写入 | 14个REST操作、CLI/CSV和完整BASE/USDT指标；前端独立 |
 | M2 | 累计增量、按日状态、历史更正尾部重算、无变化不增结果 | 多计价币/多币费用；先关闭D05 |
 | M3 | Kafka输入；MySQL发布，Redis/ClickHouse同步；批实时比对 | WebSocket、Spark/Airflow历史链路 |
 | M4 | 多实例共享数据库与消费组，恢复和负载验证 | 多来源、网关/负载均衡、监控与追踪 |
@@ -30,7 +30,6 @@ internal/readmodel/  M3开始：Redis/ClickHouse适配与同步
 config/              资产、币对、规则与运行配置样本
 migrations/          M1输入/结果迁移；后续版本化演进
 testdata/            独立预期、原文覆盖ID与故障/增量样例
-web/                 页面模板和静态展示
 docs/                活动契约及来源决策
 ```
 
@@ -172,6 +171,6 @@ HTTP请求默认30秒上下文，Header/正文读取超时5/10秒、WriteTimeout
 
 CSV在internal/csvimport维护有界流式读取、物理行号和HTTP批次；cmd/pnl-cli只解析参数/环境、打开文件并调用适配器。所有真实写入进入既有REST→Service，不连接SQL或复制金融校验/计算。事件500、价格1000、正文2MiB；同身份遇新记录先结束上一批。按原文件顺序，格式/服务端失败停止，已提交批次保留；单文件32MiB是M1资源保护，与最终规模目标无关。
 
-web使用Go embed提供同源静态HTML/CSS/ES模块，无前端构建框架或CDN。Token只存模块内存，不放URL/浏览器存储；静态壳无运行凭据，CSP仅允许自身资源。金融值保持API字符串，Number只用于SVG坐标。页面先固定实际持仓at，再取得期间范围，随后查询其余指标；整组data_version/rules_version及范围/时点一致才展示，最多重试3次，筛选变化取消旧请求。缺价断线，退出清除快照。
+前端按D10独立实现和部署，后端无web包、Go embed静态壳或SPA fallback。API继续提供完整财务字符串/null、版本和实际时间边界，供外部客户端一致取数。capabilities.web=false表示不托管页面；独立前端设计见[frontend-design.md](frontend-design.md)。开发代理/生产网关转发/api/v1到Go，当前不为拆分预先增加CORS/BFF/用户系统。
 
-Dockerfile生成非root的三个Go命令及内嵌页面；Compose使用独立MySQL数据卷、数据库健康依赖、一次性migrate和应用HTTP就绪检查。scripts/init_env.py以0600且不覆盖已有.env生成本地凭据；环境文件不进入镜像。全新Compose和M1性能/浏览器证据见[P07报告](p07-report.md)。这不是M3消息链路或M4部署方案的替代。
+Dockerfile仅生成非root的三个Go命令；Compose使用独立MySQL数据卷、数据库健康依赖、一次性migrate和应用HTTP就绪检查。scripts/init_env.py以0600且不覆盖已有.env生成本地凭据；环境文件不进入镜像。全新后端Compose和M1性能证据见[P07报告](p07-report.md)。这不是M3消息链路或M4部署方案的替代。

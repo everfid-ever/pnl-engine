@@ -1,8 +1,8 @@
 # pnl-engine
 
-用Go实现现货资产与交易PNL分析，最终业务口径和工程能力与Zeng文档对齐。
+用Go实现现货资产与交易PNL分析后端，最终业务口径和工程能力与Zeng文档对齐。前端由用户在独立项目实现，本仓库不提供页面或静态资源服务。
 
-已完成M0–M1（P00–P07）的实现与本地自动检查：纯计算、MySQL/14 REST、CSV、Web及Compose。当前证据见[P07与M1报告](docs/p07-report.md)。M2–M4、D05及最终项目签收尚未完成，阶段简化不删除最终目标。
+已完成M0–M1（P00–P07）后端范围的实现与本地自动检查：纯计算、MySQL/14 REST、CSV及Compose。当前证据见[P07与M1报告](docs/p07-report.md)。M2–M4、D05及最终项目签收尚未完成，阶段简化不删除最终目标。
 
 ## 快速启动（Compose）
 
@@ -11,13 +11,13 @@ python3 scripts/init_env.py
 docker compose up --build --detach --wait
 ```
 
-打开http://127.0.0.1:8080，从本地.env复制PNL_OPERATOR_TOKEN连接页面。生成脚本以0600创建随机凭据，不覆盖已有.env或打印值。Compose依次等待MySQL健康、显式迁移成功和HTTP就绪，以非root运行，数据保存在项目卷中；MySQL不暴露宿主端口。PNL_HTTP_PORT可修改默认8080。
+服务地址为http://127.0.0.1:8080，可用curl访问/healthz、/readyz及带Bearer认证的/api/v1接口；根路径不提供页面。生成脚本以0600创建随机凭据，不覆盖已有.env或打印值。Compose依次等待MySQL健康、显式迁移成功和HTTP就绪，以非root运行，数据保存在项目卷中；MySQL不暴露宿主端口。PNL_HTTP_PORT可修改默认8080。
 
 停止用docker compose stop；docker compose down保留数据卷。使用不同project-name可从空卷独立复现；不要把已有数据目录当成新环境演示。原生Go运行仍使用自备MySQL及环境DSN，程序不自动读.env或执行迁移。
 
 ## CSV导入与G演示
 
-先创建账户，可在页面创建demo，或在仓库根目录执行：
+先在仓库根目录创建账户并导入样例：
 
 ```bash
 set -a
@@ -31,7 +31,18 @@ docker compose exec -T app /app/pnl-cli import --kind prices --file testdata/csv
 docker compose exec -T app /app/pnl-cli import --kind events --file testdata/csv/g-events.csv --account demo
 ```
 
-价格批次版本1，事件批次版本2。页面选择demo、开始2026-12-08、结束2026-12-09（不含），点击“按区间末估值”：资产PNL9、交易closing−1/U10/total9、ROI0.09、权益110。日期固定；默认窗口会随实际时钟前进，未导入行情的后续日返回null是正常的。
+价格批次版本1，事件批次版本2。通过API查询固定区间2026-12-08至2026-12-09（不含）及对应持仓时点：
+
+```bash
+curl -sS -H "Authorization: Bearer $PNL_OPERATOR_TOKEN" \
+  'http://127.0.0.1:8080/api/v1/accounts/demo/summary?from_date=2026-12-08&to_date=2026-12-09'
+curl -sS -H "Authorization: Bearer $PNL_OPERATOR_TOKEN" \
+  'http://127.0.0.1:8080/api/v1/accounts/demo/trade-pnl?from_date=2026-12-08&to_date=2026-12-09'
+curl -sS -H "Authorization: Bearer $PNL_OPERATOR_TOKEN" \
+  'http://127.0.0.1:8080/api/v1/accounts/demo/positions?at=2026-12-09T00:00:00Z'
+```
+
+预期资产PNL9、交易closing−1/U10/total9、ROI0.09、权益110。日期固定；默认窗口会随实际时钟前进，未导入行情的后续日返回null是正常的。
 
 再次导入原事件为duplicates=2、版本仍2。导入g-correction.csv后第一笔成交修订为95，PNL14、权益115、版本3；旧revision1重跑不复活。脚本不会重新生成业务ID。
 
@@ -93,7 +104,7 @@ go run ./cmd/pnl-engine
 
 14 REST覆盖账户、配置、事件历史/修订、输入、实际持仓、两类PNL、收益率、ROI、摊薄成本、占比和BTC基准。严格JSON、2MiB正文、批次/日期/分页版本、缺价null和阶段能力遵循[API](docs/api.md)。迁移/规则/投影未就绪时readyz=503，单账户缺价不影响就绪。SIGINT/SIGTERM有界关闭。
 
-[HTTP运行与G样例](docs/p06-report.md)提供完整curl流程和实际进程证据。G查询需显式固定日期2026-12-08至09；实际时钟的默认窗口可能含未导入行情的后续日，不应把null误认为计算失败。P07已提供CSV/Web，页面与API同源，Token仅留内存。
+[HTTP运行与G样例](docs/p06-report.md)提供完整curl流程和实际进程证据。G查询需显式固定日期2026-12-08至09；实际时钟的默认窗口可能含未导入行情的后续日，不应把null误认为计算失败。P07已提供CSV与Compose；独立前端按[前端设计](docs/frontend-design.md)对接API。
 
 ## 检查
 
@@ -102,13 +113,12 @@ go fmt ./...
 go test ./...
 go test -race ./...
 go vet ./...
-node --test web/model.test.mjs
 go build -o bin/pnl-cli ./cmd/pnl-cli
 go build -o bin/pnl-db ./cmd/pnl-db
 go build -o bin/pnl-engine ./cmd/pnl-engine
 ```
 
-实际覆盖和未完成范围见[M0实现报告](docs/m0-report.md)。Service用例和新的结果状态检查见[P04报告](docs/p04-report.md)。默认测试不含MySQL集成。真实SQL证据见[P05报告](docs/p05-report.md)；HTTP证据见[P06报告](docs/p06-report.md)，P07 CSV/Web与M1自动检查见[P07报告](docs/p07-report.md)，最终系统验收尚未完成。
+实际覆盖和未完成范围见[M0实现报告](docs/m0-report.md)。Service用例和新的结果状态检查见[P04报告](docs/p04-report.md)。默认测试不含MySQL集成。真实SQL证据见[P05报告](docs/p05-report.md)；HTTP证据见[P06报告](docs/p06-report.md)，P07 CSV/Compose与M1后端自动检查见[P07报告](docs/p07-report.md)，最终系统验收尚未完成。
 
 ```bash
 export PNL_TEST_MYSQL_DSN='root:YOUR_TEST_PASSWORD@tcp(127.0.0.1:3306)/'
@@ -123,6 +133,7 @@ go test -race -tags=integration ./internal/store -count=1 -v -timeout=120s
 - [需求](docs/requirements.md)
 - [技术方案](docs/technical-design.md)
 - [接口](docs/api.md)
+- [独立前端设计](docs/frontend-design.md)
 - [数据库结构](docs/schema.sql)
 - [验收标准](docs/acceptance-criteria.md)
 - [实现路径](docs/implementation-plan.md)
@@ -137,7 +148,7 @@ go test -race -tags=integration ./internal/store -count=1 -v -timeout=120s
 v0.3替代此前局部MVP基线。M1运行命令和性能实测已提供；M2增量、M3实时和M4完整系统运行按后续阶段推进。
 
 
-## M1性能与后续阶段
+## M1后端性能与后续阶段
 
 显式性能检查：
 

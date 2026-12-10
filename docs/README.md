@@ -1,12 +1,13 @@
 # pnl-engine 文档
 
-当前活动基线v0.3，M0纯计算与离线CLI已实现，M0–M1/P00–P07已完成本地自动检查，M2–M4及最终签收尚未完成。最终目标是与Zeng文档对齐，M0–M4只区分开发和阶段签收。
+当前活动基线v0.3，M0纯计算与离线CLI已实现，M0–M1/P00–P07后端范围已完成本地自动检查，前端由用户另行实现，M2–M4及最终签收尚未完成。最终目标是与Zeng文档对齐，M0–M4只区分开发和阶段签收。
 
 | 文档 | 用途 |
 |---|---|
 | [对齐基线与决策](zeng-alignment.md) | A01–A08来源索引、D决策、最终约束和待关闭D05 |
 | [需求](requirements.md) | R01–R13、两类PNL、收益率/ROI/摊薄/基准/占比 |
 | [技术方案](technical-design.md) | Go分层、五表发布、增量、实时/数仓、多实例 |
+| [独立前端设计](frontend-design.md) | 参考psych-admin的目录/路由/API/状态组织、前后端契约和独立交付计划 |
 | [接口](api.md) | M1的14个REST操作与M3的WebSocket，字段/错误/空值 |
 | [数据库结构](schema.sql) | 五张业务表及发布清单；与迁移001一致，真实MySQL已验证 |
 | [验收标准](acceptance-criteria.md) | Z01–Z40、阶段门槛、G样例和最终证据要求 |
@@ -15,7 +16,7 @@
 | [P04报告与存储契约](p04-report.md) | Service、canonical-v1、完整精度结果和内存契约测试 |
 | [P05报告与数据库运行](p05-report.md) | 迁移、原子发布、真实SQL故障/并发/快照、重启与重建 |
 | [P06报告与HTTP运行](p06-report.md) | 14 REST、认证/严格JSON/分页、真实HTTP与进程运行证据 |
-| [P07报告与M1验收](p07-report.md) | CSV/Web、全新Compose、性能预算与实际证据、M1阶段边界 |
+| [P07报告与M1验收](p07-report.md) | CSV、后端全新Compose、性能预算与实际证据、M1阶段边界 |
 | [全局实现规范](Agents.md) | 职责、依赖、金融/事务边界和开发检查 |
 | [设计审查](design-review.md) | 纠正此前裁剪、保留简洁工程与最终对齐 |
 

@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/everfid-ever/pnl-engine/internal/service"
-	"github.com/everfid-ever/pnl-engine/web"
 )
 
 type API struct {
@@ -144,10 +143,6 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		a.write(writer, status, map[string]string{"status": value})
-		return
-	}
-	if web.Serve(writer, r) {
-		r.Pattern = "static"
 		return
 	}
 	headers := r.Header.Values("Authorization")

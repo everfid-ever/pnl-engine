@@ -1,6 +1,6 @@
 # pnl-engine 接口文档
 
-版本：v0.3 · 日期：2026-12-10 · 状态：M1 REST/CSV/Web已实现并完成本地验证；M3 WebSocket待实现；替代v0.2
+版本：v0.3 · 日期：2026-12-10 · 状态：M1 REST/CSV已实现并完成本地验证；独立前端另行实现；M3 WebSocket待实现；替代v0.2
 
 业务定义见[需求](requirements.md)，来源决策见[对齐基线](zeng-alignment.md)。当前已提供本地可运行HTTP服务，命令和证据见[P06报告](p06-report.md)，未部署为公共服务。接口名和JSON结构是本项目补充，指标含义受对齐基线约束。
 
@@ -27,6 +27,8 @@
 | API-15 | GET /stream，WebSocket升级 | 提交后版本通知 | M3 |
 
 ## 2. 通用协议
+
+后端不托管HTML/CSS/JS、无SPA fallback；除GET /healthz与GET /readyz，其他请求先校验Bearer。访问/、/index.html、/styles.css、/app.mjs、/model.mjs、/icon.svg等旧页面路径，无Token返回401，合法Token返回404，均无页面内容。当前未配置跨源CORS；独立前端通过开发代理或部署网关访问/api/v1，不应自行假定浏览器可直接跨源调用。
 
 ### 2.1 输入类型
 
@@ -84,6 +86,8 @@ VALIDATION_FAILED.reason：UNSUPPORTED_ASSET、UNSUPPORTED_SYMBOL、INVALID_FEE�
 ### API-03 GET /config
 
 返回stage、capabilities、valuation_asset=USDT、rules_version、rate_method、assets、symbols、估值策略及limits。assets包含asset/quantity_scale；symbols包含symbol/base/quote/price_scale/settlement_scale。M1默认USDT18、BTC8、ETH8，BASE-USDT价格/结算8位。
+
+当前stage=M1_P07，capabilities.rest_operations=14、csv=true、web=false。web仅表示本后端是否托管内置页面，不限制独立前端调用API；multi_quote/incremental/kafka/websocket/redis/clickhouse仍为false。
 
 默认limits：accounts100/assets100/events_per_batch500/prices_per_batch1000/body_bytes2097152/event_records_per_account10000/price_records_per_account100000/query_days366/projection_rows_per_account100000。投影限额包含两类结果及初始UTC边界，不以366日查询上限截断输入历史；超限为422 LIMIT_EXCEEDED、reason=PROJECTION_ROWS。价格年龄普通/入账300秒、日边界900秒。配置变更影响输入兼容性时，重建/验证完成前readyz不可就绪。
 
@@ -201,4 +205,4 @@ M3启用WebSocket，query.account_id必填，URL中不得包含Token。非浏览
 
 把trade-2以revision=2改为价/金额95，其他不变：现金5、权益115、资产PNL=14；交易closing=−1、U=15、total=14、ROI=14/95、diluted_cost=95，账户版本3。旧版C=96/U=14的示例撤销。
 
-这些金额已由M0离线CLI、独立expected字段及P06 HTTP验证，G、修订、幂等和SQL失败链路已通过真实MySQL；实际服务进程也复现G。CSV和页面端到端已由P07实际验证，见[P07报告](p07-report.md)；M2–M4尚未完成。CSV和页面必须复现相同模型与版本，不在浏览器重写公式。
+这些金额已由M0离线CLI、独立expected字段及P06 HTTP验证，G、修订、幂等和SQL失败链路已通过真实MySQL；实际服务进程也复现G。CSV及Compose由P07实际验证，见[P07报告](p07-report.md)；M2–M4尚未完成。内置页面已移除，独立前端的组织和联调要求见[前端设计](frontend-design.md)，其实现与验收尚未完成。CSV与外部客户端复用同一模型和版本。

@@ -2,7 +2,8 @@
 
 日期：2026-12-10 · 基线：v0.3 · rules_version：zeng-pnl-v1 · 阶段：M1/P06
 
-本文保留P06的历史范围和证据；当前P07 CSV/Web与M1本地自动检查已完成，见[P07报告](p07-report.md)，下一步为P08关闭D05。
+本文保留P06的历史范围和证据；当前P07 CSV与M1后端本地自动检查已完成，见[P07报告](p07-report.md)，下一步为P08关闭D05。
+当前交付边界按用户要求调整：本仓库仅后端API、CSV与Compose，内置Web已移除；文中的早期Web计划属于历史范围，独立前端见[前端设计](frontend-design.md)。
 ## 1. 完成范围
 
 基于P05提交f5b2150，实现API-01–14全部REST操作、单操作员Bearer认证、严格输入、统一信封/错误、事件历史分页、金融查询、健康/就绪及实际服务进程。API-15返回503 FEATURE_UNAVAILABLE，WebSocket留M3。

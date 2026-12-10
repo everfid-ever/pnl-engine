@@ -285,6 +285,34 @@ func TestAuthenticationHealthSecretsAndStage(t *testing.T) {
 	}
 }
 
+func TestBackendDoesNotServeFrontend(t *testing.T) {
+	a, _ := newAPI(t)
+	for _, path := range []string{"/", "/index.html", "/styles.css", "/app.mjs", "/model.mjs", "/icon.svg"} {
+		for _, method := range []string{"GET", "HEAD"} {
+			for _, authenticated := range []bool{false, true} {
+				r := httptest.NewRequest(method, path, nil)
+				if authenticated {
+					r.Header.Set("Authorization", "Bearer "+testToken)
+				}
+				w := httptest.NewRecorder()
+				a.ServeHTTP(w, r)
+				status := http.StatusUnauthorized
+				if authenticated {
+					status = http.StatusNotFound
+				}
+				if w.Code != status || !strings.HasPrefix(w.Header().Get("Content-Type"), "application/json") || strings.Contains(w.Body.String(), "<html") {
+					t.Fatalf("%s %s authenticated=%v: status=%d, body=%s", method, path, authenticated, w.Code, w.Body.String())
+				}
+			}
+		}
+	}
+	expect(t, request(t, a, "GET", "/api/v1/config", "", true), 200, map[string]any{
+		"data.capabilities.rest_operations": float64(14),
+		"data.capabilities.csv":             true,
+		"data.capabilities.web":             false,
+	})
+}
+
 func TestStrictInputFormatAndBusinessErrors(t *testing.T) {
 	a, _ := newAPI(t)
 	seed(t, a)
