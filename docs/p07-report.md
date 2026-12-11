@@ -3,6 +3,8 @@
 日期：2026-12-10 · 基线：v0.3 · rules_version：zeng-pnl-v1 · 阶段：M1/P07
 
 工程结构已迁移为architecture-v2；下文保留该阶段业务证据，代码链接已映射到现位置。当前统一构造、DTO和接口规范见[Agents](Agents.md)，迁移证据见[重构报告](refactoring-report.md)。
+当前逐接口输入/完整响应、正常异常及真实MySQL复验已补齐，见[M1接口验收报告](m1-api-acceptance.md)；下文保留原P07的性能和Compose测量范围。
+
 ## 1. 阶段结论
 
 基于P06提交8acc5dc，完成CSV真实导入、Docker/Compose、配置生成、全新环境复现和1000/10000物理事件记录性能检查。内置Web已按用户后续明确要求移除，前端由用户在独立项目实现；M0–M1/P00–P07的后端实现与本地自动验收已完成。

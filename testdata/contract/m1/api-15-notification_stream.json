@@ -1,0 +1,139 @@
+{
+  "api_id": "API-15",
+  "stage": "M3_PLACEHOLDER",
+  "method": "GET",
+  "path": "/notification/stream",
+  "cases": [
+    {
+      "id": "unavailable",
+      "title": "通知属于M3，当前固定503 M3_REQUIRED",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/notification/stream",
+        "query": {
+          "account_id": [
+            "demo"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 503,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "FEATURE_UNAVAILABLE",
+            "details": {
+              "reason": "M3_REQUIRED"
+            },
+            "message": "当前阶段尚未启用"
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "通知属于M3，当前固定503 M3_REQUIRED"
+    },
+    {
+      "id": "unknown_query",
+      "title": "占位接口也拒绝未知query",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/notification/stream",
+        "query": {
+          "account_id": [
+            "demo"
+          ],
+          "extra": [
+            "1"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "请求格式错误",
+            "details": {
+              "reason": "INVALID_FORMAT",
+              "field": "query"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "占位接口也拒绝未知query"
+    },
+    {
+      "id": "unauthorized",
+      "title": "缺少Bearer返回401且不泄露业务数据",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/notification/stream",
+        "query": {},
+        "headers": {},
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ],
+          "WWW-Authenticate": [
+            "Bearer"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "UNAUTHORIZED",
+            "message": "认证失败"
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "缺少Bearer返回401且不泄露业务数据"
+    }
+  ]
+}

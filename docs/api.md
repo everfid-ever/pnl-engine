@@ -4,6 +4,10 @@
 
 业务定义见[需求](requirements.md)，来源决策见[对齐基线](zeng-alignment.md)。当前已提供本地可运行HTTP服务，命令和证据见[P06报告](p06-report.md)，未部署为公共服务。接口名和JSON结构是本项目补充，指标含义受对齐基线约束。
 
+逐接口可重放请求、完整预期响应与实际验收结果见[M1接口验收报告](m1-api-acceptance.md)。GET按query及无正文描述，POST保存实际JSON；固定时钟与request_id规范化规则在报告中说明。
+
+M2规划见[D05分配规则](d05-multi-quote-allocation.md)及[M2实现计划](m2-implementation-plan.md)。本文当前v0.4仍只描述已运行M1契约；新权重配置、规则digest和v2输出尚不接受，multi_quote/incremental仍为false。
+
 ## 1. 操作清单与阶段
 
 路径采用业务/用例命名，无公共前缀；多单词使用 snake_case。M1为14个REST操作，M3增加1个WebSocket升级入口；不能继续按旧“11接口即完成”验收。
@@ -171,7 +175,7 @@ items字段：date、opening_value_usdt、closing_value_usdt、external_in_usdt�
 
 ### API-12 GET /analysis/trade_pnl
 
-日期参数同第5节，另有asset或symbol，互斥；都省略为全部币对。mode默认period；mode=cumulative时from固定为分析起点，只接受可选to_date（省略取当前UTC日），不能额外提供from_date；M1同样受366日查询保护限制，不能静默截短累计起点。M1每个base仅一个USDT币对；M2启用多币对前须关闭D05并更新分配协议及样例。
+日期参数同第5节，另有asset或symbol，互斥；都省略为全部币对。mode默认period；mode=cumulative时from固定为分析起点，只接受可选to_date（省略取当前UTC日），不能额外提供from_date；M1同样受366日查询保护限制，不能静默截短累计起点。M1每个base仅一个USDT币对；D05的固定权重设计已明确，M2启用多币对前仍须完成P08协议/实现/样例验收。
 
 data包含from_date/to_date/scope/items/totals/issues。scope为all、asset或symbol；all/symbol输出币对桶（asset=null、symbol有值），asset输出基础资产桶（asset有值、symbol=null）。过滤后重新按选中桶计算totals和issues，不受其他未选中桶缺价影响。items中的每个统计桶有：
 

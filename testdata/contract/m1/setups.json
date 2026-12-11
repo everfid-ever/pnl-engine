@@ -1,0 +1,1056 @@
+{
+  "clock": "2026-12-09T12:00:00Z",
+  "setups": {
+    "none": [],
+    "account": [
+      {
+        "request": {
+          "method": "POST",
+          "path": "/account/create",
+          "query": {},
+          "headers": {
+            "Authorization": [
+              "Bearer <operator-token>"
+            ],
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "account_id": "demo",
+            "name": " 演示账户 "
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": {
+            "Content-Type": [
+              "application/json; charset=utf-8"
+            ],
+            "Cache-Control": [
+              "no-store"
+            ],
+            "X-Request-ID": [
+              "<request_id>"
+            ]
+          },
+          "body": {
+            "data": {
+              "account_id": "demo",
+              "name": "演示账户",
+              "data_version": "0",
+              "created_at": "2026-12-09T12:00:00Z"
+            },
+            "meta": {
+              "data_version": "0",
+              "rules_version": "zeng-pnl-v1",
+              "request_id": "<request_id>"
+            }
+          }
+        }
+      }
+    ],
+    "prices": [
+      {
+        "request": {
+          "method": "POST",
+          "path": "/account/create",
+          "query": {},
+          "headers": {
+            "Authorization": [
+              "Bearer <operator-token>"
+            ],
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "account_id": "demo",
+            "name": " 演示账户 "
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": {
+            "Content-Type": [
+              "application/json; charset=utf-8"
+            ],
+            "Cache-Control": [
+              "no-store"
+            ],
+            "X-Request-ID": [
+              "<request_id>"
+            ]
+          },
+          "body": {
+            "data": {
+              "account_id": "demo",
+              "name": "演示账户",
+              "data_version": "0",
+              "created_at": "2026-12-09T12:00:00Z"
+            },
+            "meta": {
+              "data_version": "0",
+              "rules_version": "zeng-pnl-v1",
+              "request_id": "<request_id>"
+            }
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "POST",
+          "path": "/valuation_price/import",
+          "query": {},
+          "headers": {
+            "Authorization": [
+              "Bearer <operator-token>"
+            ],
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "account_id": "demo",
+            "prices": [
+              {
+                "asset": "BTC",
+                "observed_at": "2026-12-08T10:00:00Z",
+                "revision": 1,
+                "price_usdt": "100"
+              },
+              {
+                "asset": "BTC",
+                "observed_at": "2026-12-08T23:59:00Z",
+                "revision": 1,
+                "price_usdt": "110"
+              }
+            ]
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Content-Type": [
+              "application/json; charset=utf-8"
+            ],
+            "Cache-Control": [
+              "no-store"
+            ],
+            "X-Request-ID": [
+              "<request_id>"
+            ]
+          },
+          "body": {
+            "data": {
+              "added": 2,
+              "duplicates": 0
+            },
+            "meta": {
+              "data_version": "1",
+              "rules_version": "zeng-pnl-v1",
+              "request_id": "<request_id>"
+            }
+          }
+        }
+      }
+    ],
+    "g": [
+      {
+        "request": {
+          "method": "POST",
+          "path": "/account/create",
+          "query": {},
+          "headers": {
+            "Authorization": [
+              "Bearer <operator-token>"
+            ],
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "account_id": "demo",
+            "name": " 演示账户 "
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": {
+            "Content-Type": [
+              "application/json; charset=utf-8"
+            ],
+            "Cache-Control": [
+              "no-store"
+            ],
+            "X-Request-ID": [
+              "<request_id>"
+            ]
+          },
+          "body": {
+            "data": {
+              "account_id": "demo",
+              "name": "演示账户",
+              "data_version": "0",
+              "created_at": "2026-12-09T12:00:00Z"
+            },
+            "meta": {
+              "data_version": "0",
+              "rules_version": "zeng-pnl-v1",
+              "request_id": "<request_id>"
+            }
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "POST",
+          "path": "/valuation_price/import",
+          "query": {},
+          "headers": {
+            "Authorization": [
+              "Bearer <operator-token>"
+            ],
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "account_id": "demo",
+            "prices": [
+              {
+                "asset": "BTC",
+                "observed_at": "2026-12-08T10:00:00Z",
+                "revision": 1,
+                "price_usdt": "100"
+              },
+              {
+                "asset": "BTC",
+                "observed_at": "2026-12-08T23:59:00Z",
+                "revision": 1,
+                "price_usdt": "110"
+              }
+            ]
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Content-Type": [
+              "application/json; charset=utf-8"
+            ],
+            "Cache-Control": [
+              "no-store"
+            ],
+            "X-Request-ID": [
+              "<request_id>"
+            ]
+          },
+          "body": {
+            "data": {
+              "added": 2,
+              "duplicates": 0
+            },
+            "meta": {
+              "data_version": "1",
+              "rules_version": "zeng-pnl-v1",
+              "request_id": "<request_id>"
+            }
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "POST",
+          "path": "/event/import",
+          "query": {},
+          "headers": {
+            "Authorization": [
+              "Bearer <operator-token>"
+            ],
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "account_id": "demo",
+            "events": [
+              {
+                "event_id": "opening-1",
+                "revision": 1,
+                "type": "OPENING",
+                "occurred_at": "2026-12-08T09:00:00Z",
+                "sequence": "1",
+                "payload": {
+                  "holdings": [
+                    {
+                      "asset": "USDT",
+                      "quantity": "101",
+                      "basis_mode": "PROVIDED",
+                      "total_cost_usdt": "101"
+                    }
+                  ]
+                }
+              },
+              {
+                "event_id": "trade-2",
+                "revision": 1,
+                "type": "TRADE",
+                "occurred_at": "2026-12-08T10:00:00Z",
+                "sequence": "1",
+                "payload": {
+                  "symbol": "BTC-USDT",
+                  "side": "BUY",
+                  "quantity": "1",
+                  "price": "100",
+                  "quote_amount": "100",
+                  "fee_asset": "USDT",
+                  "fee_amount": "1"
+                }
+              }
+            ]
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Content-Type": [
+              "application/json; charset=utf-8"
+            ],
+            "Cache-Control": [
+              "no-store"
+            ],
+            "X-Request-ID": [
+              "<request_id>"
+            ]
+          },
+          "body": {
+            "data": {
+              "added": 2,
+              "duplicates": 0
+            },
+            "meta": {
+              "data_version": "2",
+              "rules_version": "zeng-pnl-v1",
+              "request_id": "<request_id>"
+            }
+          }
+        }
+      }
+    ],
+    "corrected": [
+      {
+        "request": {
+          "method": "POST",
+          "path": "/account/create",
+          "query": {},
+          "headers": {
+            "Authorization": [
+              "Bearer <operator-token>"
+            ],
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "account_id": "demo",
+            "name": " 演示账户 "
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": {
+            "Content-Type": [
+              "application/json; charset=utf-8"
+            ],
+            "Cache-Control": [
+              "no-store"
+            ],
+            "X-Request-ID": [
+              "<request_id>"
+            ]
+          },
+          "body": {
+            "data": {
+              "account_id": "demo",
+              "name": "演示账户",
+              "data_version": "0",
+              "created_at": "2026-12-09T12:00:00Z"
+            },
+            "meta": {
+              "data_version": "0",
+              "rules_version": "zeng-pnl-v1",
+              "request_id": "<request_id>"
+            }
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "POST",
+          "path": "/valuation_price/import",
+          "query": {},
+          "headers": {
+            "Authorization": [
+              "Bearer <operator-token>"
+            ],
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "account_id": "demo",
+            "prices": [
+              {
+                "asset": "BTC",
+                "observed_at": "2026-12-08T10:00:00Z",
+                "revision": 1,
+                "price_usdt": "100"
+              },
+              {
+                "asset": "BTC",
+                "observed_at": "2026-12-08T23:59:00Z",
+                "revision": 1,
+                "price_usdt": "110"
+              }
+            ]
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Content-Type": [
+              "application/json; charset=utf-8"
+            ],
+            "Cache-Control": [
+              "no-store"
+            ],
+            "X-Request-ID": [
+              "<request_id>"
+            ]
+          },
+          "body": {
+            "data": {
+              "added": 2,
+              "duplicates": 0
+            },
+            "meta": {
+              "data_version": "1",
+              "rules_version": "zeng-pnl-v1",
+              "request_id": "<request_id>"
+            }
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "POST",
+          "path": "/event/import",
+          "query": {},
+          "headers": {
+            "Authorization": [
+              "Bearer <operator-token>"
+            ],
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "account_id": "demo",
+            "events": [
+              {
+                "event_id": "opening-1",
+                "revision": 1,
+                "type": "OPENING",
+                "occurred_at": "2026-12-08T09:00:00Z",
+                "sequence": "1",
+                "payload": {
+                  "holdings": [
+                    {
+                      "asset": "USDT",
+                      "quantity": "101",
+                      "basis_mode": "PROVIDED",
+                      "total_cost_usdt": "101"
+                    }
+                  ]
+                }
+              },
+              {
+                "event_id": "trade-2",
+                "revision": 1,
+                "type": "TRADE",
+                "occurred_at": "2026-12-08T10:00:00Z",
+                "sequence": "1",
+                "payload": {
+                  "symbol": "BTC-USDT",
+                  "side": "BUY",
+                  "quantity": "1",
+                  "price": "100",
+                  "quote_amount": "100",
+                  "fee_asset": "USDT",
+                  "fee_amount": "1"
+                }
+              }
+            ]
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Content-Type": [
+              "application/json; charset=utf-8"
+            ],
+            "Cache-Control": [
+              "no-store"
+            ],
+            "X-Request-ID": [
+              "<request_id>"
+            ]
+          },
+          "body": {
+            "data": {
+              "added": 2,
+              "duplicates": 0
+            },
+            "meta": {
+              "data_version": "2",
+              "rules_version": "zeng-pnl-v1",
+              "request_id": "<request_id>"
+            }
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "POST",
+          "path": "/event/import",
+          "query": {},
+          "headers": {
+            "Authorization": [
+              "Bearer <operator-token>"
+            ],
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "account_id": "demo",
+            "events": [
+              {
+                "event_id": "trade-2",
+                "revision": 2,
+                "type": "TRADE",
+                "occurred_at": "2026-12-08T10:00:00Z",
+                "sequence": "1",
+                "payload": {
+                  "symbol": "BTC-USDT",
+                  "side": "BUY",
+                  "quantity": "1",
+                  "price": "95",
+                  "quote_amount": "95",
+                  "fee_asset": "USDT",
+                  "fee_amount": "1"
+                }
+              }
+            ]
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Content-Type": [
+              "application/json; charset=utf-8"
+            ],
+            "Cache-Control": [
+              "no-store"
+            ],
+            "X-Request-ID": [
+              "<request_id>"
+            ]
+          },
+          "body": {
+            "data": {
+              "added": 1,
+              "duplicates": 0
+            },
+            "meta": {
+              "data_version": "3",
+              "rules_version": "zeng-pnl-v1",
+              "request_id": "<request_id>"
+            }
+          }
+        }
+      }
+    ],
+    "voided": [
+      {
+        "request": {
+          "method": "POST",
+          "path": "/account/create",
+          "query": {},
+          "headers": {
+            "Authorization": [
+              "Bearer <operator-token>"
+            ],
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "account_id": "demo",
+            "name": " 演示账户 "
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": {
+            "Content-Type": [
+              "application/json; charset=utf-8"
+            ],
+            "Cache-Control": [
+              "no-store"
+            ],
+            "X-Request-ID": [
+              "<request_id>"
+            ]
+          },
+          "body": {
+            "data": {
+              "account_id": "demo",
+              "name": "演示账户",
+              "data_version": "0",
+              "created_at": "2026-12-09T12:00:00Z"
+            },
+            "meta": {
+              "data_version": "0",
+              "rules_version": "zeng-pnl-v1",
+              "request_id": "<request_id>"
+            }
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "POST",
+          "path": "/valuation_price/import",
+          "query": {},
+          "headers": {
+            "Authorization": [
+              "Bearer <operator-token>"
+            ],
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "account_id": "demo",
+            "prices": [
+              {
+                "asset": "BTC",
+                "observed_at": "2026-12-08T10:00:00Z",
+                "revision": 1,
+                "price_usdt": "100"
+              },
+              {
+                "asset": "BTC",
+                "observed_at": "2026-12-08T23:59:00Z",
+                "revision": 1,
+                "price_usdt": "110"
+              }
+            ]
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Content-Type": [
+              "application/json; charset=utf-8"
+            ],
+            "Cache-Control": [
+              "no-store"
+            ],
+            "X-Request-ID": [
+              "<request_id>"
+            ]
+          },
+          "body": {
+            "data": {
+              "added": 2,
+              "duplicates": 0
+            },
+            "meta": {
+              "data_version": "1",
+              "rules_version": "zeng-pnl-v1",
+              "request_id": "<request_id>"
+            }
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "POST",
+          "path": "/event/import",
+          "query": {},
+          "headers": {
+            "Authorization": [
+              "Bearer <operator-token>"
+            ],
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "account_id": "demo",
+            "events": [
+              {
+                "event_id": "opening-1",
+                "revision": 1,
+                "type": "OPENING",
+                "occurred_at": "2026-12-08T09:00:00Z",
+                "sequence": "1",
+                "payload": {
+                  "holdings": [
+                    {
+                      "asset": "USDT",
+                      "quantity": "101",
+                      "basis_mode": "PROVIDED",
+                      "total_cost_usdt": "101"
+                    }
+                  ]
+                }
+              },
+              {
+                "event_id": "trade-2",
+                "revision": 1,
+                "type": "TRADE",
+                "occurred_at": "2026-12-08T10:00:00Z",
+                "sequence": "1",
+                "payload": {
+                  "symbol": "BTC-USDT",
+                  "side": "BUY",
+                  "quantity": "1",
+                  "price": "100",
+                  "quote_amount": "100",
+                  "fee_asset": "USDT",
+                  "fee_amount": "1"
+                }
+              }
+            ]
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Content-Type": [
+              "application/json; charset=utf-8"
+            ],
+            "Cache-Control": [
+              "no-store"
+            ],
+            "X-Request-ID": [
+              "<request_id>"
+            ]
+          },
+          "body": {
+            "data": {
+              "added": 2,
+              "duplicates": 0
+            },
+            "meta": {
+              "data_version": "2",
+              "rules_version": "zeng-pnl-v1",
+              "request_id": "<request_id>"
+            }
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "POST",
+          "path": "/event/import",
+          "query": {},
+          "headers": {
+            "Authorization": [
+              "Bearer <operator-token>"
+            ],
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "account_id": "demo",
+            "events": [
+              {
+                "event_id": "trade-2",
+                "revision": 2,
+                "type": "VOID"
+              }
+            ]
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Content-Type": [
+              "application/json; charset=utf-8"
+            ],
+            "Cache-Control": [
+              "no-store"
+            ],
+            "X-Request-ID": [
+              "<request_id>"
+            ]
+          },
+          "body": {
+            "data": {
+              "added": 1,
+              "duplicates": 0
+            },
+            "meta": {
+              "data_version": "3",
+              "rules_version": "zeng-pnl-v1",
+              "request_id": "<request_id>"
+            }
+          }
+        }
+      }
+    ],
+    "empty": [
+      {
+        "request": {
+          "method": "POST",
+          "path": "/account/create",
+          "query": {},
+          "headers": {
+            "Authorization": [
+              "Bearer <operator-token>"
+            ],
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "account_id": "empty",
+            "name": "Empty"
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": {
+            "Content-Type": [
+              "application/json; charset=utf-8"
+            ],
+            "Cache-Control": [
+              "no-store"
+            ],
+            "X-Request-ID": [
+              "<request_id>"
+            ]
+          },
+          "body": {
+            "data": {
+              "account_id": "empty",
+              "name": "Empty",
+              "data_version": "0",
+              "created_at": "2026-12-09T12:00:00Z"
+            },
+            "meta": {
+              "data_version": "0",
+              "rules_version": "zeng-pnl-v1",
+              "request_id": "<request_id>"
+            }
+          }
+        }
+      }
+    ],
+    "benchmark": [
+      {
+        "request": {
+          "method": "POST",
+          "path": "/account/create",
+          "query": {},
+          "headers": {
+            "Authorization": [
+              "Bearer <operator-token>"
+            ],
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "account_id": "demo",
+            "name": " 演示账户 "
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": {
+            "Content-Type": [
+              "application/json; charset=utf-8"
+            ],
+            "Cache-Control": [
+              "no-store"
+            ],
+            "X-Request-ID": [
+              "<request_id>"
+            ]
+          },
+          "body": {
+            "data": {
+              "account_id": "demo",
+              "name": "演示账户",
+              "data_version": "0",
+              "created_at": "2026-12-09T12:00:00Z"
+            },
+            "meta": {
+              "data_version": "0",
+              "rules_version": "zeng-pnl-v1",
+              "request_id": "<request_id>"
+            }
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "POST",
+          "path": "/valuation_price/import",
+          "query": {},
+          "headers": {
+            "Authorization": [
+              "Bearer <operator-token>"
+            ],
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "account_id": "demo",
+            "prices": [
+              {
+                "asset": "BTC",
+                "observed_at": "2026-12-08T00:00:00Z",
+                "revision": 1,
+                "price_usdt": "100"
+              },
+              {
+                "asset": "BTC",
+                "observed_at": "2026-12-08T10:00:00Z",
+                "revision": 1,
+                "price_usdt": "100"
+              },
+              {
+                "asset": "BTC",
+                "observed_at": "2026-12-08T23:59:00Z",
+                "revision": 1,
+                "price_usdt": "110"
+              }
+            ]
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Content-Type": [
+              "application/json; charset=utf-8"
+            ],
+            "Cache-Control": [
+              "no-store"
+            ],
+            "X-Request-ID": [
+              "<request_id>"
+            ]
+          },
+          "body": {
+            "data": {
+              "added": 3,
+              "duplicates": 0
+            },
+            "meta": {
+              "data_version": "1",
+              "rules_version": "zeng-pnl-v1",
+              "request_id": "<request_id>"
+            }
+          }
+        }
+      },
+      {
+        "request": {
+          "method": "POST",
+          "path": "/event/import",
+          "query": {},
+          "headers": {
+            "Authorization": [
+              "Bearer <operator-token>"
+            ],
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "account_id": "demo",
+            "events": [
+              {
+                "event_id": "opening-1",
+                "revision": 1,
+                "type": "OPENING",
+                "occurred_at": "2026-12-08T09:00:00Z",
+                "sequence": "1",
+                "payload": {
+                  "holdings": [
+                    {
+                      "asset": "USDT",
+                      "quantity": "101",
+                      "basis_mode": "PROVIDED",
+                      "total_cost_usdt": "101"
+                    }
+                  ]
+                }
+              },
+              {
+                "event_id": "trade-2",
+                "revision": 1,
+                "type": "TRADE",
+                "occurred_at": "2026-12-08T10:00:00Z",
+                "sequence": "1",
+                "payload": {
+                  "symbol": "BTC-USDT",
+                  "side": "BUY",
+                  "quantity": "1",
+                  "price": "100",
+                  "quote_amount": "100",
+                  "fee_asset": "USDT",
+                  "fee_amount": "1"
+                }
+              }
+            ]
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Content-Type": [
+              "application/json; charset=utf-8"
+            ],
+            "Cache-Control": [
+              "no-store"
+            ],
+            "X-Request-ID": [
+              "<request_id>"
+            ]
+          },
+          "body": {
+            "data": {
+              "added": 2,
+              "duplicates": 0
+            },
+            "meta": {
+              "data_version": "2",
+              "rules_version": "zeng-pnl-v1",
+              "request_id": "<request_id>"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,3045 @@
+{
+  "api_id": "API-04",
+  "stage": "M1",
+  "method": "POST",
+  "path": "/event/import",
+  "cases": [
+    {
+      "id": "import",
+      "title": "两条事件首次导入added2/duplicates0/version2",
+      "setup": "prices",
+      "request": {
+        "method": "POST",
+        "path": "/event/import",
+        "query": {},
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "account_id": "demo",
+          "events": [
+            {
+              "event_id": "opening-1",
+              "revision": 1,
+              "type": "OPENING",
+              "occurred_at": "2026-12-08T09:00:00Z",
+              "sequence": "1",
+              "payload": {
+                "holdings": [
+                  {
+                    "asset": "USDT",
+                    "quantity": "101",
+                    "basis_mode": "PROVIDED",
+                    "total_cost_usdt": "101"
+                  }
+                ]
+              }
+            },
+            {
+              "event_id": "trade-2",
+              "revision": 1,
+              "type": "TRADE",
+              "occurred_at": "2026-12-08T10:00:00Z",
+              "sequence": "1",
+              "payload": {
+                "symbol": "BTC-USDT",
+                "side": "BUY",
+                "quantity": "1",
+                "price": "100",
+                "quote_amount": "100",
+                "fee_asset": "USDT",
+                "fee_amount": "1"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "added": 2,
+            "duplicates": 0
+          },
+          "meta": {
+            "data_version": "2",
+            "rules_version": "zeng-pnl-v1",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "两条事件首次导入added2/duplicates0/version2",
+      "checks": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/analysis/asset_summary",
+            "query": {
+              "account_id": [
+                "demo"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "cumulative_pnl_rate": "0.089108910891089109",
+                "end_equity_usdt": "110",
+                "external_in_usdt": "101",
+                "external_out_usdt": "0",
+                "from_date": "2026-12-08",
+                "issues": [],
+                "pnl_usdt": "9",
+                "rate_method": "ZENG_DAILY_LINKED",
+                "start_equity_usdt": "0",
+                "to_date": "2026-12-09"
+              },
+              "meta": {
+                "data_version": "2",
+                "metric_basis": "ZENG_ASSET_CHANGE",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/event/list",
+            "query": {
+              "account_id": [
+                "demo"
+              ],
+              "history": [
+                "true"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "items": [
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "opening-1",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T09:00:00Z",
+                    "payload": {
+                      "holdings": [
+                        {
+                          "asset": "USDT",
+                          "basis_mode": "PROVIDED",
+                          "quantity": "101",
+                          "total_cost_usdt": "101"
+                        }
+                      ]
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "OPENING"
+                  },
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "trade-2",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T10:00:00Z",
+                    "payload": {
+                      "fee_amount": "1",
+                      "fee_asset": "USDT",
+                      "fee_category": "STANDARD",
+                      "price": "100",
+                      "quantity": "1",
+                      "quote_amount": "100",
+                      "side": "BUY",
+                      "symbol": "BTC-USDT"
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "TRADE"
+                  }
+                ],
+                "page": 1,
+                "page_size": 100,
+                "total": 2
+              },
+              "meta": {
+                "data_version": "2",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "duplicate",
+      "title": "原文件重跑duplicates2/version2",
+      "setup": "g",
+      "request": {
+        "method": "POST",
+        "path": "/event/import",
+        "query": {},
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "account_id": "demo",
+          "events": [
+            {
+              "event_id": "opening-1",
+              "revision": 1,
+              "type": "OPENING",
+              "occurred_at": "2026-12-08T09:00:00Z",
+              "sequence": "1",
+              "payload": {
+                "holdings": [
+                  {
+                    "asset": "USDT",
+                    "quantity": "101",
+                    "basis_mode": "PROVIDED",
+                    "total_cost_usdt": "101"
+                  }
+                ]
+              }
+            },
+            {
+              "event_id": "trade-2",
+              "revision": 1,
+              "type": "TRADE",
+              "occurred_at": "2026-12-08T10:00:00Z",
+              "sequence": "1",
+              "payload": {
+                "symbol": "BTC-USDT",
+                "side": "BUY",
+                "quantity": "1",
+                "price": "100",
+                "quote_amount": "100",
+                "fee_asset": "USDT",
+                "fee_amount": "1"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "added": 0,
+            "duplicates": 2
+          },
+          "meta": {
+            "data_version": "2",
+            "rules_version": "zeng-pnl-v1",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "原文件重跑duplicates2/version2",
+      "checks": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/analysis/asset_summary",
+            "query": {
+              "account_id": [
+                "demo"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "cumulative_pnl_rate": "0.089108910891089109",
+                "end_equity_usdt": "110",
+                "external_in_usdt": "101",
+                "external_out_usdt": "0",
+                "from_date": "2026-12-08",
+                "issues": [],
+                "pnl_usdt": "9",
+                "rate_method": "ZENG_DAILY_LINKED",
+                "start_equity_usdt": "0",
+                "to_date": "2026-12-09"
+              },
+              "meta": {
+                "data_version": "2",
+                "metric_basis": "ZENG_ASSET_CHANGE",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/event/list",
+            "query": {
+              "account_id": [
+                "demo"
+              ],
+              "history": [
+                "true"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "items": [
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "opening-1",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T09:00:00Z",
+                    "payload": {
+                      "holdings": [
+                        {
+                          "asset": "USDT",
+                          "basis_mode": "PROVIDED",
+                          "quantity": "101",
+                          "total_cost_usdt": "101"
+                        }
+                      ]
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "OPENING"
+                  },
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "trade-2",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T10:00:00Z",
+                    "payload": {
+                      "fee_amount": "1",
+                      "fee_asset": "USDT",
+                      "fee_category": "STANDARD",
+                      "price": "100",
+                      "quantity": "1",
+                      "quote_amount": "100",
+                      "side": "BUY",
+                      "symbol": "BTC-USDT"
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "TRADE"
+                  }
+                ],
+                "page": 1,
+                "page_size": 100,
+                "total": 2
+              },
+              "meta": {
+                "data_version": "2",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "correct",
+      "title": "revision2更正至95，版本3、资产PNL14",
+      "setup": "g",
+      "request": {
+        "method": "POST",
+        "path": "/event/import",
+        "query": {},
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "account_id": "demo",
+          "events": [
+            {
+              "event_id": "trade-2",
+              "revision": 2,
+              "type": "TRADE",
+              "occurred_at": "2026-12-08T10:00:00Z",
+              "sequence": "1",
+              "payload": {
+                "symbol": "BTC-USDT",
+                "side": "BUY",
+                "quantity": "1",
+                "price": "95",
+                "quote_amount": "95",
+                "fee_asset": "USDT",
+                "fee_amount": "1"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "added": 1,
+            "duplicates": 0
+          },
+          "meta": {
+            "data_version": "3",
+            "rules_version": "zeng-pnl-v1",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "revision2更正至95，版本3、资产PNL14",
+      "checks": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/analysis/asset_summary",
+            "query": {
+              "account_id": [
+                "demo"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "cumulative_pnl_rate": "0.138613861386138614",
+                "end_equity_usdt": "115",
+                "external_in_usdt": "101",
+                "external_out_usdt": "0",
+                "from_date": "2026-12-08",
+                "issues": [],
+                "pnl_usdt": "14",
+                "rate_method": "ZENG_DAILY_LINKED",
+                "start_equity_usdt": "0",
+                "to_date": "2026-12-09"
+              },
+              "meta": {
+                "data_version": "3",
+                "metric_basis": "ZENG_ASSET_CHANGE",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "void",
+      "title": "撤销成交revision2，新增1条、版本3",
+      "setup": "g",
+      "request": {
+        "method": "POST",
+        "path": "/event/import",
+        "query": {},
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "account_id": "demo",
+          "events": [
+            {
+              "event_id": "trade-2",
+              "revision": 2,
+              "type": "VOID"
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "added": 1,
+            "duplicates": 0
+          },
+          "meta": {
+            "data_version": "3",
+            "rules_version": "zeng-pnl-v1",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "撤销成交revision2，新增1条、版本3"
+    },
+    {
+      "id": "missing_account",
+      "title": "账户字段缺失，400且原版本不变",
+      "setup": "g",
+      "request": {
+        "method": "POST",
+        "path": "/event/import",
+        "query": {},
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "events": [
+            {
+              "event_id": "opening-1",
+              "revision": 1,
+              "type": "OPENING",
+              "occurred_at": "2026-12-08T09:00:00Z",
+              "sequence": "1",
+              "payload": {
+                "holdings": [
+                  {
+                    "asset": "USDT",
+                    "quantity": "101",
+                    "basis_mode": "PROVIDED",
+                    "total_cost_usdt": "101"
+                  }
+                ]
+              }
+            },
+            {
+              "event_id": "trade-2",
+              "revision": 1,
+              "type": "TRADE",
+              "occurred_at": "2026-12-08T10:00:00Z",
+              "sequence": "1",
+              "payload": {
+                "symbol": "BTC-USDT",
+                "side": "BUY",
+                "quantity": "1",
+                "price": "100",
+                "quote_amount": "100",
+                "fee_asset": "USDT",
+                "fee_amount": "1"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "请求格式错误",
+            "details": {
+              "reason": "INVALID_FORMAT",
+              "field": "/account_id"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "账户字段缺失，400且原版本不变",
+      "checks": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/analysis/asset_summary",
+            "query": {
+              "account_id": [
+                "demo"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "cumulative_pnl_rate": "0.089108910891089109",
+                "end_equity_usdt": "110",
+                "external_in_usdt": "101",
+                "external_out_usdt": "0",
+                "from_date": "2026-12-08",
+                "issues": [],
+                "pnl_usdt": "9",
+                "rate_method": "ZENG_DAILY_LINKED",
+                "start_equity_usdt": "0",
+                "to_date": "2026-12-09"
+              },
+              "meta": {
+                "data_version": "2",
+                "metric_basis": "ZENG_ASSET_CHANGE",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/event/list",
+            "query": {
+              "account_id": [
+                "demo"
+              ],
+              "history": [
+                "true"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "items": [
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "opening-1",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T09:00:00Z",
+                    "payload": {
+                      "holdings": [
+                        {
+                          "asset": "USDT",
+                          "basis_mode": "PROVIDED",
+                          "quantity": "101",
+                          "total_cost_usdt": "101"
+                        }
+                      ]
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "OPENING"
+                  },
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "trade-2",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T10:00:00Z",
+                    "payload": {
+                      "fee_amount": "1",
+                      "fee_asset": "USDT",
+                      "fee_category": "STANDARD",
+                      "price": "100",
+                      "quantity": "1",
+                      "quote_amount": "100",
+                      "side": "BUY",
+                      "symbol": "BTC-USDT"
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "TRADE"
+                  }
+                ],
+                "page": 1,
+                "page_size": 100,
+                "total": 2
+              },
+              "meta": {
+                "data_version": "2",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "duplicate_json",
+      "title": "重复JSON键400，禁止JSON解析覆盖原字段",
+      "setup": "g",
+      "request": {
+        "method": "POST",
+        "path": "/event/import",
+        "query": {},
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": null,
+        "body_text": "{\"account_id\":\"demo\",\"events\":[],\"events\":[]}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "请求格式错误",
+            "details": {
+              "reason": "INVALID_FORMAT",
+              "field": "body"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "重复JSON键400，禁止JSON解析覆盖原字段",
+      "checks": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/analysis/asset_summary",
+            "query": {
+              "account_id": [
+                "demo"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "cumulative_pnl_rate": "0.089108910891089109",
+                "end_equity_usdt": "110",
+                "external_in_usdt": "101",
+                "external_out_usdt": "0",
+                "from_date": "2026-12-08",
+                "issues": [],
+                "pnl_usdt": "9",
+                "rate_method": "ZENG_DAILY_LINKED",
+                "start_equity_usdt": "0",
+                "to_date": "2026-12-09"
+              },
+              "meta": {
+                "data_version": "2",
+                "metric_basis": "ZENG_ASSET_CHANGE",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/event/list",
+            "query": {
+              "account_id": [
+                "demo"
+              ],
+              "history": [
+                "true"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "items": [
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "opening-1",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T09:00:00Z",
+                    "payload": {
+                      "holdings": [
+                        {
+                          "asset": "USDT",
+                          "basis_mode": "PROVIDED",
+                          "quantity": "101",
+                          "total_cost_usdt": "101"
+                        }
+                      ]
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "OPENING"
+                  },
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "trade-2",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T10:00:00Z",
+                    "payload": {
+                      "fee_amount": "1",
+                      "fee_asset": "USDT",
+                      "fee_category": "STANDARD",
+                      "price": "100",
+                      "quantity": "1",
+                      "quote_amount": "100",
+                      "side": "BUY",
+                      "symbol": "BTC-USDT"
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "TRADE"
+                  }
+                ],
+                "page": 1,
+                "page_size": 100,
+                "total": 2
+              },
+              "meta": {
+                "data_version": "2",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "revision_gap",
+      "title": "跳到revision3，409且原状态不变",
+      "setup": "g",
+      "request": {
+        "method": "POST",
+        "path": "/event/import",
+        "query": {},
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "account_id": "demo",
+          "events": [
+            {
+              "event_id": "trade-2",
+              "revision": 3,
+              "type": "TRADE",
+              "occurred_at": "2026-12-08T10:00:00Z",
+              "sequence": "1",
+              "payload": {
+                "symbol": "BTC-USDT",
+                "side": "BUY",
+                "quantity": "1",
+                "price": "95",
+                "quote_amount": "95",
+                "fee_asset": "USDT",
+                "fee_amount": "1"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 409,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "REVISION_CONFLICT",
+            "message": "修订号不连续",
+            "details": {
+              "reason": "NON_CONTIGUOUS_REVISION",
+              "field": "/events/0",
+              "event_id": "trade-2"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "跳到revision3，409且原状态不变",
+      "checks": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/analysis/asset_summary",
+            "query": {
+              "account_id": [
+                "demo"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "cumulative_pnl_rate": "0.089108910891089109",
+                "end_equity_usdt": "110",
+                "external_in_usdt": "101",
+                "external_out_usdt": "0",
+                "from_date": "2026-12-08",
+                "issues": [],
+                "pnl_usdt": "9",
+                "rate_method": "ZENG_DAILY_LINKED",
+                "start_equity_usdt": "0",
+                "to_date": "2026-12-09"
+              },
+              "meta": {
+                "data_version": "2",
+                "metric_basis": "ZENG_ASSET_CHANGE",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/event/list",
+            "query": {
+              "account_id": [
+                "demo"
+              ],
+              "history": [
+                "true"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "items": [
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "opening-1",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T09:00:00Z",
+                    "payload": {
+                      "holdings": [
+                        {
+                          "asset": "USDT",
+                          "basis_mode": "PROVIDED",
+                          "quantity": "101",
+                          "total_cost_usdt": "101"
+                        }
+                      ]
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "OPENING"
+                  },
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "trade-2",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T10:00:00Z",
+                    "payload": {
+                      "fee_amount": "1",
+                      "fee_asset": "USDT",
+                      "fee_category": "STANDARD",
+                      "price": "100",
+                      "quantity": "1",
+                      "quote_amount": "100",
+                      "side": "BUY",
+                      "symbol": "BTC-USDT"
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "TRADE"
+                  }
+                ],
+                "page": 1,
+                "page_size": 100,
+                "total": 2
+              },
+              "meta": {
+                "data_version": "2",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "content_conflict",
+      "title": "相同身份与修订异内容409，原状态不变",
+      "setup": "g",
+      "request": {
+        "method": "POST",
+        "path": "/event/import",
+        "query": {},
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "account_id": "demo",
+          "events": [
+            {
+              "event_id": "trade-2",
+              "revision": 1,
+              "type": "TRADE",
+              "occurred_at": "2026-12-08T10:00:00Z",
+              "sequence": "1",
+              "payload": {
+                "symbol": "BTC-USDT",
+                "side": "BUY",
+                "quantity": "1",
+                "price": "99",
+                "quote_amount": "99",
+                "fee_asset": "USDT",
+                "fee_amount": "1"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 409,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INPUT_CONFLICT",
+            "message": "输入内容冲突",
+            "details": {
+              "reason": "CONTENT_CHANGED",
+              "field": "/events/0",
+              "event_id": "trade-2"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "相同身份与修订异内容409，原状态不变",
+      "checks": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/analysis/asset_summary",
+            "query": {
+              "account_id": [
+                "demo"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "cumulative_pnl_rate": "0.089108910891089109",
+                "end_equity_usdt": "110",
+                "external_in_usdt": "101",
+                "external_out_usdt": "0",
+                "from_date": "2026-12-08",
+                "issues": [],
+                "pnl_usdt": "9",
+                "rate_method": "ZENG_DAILY_LINKED",
+                "start_equity_usdt": "0",
+                "to_date": "2026-12-09"
+              },
+              "meta": {
+                "data_version": "2",
+                "metric_basis": "ZENG_ASSET_CHANGE",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/event/list",
+            "query": {
+              "account_id": [
+                "demo"
+              ],
+              "history": [
+                "true"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "items": [
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "opening-1",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T09:00:00Z",
+                    "payload": {
+                      "holdings": [
+                        {
+                          "asset": "USDT",
+                          "basis_mode": "PROVIDED",
+                          "quantity": "101",
+                          "total_cost_usdt": "101"
+                        }
+                      ]
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "OPENING"
+                  },
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "trade-2",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T10:00:00Z",
+                    "payload": {
+                      "fee_amount": "1",
+                      "fee_asset": "USDT",
+                      "fee_category": "STANDARD",
+                      "price": "100",
+                      "quantity": "1",
+                      "quote_amount": "100",
+                      "side": "BUY",
+                      "symbol": "BTC-USDT"
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "TRADE"
+                  }
+                ],
+                "page": 1,
+                "page_size": 100,
+                "total": 2
+              },
+              "meta": {
+                "data_version": "2",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "invalid_batch",
+      "title": "第二条sequence是JSON数字，整批拒绝且第一条不落库",
+      "setup": "g",
+      "request": {
+        "method": "POST",
+        "path": "/event/import",
+        "query": {},
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "account_id": "demo",
+          "events": [
+            {
+              "event_id": "flow",
+              "revision": 1,
+              "type": "TRANSFER_IN",
+              "occurred_at": "2026-12-08T11:00:00Z",
+              "sequence": "1",
+              "payload": {
+                "asset": "USDT",
+                "quantity": "1",
+                "basis_mode": "PROVIDED",
+                "total_cost_usdt": "1"
+              }
+            },
+            {
+              "event_id": "bad",
+              "revision": 1,
+              "type": "TRANSFER_IN",
+              "occurred_at": "2026-12-08T11:00:00Z",
+              "sequence": 1,
+              "payload": {
+                "asset": "USDT",
+                "quantity": "1",
+                "basis_mode": "PROVIDED",
+                "total_cost_usdt": "1"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "请求格式错误",
+            "details": {
+              "reason": "INVALID_FORMAT",
+              "field": "/events/1/sequence"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "第二条sequence是JSON数字，整批拒绝且第一条不落库",
+      "checks": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/analysis/asset_summary",
+            "query": {
+              "account_id": [
+                "demo"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "cumulative_pnl_rate": "0.089108910891089109",
+                "end_equity_usdt": "110",
+                "external_in_usdt": "101",
+                "external_out_usdt": "0",
+                "from_date": "2026-12-08",
+                "issues": [],
+                "pnl_usdt": "9",
+                "rate_method": "ZENG_DAILY_LINKED",
+                "start_equity_usdt": "0",
+                "to_date": "2026-12-09"
+              },
+              "meta": {
+                "data_version": "2",
+                "metric_basis": "ZENG_ASSET_CHANGE",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/event/list",
+            "query": {
+              "account_id": [
+                "demo"
+              ],
+              "history": [
+                "true"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "items": [
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "opening-1",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T09:00:00Z",
+                    "payload": {
+                      "holdings": [
+                        {
+                          "asset": "USDT",
+                          "basis_mode": "PROVIDED",
+                          "quantity": "101",
+                          "total_cost_usdt": "101"
+                        }
+                      ]
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "OPENING"
+                  },
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "trade-2",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T10:00:00Z",
+                    "payload": {
+                      "fee_amount": "1",
+                      "fee_asset": "USDT",
+                      "fee_category": "STANDARD",
+                      "price": "100",
+                      "quantity": "1",
+                      "quote_amount": "100",
+                      "side": "BUY",
+                      "symbol": "BTC-USDT"
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "TRADE"
+                  }
+                ],
+                "page": 1,
+                "page_size": 100,
+                "total": 2
+              },
+              "meta": {
+                "data_version": "2",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "batch_limit",
+      "title": "501条事件触发413，版本不变",
+      "setup": "g",
+      "request": {
+        "method": "POST",
+        "path": "/event/import",
+        "query": {},
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "account_id": "demo",
+          "events": [
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {}
+          ]
+        }
+      },
+      "response": {
+        "status": 413,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "BATCH_TOO_LARGE",
+            "message": "批次或正文超限",
+            "details": {
+              "reason": "EVENTS",
+              "field": "/events"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "501条事件触发413，版本不变",
+      "checks": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/analysis/asset_summary",
+            "query": {
+              "account_id": [
+                "demo"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "cumulative_pnl_rate": "0.089108910891089109",
+                "end_equity_usdt": "110",
+                "external_in_usdt": "101",
+                "external_out_usdt": "0",
+                "from_date": "2026-12-08",
+                "issues": [],
+                "pnl_usdt": "9",
+                "rate_method": "ZENG_DAILY_LINKED",
+                "start_equity_usdt": "0",
+                "to_date": "2026-12-09"
+              },
+              "meta": {
+                "data_version": "2",
+                "metric_basis": "ZENG_ASSET_CHANGE",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/event/list",
+            "query": {
+              "account_id": [
+                "demo"
+              ],
+              "history": [
+                "true"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "items": [
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "opening-1",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T09:00:00Z",
+                    "payload": {
+                      "holdings": [
+                        {
+                          "asset": "USDT",
+                          "basis_mode": "PROVIDED",
+                          "quantity": "101",
+                          "total_cost_usdt": "101"
+                        }
+                      ]
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "OPENING"
+                  },
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "trade-2",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T10:00:00Z",
+                    "payload": {
+                      "fee_amount": "1",
+                      "fee_asset": "USDT",
+                      "fee_category": "STANDARD",
+                      "price": "100",
+                      "quantity": "1",
+                      "quote_amount": "100",
+                      "side": "BUY",
+                      "symbol": "BTC-USDT"
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "TRADE"
+                  }
+                ],
+                "page": 1,
+                "page_size": 100,
+                "total": 2
+              },
+              "meta": {
+                "data_version": "2",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "unknown_account",
+      "title": "不存在账户404",
+      "setup": "g",
+      "request": {
+        "method": "POST",
+        "path": "/event/import",
+        "query": {},
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "account_id": "missing",
+          "events": [
+            {
+              "event_id": "opening-1",
+              "revision": 1,
+              "type": "OPENING",
+              "occurred_at": "2026-12-08T09:00:00Z",
+              "sequence": "1",
+              "payload": {
+                "holdings": [
+                  {
+                    "asset": "USDT",
+                    "quantity": "101",
+                    "basis_mode": "PROVIDED",
+                    "total_cost_usdt": "101"
+                  }
+                ]
+              }
+            },
+            {
+              "event_id": "trade-2",
+              "revision": 1,
+              "type": "TRADE",
+              "occurred_at": "2026-12-08T10:00:00Z",
+              "sequence": "1",
+              "payload": {
+                "symbol": "BTC-USDT",
+                "side": "BUY",
+                "quantity": "1",
+                "price": "100",
+                "quote_amount": "100",
+                "fee_asset": "USDT",
+                "fee_amount": "1"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "NOT_FOUND",
+            "message": "资源不存在",
+            "details": {
+              "reason": "ACCOUNT"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "不存在账户404"
+    },
+    {
+      "id": "unauthorized",
+      "title": "缺少Bearer返回401且不泄露业务数据",
+      "setup": "g",
+      "request": {
+        "method": "POST",
+        "path": "/event/import",
+        "query": {},
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "account_id": "demo"
+        }
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ],
+          "WWW-Authenticate": [
+            "Bearer"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "UNAUTHORIZED",
+            "message": "认证失败"
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "缺少Bearer返回401且不泄露业务数据"
+    },
+    {
+      "id": "post_query",
+      "title": "POST禁止query账户与body账户冲突，且不写入",
+      "setup": "g",
+      "request": {
+        "method": "POST",
+        "path": "/event/import",
+        "query": {
+          "account_id": [
+            "other"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "account_id": "demo",
+          "events": [
+            {
+              "event_id": "opening-1",
+              "revision": 1,
+              "type": "OPENING",
+              "occurred_at": "2026-12-08T09:00:00Z",
+              "sequence": "1",
+              "payload": {
+                "holdings": [
+                  {
+                    "asset": "USDT",
+                    "quantity": "101",
+                    "basis_mode": "PROVIDED",
+                    "total_cost_usdt": "101"
+                  }
+                ]
+              }
+            },
+            {
+              "event_id": "trade-2",
+              "revision": 1,
+              "type": "TRADE",
+              "occurred_at": "2026-12-08T10:00:00Z",
+              "sequence": "1",
+              "payload": {
+                "symbol": "BTC-USDT",
+                "side": "BUY",
+                "quantity": "1",
+                "price": "100",
+                "quote_amount": "100",
+                "fee_asset": "USDT",
+                "fee_amount": "1"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "请求格式错误",
+            "details": {
+              "reason": "INVALID_FORMAT",
+              "field": "query"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "POST禁止query账户与body账户冲突，且不写入",
+      "checks": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/analysis/asset_summary",
+            "query": {
+              "account_id": [
+                "demo"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "cumulative_pnl_rate": "0.089108910891089109",
+                "end_equity_usdt": "110",
+                "external_in_usdt": "101",
+                "external_out_usdt": "0",
+                "from_date": "2026-12-08",
+                "issues": [],
+                "pnl_usdt": "9",
+                "rate_method": "ZENG_DAILY_LINKED",
+                "start_equity_usdt": "0",
+                "to_date": "2026-12-09"
+              },
+              "meta": {
+                "data_version": "2",
+                "metric_basis": "ZENG_ASSET_CHANGE",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/event/list",
+            "query": {
+              "account_id": [
+                "demo"
+              ],
+              "history": [
+                "true"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "items": [
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "opening-1",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T09:00:00Z",
+                    "payload": {
+                      "holdings": [
+                        {
+                          "asset": "USDT",
+                          "basis_mode": "PROVIDED",
+                          "quantity": "101",
+                          "total_cost_usdt": "101"
+                        }
+                      ]
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "OPENING"
+                  },
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "trade-2",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T10:00:00Z",
+                    "payload": {
+                      "fee_amount": "1",
+                      "fee_asset": "USDT",
+                      "fee_category": "STANDARD",
+                      "price": "100",
+                      "quantity": "1",
+                      "quote_amount": "100",
+                      "side": "BUY",
+                      "symbol": "BTC-USDT"
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "TRADE"
+                  }
+                ],
+                "page": 1,
+                "page_size": 100,
+                "total": 2
+              },
+              "meta": {
+                "data_version": "2",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "old_revision",
+      "title": "更正后重跑旧修订不复活，版本3保持",
+      "setup": "corrected",
+      "request": {
+        "method": "POST",
+        "path": "/event/import",
+        "query": {},
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "account_id": "demo",
+          "events": [
+            {
+              "event_id": "opening-1",
+              "revision": 1,
+              "type": "OPENING",
+              "occurred_at": "2026-12-08T09:00:00Z",
+              "sequence": "1",
+              "payload": {
+                "holdings": [
+                  {
+                    "asset": "USDT",
+                    "quantity": "101",
+                    "basis_mode": "PROVIDED",
+                    "total_cost_usdt": "101"
+                  }
+                ]
+              }
+            },
+            {
+              "event_id": "trade-2",
+              "revision": 1,
+              "type": "TRADE",
+              "occurred_at": "2026-12-08T10:00:00Z",
+              "sequence": "1",
+              "payload": {
+                "symbol": "BTC-USDT",
+                "side": "BUY",
+                "quantity": "1",
+                "price": "100",
+                "quote_amount": "100",
+                "fee_asset": "USDT",
+                "fee_amount": "1"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "added": 0,
+            "duplicates": 2
+          },
+          "meta": {
+            "data_version": "3",
+            "rules_version": "zeng-pnl-v1",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "更正后重跑旧修订不复活，版本3保持",
+      "checks": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/analysis/asset_summary",
+            "query": {
+              "account_id": [
+                "demo"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "cumulative_pnl_rate": "0.138613861386138614",
+                "end_equity_usdt": "115",
+                "external_in_usdt": "101",
+                "external_out_usdt": "0",
+                "from_date": "2026-12-08",
+                "issues": [],
+                "pnl_usdt": "14",
+                "rate_method": "ZENG_DAILY_LINKED",
+                "start_equity_usdt": "0",
+                "to_date": "2026-12-09"
+              },
+              "meta": {
+                "data_version": "3",
+                "metric_basis": "ZENG_ASSET_CHANGE",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "write_failure",
+      "title": "SQL发布失败500，响应隐藏内部错误，输入/投影/版本整批回滚",
+      "setup": "g",
+      "request": {
+        "method": "POST",
+        "path": "/event/import",
+        "query": {},
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ],
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "body": {
+          "account_id": "demo",
+          "events": [
+            {
+              "event_id": "trade-2",
+              "revision": 2,
+              "type": "TRADE",
+              "occurred_at": "2026-12-08T10:00:00Z",
+              "sequence": "1",
+              "payload": {
+                "symbol": "BTC-USDT",
+                "side": "BUY",
+                "quantity": "1",
+                "price": "95",
+                "quote_amount": "95",
+                "fee_asset": "USDT",
+                "fee_amount": "1"
+              }
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 500,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INTERNAL_ERROR",
+            "message": "内部错误"
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "SQL发布失败500，响应隐藏内部错误，输入/投影/版本整批回滚",
+      "checks": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/analysis/asset_summary",
+            "query": {
+              "account_id": [
+                "demo"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "cumulative_pnl_rate": "0.089108910891089109",
+                "end_equity_usdt": "110",
+                "external_in_usdt": "101",
+                "external_out_usdt": "0",
+                "from_date": "2026-12-08",
+                "issues": [],
+                "pnl_usdt": "9",
+                "rate_method": "ZENG_DAILY_LINKED",
+                "start_equity_usdt": "0",
+                "to_date": "2026-12-09"
+              },
+              "meta": {
+                "data_version": "2",
+                "metric_basis": "ZENG_ASSET_CHANGE",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/event/list",
+            "query": {
+              "account_id": [
+                "demo"
+              ],
+              "history": [
+                "true"
+              ]
+            },
+            "headers": {
+              "Authorization": [
+                "Bearer <operator-token>"
+              ]
+            },
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json; charset=utf-8"
+              ],
+              "Cache-Control": [
+                "no-store"
+              ],
+              "X-Request-ID": [
+                "<request_id>"
+              ]
+            },
+            "body": {
+              "data": {
+                "items": [
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "opening-1",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T09:00:00Z",
+                    "payload": {
+                      "holdings": [
+                        {
+                          "asset": "USDT",
+                          "basis_mode": "PROVIDED",
+                          "quantity": "101",
+                          "total_cost_usdt": "101"
+                        }
+                      ]
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "OPENING"
+                  },
+                  {
+                    "created_at": "2026-12-09T12:00:00Z",
+                    "data_version": "2",
+                    "event_id": "trade-2",
+                    "is_latest": true,
+                    "occurred_at": "2026-12-08T10:00:00Z",
+                    "payload": {
+                      "fee_amount": "1",
+                      "fee_asset": "USDT",
+                      "fee_category": "STANDARD",
+                      "price": "100",
+                      "quantity": "1",
+                      "quote_amount": "100",
+                      "side": "BUY",
+                      "symbol": "BTC-USDT"
+                    },
+                    "revision": 1,
+                    "sequence": "1",
+                    "type": "TRADE"
+                  }
+                ],
+                "page": 1,
+                "page_size": 100,
+                "total": 2
+              },
+              "meta": {
+                "data_version": "2",
+                "rules_version": "zeng-pnl-v1",
+                "request_id": "<request_id>"
+              }
+            }
+          }
+        }
+      ],
+      "fault": "write_failure"
+    }
+  ]
+}

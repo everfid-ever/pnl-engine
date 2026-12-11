@@ -1,0 +1,111 @@
+{
+  "api_id": "API-10",
+  "stage": "M1",
+  "method": "GET",
+  "path": "/healthz",
+  "cases": [
+    {
+      "id": "healthy",
+      "title": "免认证存活200",
+      "setup": "none",
+      "request": {
+        "method": "GET",
+        "path": "/healthz",
+        "query": {},
+        "headers": {},
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "status": "ok"
+        }
+      },
+      "review": "免认证存活200"
+    },
+    {
+      "id": "unready_dependency",
+      "title": "依赖损坏仍存活200",
+      "setup": "none",
+      "request": {
+        "method": "GET",
+        "path": "/healthz",
+        "query": {},
+        "headers": {},
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "status": "ok"
+        }
+      },
+      "review": "依赖损坏仍存活200",
+      "fault": "storage_unready"
+    },
+    {
+      "id": "unknown_query",
+      "title": "健康接口未知参数400",
+      "setup": "none",
+      "request": {
+        "method": "GET",
+        "path": "/healthz",
+        "query": {
+          "extra": [
+            "1"
+          ]
+        },
+        "headers": {},
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "请求格式错误",
+            "details": {
+              "reason": "INVALID_FORMAT",
+              "field": "query"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "健康接口未知参数400"
+    }
+  ]
+}

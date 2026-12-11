@@ -1,0 +1,633 @@
+{
+  "api_id": "API-05",
+  "stage": "M1",
+  "method": "GET",
+  "path": "/event/list",
+  "cases": [
+    {
+      "id": "history",
+      "title": "完整事件历史、排序、创建时间及行版本",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/event/list",
+        "query": {
+          "account_id": [
+            "demo"
+          ],
+          "history": [
+            "true"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "items": [
+              {
+                "created_at": "2026-12-09T12:00:00Z",
+                "data_version": "2",
+                "event_id": "opening-1",
+                "is_latest": true,
+                "occurred_at": "2026-12-08T09:00:00Z",
+                "payload": {
+                  "holdings": [
+                    {
+                      "asset": "USDT",
+                      "basis_mode": "PROVIDED",
+                      "quantity": "101",
+                      "total_cost_usdt": "101"
+                    }
+                  ]
+                },
+                "revision": 1,
+                "sequence": "1",
+                "type": "OPENING"
+              },
+              {
+                "created_at": "2026-12-09T12:00:00Z",
+                "data_version": "2",
+                "event_id": "trade-2",
+                "is_latest": true,
+                "occurred_at": "2026-12-08T10:00:00Z",
+                "payload": {
+                  "fee_amount": "1",
+                  "fee_asset": "USDT",
+                  "fee_category": "STANDARD",
+                  "price": "100",
+                  "quantity": "1",
+                  "quote_amount": "100",
+                  "side": "BUY",
+                  "symbol": "BTC-USDT"
+                },
+                "revision": 1,
+                "sequence": "1",
+                "type": "TRADE"
+              }
+            ],
+            "page": 1,
+            "page_size": 100,
+            "total": 2
+          },
+          "meta": {
+            "data_version": "2",
+            "rules_version": "zeng-pnl-v1",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "完整事件历史、排序、创建时间及行版本"
+    },
+    {
+      "id": "page1",
+      "title": "第一页返回快照版本2",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/event/list",
+        "query": {
+          "account_id": [
+            "demo"
+          ],
+          "page_size": [
+            "1"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "items": [
+              {
+                "created_at": "2026-12-09T12:00:00Z",
+                "data_version": "2",
+                "event_id": "opening-1",
+                "is_latest": true,
+                "occurred_at": "2026-12-08T09:00:00Z",
+                "payload": {
+                  "holdings": [
+                    {
+                      "asset": "USDT",
+                      "basis_mode": "PROVIDED",
+                      "quantity": "101",
+                      "total_cost_usdt": "101"
+                    }
+                  ]
+                },
+                "revision": 1,
+                "sequence": "1",
+                "type": "OPENING"
+              }
+            ],
+            "page": 1,
+            "page_size": 1,
+            "total": 2
+          },
+          "meta": {
+            "data_version": "2",
+            "rules_version": "zeng-pnl-v1",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "第一页返回快照版本2"
+    },
+    {
+      "id": "page2",
+      "title": "第二页带version2返回第二条事件",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/event/list",
+        "query": {
+          "account_id": [
+            "demo"
+          ],
+          "page": [
+            "2"
+          ],
+          "page_size": [
+            "1"
+          ],
+          "data_version": [
+            "2"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "items": [
+              {
+                "created_at": "2026-12-09T12:00:00Z",
+                "data_version": "2",
+                "event_id": "trade-2",
+                "is_latest": true,
+                "occurred_at": "2026-12-08T10:00:00Z",
+                "payload": {
+                  "fee_amount": "1",
+                  "fee_asset": "USDT",
+                  "fee_category": "STANDARD",
+                  "price": "100",
+                  "quantity": "1",
+                  "quote_amount": "100",
+                  "side": "BUY",
+                  "symbol": "BTC-USDT"
+                },
+                "revision": 1,
+                "sequence": "1",
+                "type": "TRADE"
+              }
+            ],
+            "page": 2,
+            "page_size": 1,
+            "total": 2
+          },
+          "meta": {
+            "data_version": "2",
+            "rules_version": "zeng-pnl-v1",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "第二页带version2返回第二条事件"
+    },
+    {
+      "id": "void_latest",
+      "title": "最高VOID仍可查，业务字段为null",
+      "setup": "voided",
+      "request": {
+        "method": "GET",
+        "path": "/event/list",
+        "query": {
+          "account_id": [
+            "demo"
+          ],
+          "event_id": [
+            "trade-2"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "items": [
+              {
+                "event_id": "trade-2",
+                "revision": 2,
+                "type": "VOID",
+                "occurred_at": null,
+                "sequence": null,
+                "payload": null,
+                "created_at": "2026-12-09T12:00:00Z",
+                "data_version": "3",
+                "is_latest": true
+              }
+            ],
+            "total": 1,
+            "page": 1,
+            "page_size": 100
+          },
+          "meta": {
+            "data_version": "3",
+            "rules_version": "zeng-pnl-v1",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "最高VOID仍可查，业务字段为null"
+    },
+    {
+      "id": "void_history",
+      "title": "history=true保留原成交和VOID两条修订",
+      "setup": "voided",
+      "request": {
+        "method": "GET",
+        "path": "/event/list",
+        "query": {
+          "account_id": [
+            "demo"
+          ],
+          "event_id": [
+            "trade-2"
+          ],
+          "history": [
+            "true"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "items": [
+              {
+                "created_at": "2026-12-09T12:00:00Z",
+                "data_version": "2",
+                "event_id": "trade-2",
+                "is_latest": false,
+                "occurred_at": "2026-12-08T10:00:00Z",
+                "payload": {
+                  "fee_amount": "1",
+                  "fee_asset": "USDT",
+                  "fee_category": "STANDARD",
+                  "price": "100",
+                  "quantity": "1",
+                  "quote_amount": "100",
+                  "side": "BUY",
+                  "symbol": "BTC-USDT"
+                },
+                "revision": 1,
+                "sequence": "1",
+                "type": "TRADE"
+              },
+              {
+                "event_id": "trade-2",
+                "revision": 2,
+                "type": "VOID",
+                "occurred_at": null,
+                "sequence": null,
+                "payload": null,
+                "created_at": "2026-12-09T12:00:00Z",
+                "data_version": "3",
+                "is_latest": true
+              }
+            ],
+            "total": 2,
+            "page": 1,
+            "page_size": 100
+          },
+          "meta": {
+            "data_version": "3",
+            "rules_version": "zeng-pnl-v1",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "history=true保留原成交和VOID两条修订"
+    },
+    {
+      "id": "missing_version",
+      "title": "第二页不带版本400",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/event/list",
+        "query": {
+          "account_id": [
+            "demo"
+          ],
+          "page": [
+            "2"
+          ],
+          "page_size": [
+            "1"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "请求格式错误",
+            "details": {
+              "reason": "INVALID_PAGINATION"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "第二页不带版本400"
+    },
+    {
+      "id": "stale_version",
+      "title": "更正后用旧版本翻页409",
+      "setup": "corrected",
+      "request": {
+        "method": "GET",
+        "path": "/event/list",
+        "query": {
+          "account_id": [
+            "demo"
+          ],
+          "page": [
+            "2"
+          ],
+          "page_size": [
+            "1"
+          ],
+          "data_version": [
+            "2"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 409,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "DATA_CHANGED",
+            "details": {
+              "field": "data_version",
+              "reason": "SNAPSHOT_VERSION"
+            },
+            "message": "数据已变化，请从第一页重新查询"
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "更正后用旧版本翻页409"
+    },
+    {
+      "id": "unknown_account",
+      "title": "不存在账户404",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/event/list",
+        "query": {
+          "account_id": [
+            "missing"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "NOT_FOUND",
+            "message": "资源不存在",
+            "details": {
+              "reason": "ACCOUNT"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "不存在账户404"
+    },
+    {
+      "id": "missing_account",
+      "title": "缺少账户400",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/event/list",
+        "query": {},
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "请求格式错误",
+            "details": {
+              "reason": "INVALID_FORMAT",
+              "field": "account_id"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "缺少账户400"
+    },
+    {
+      "id": "unauthorized",
+      "title": "缺少Bearer返回401且不泄露业务数据",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/event/list",
+        "query": {
+          "account_id": [
+            "demo"
+          ]
+        },
+        "headers": {},
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ],
+          "WWW-Authenticate": [
+            "Bearer"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "UNAUTHORIZED",
+            "message": "认证失败"
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "缺少Bearer返回401且不泄露业务数据"
+    }
+  ]
+}

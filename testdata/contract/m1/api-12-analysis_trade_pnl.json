@@ -1,0 +1,624 @@
+{
+  "api_id": "API-12",
+  "stage": "M1",
+  "method": "GET",
+  "path": "/analysis/trade_pnl",
+  "cases": [
+    {
+      "id": "all",
+      "title": "费用独立扣减：closing=-1/U=10/total=9/ROI=.09",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/trade_pnl",
+        "query": {
+          "account_id": [
+            "demo"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "from_date": "2026-12-08",
+            "issues": [],
+            "items": [
+              {
+                "asset": null,
+                "average_buy_price_usdt": "100",
+                "average_sell_price_usdt": null,
+                "closing_pnl_usdt": "-1",
+                "diluted_cost_usdt": "100",
+                "fee_by_asset": {
+                  "USDT": "1"
+                },
+                "holding_base_amount": "1",
+                "issues": [],
+                "last_price_usdt": "110",
+                "matched_base_amount": "0",
+                "pt_fee_value_usdt": "0",
+                "roi": "0.09",
+                "symbol": "BTC-USDT",
+                "total_buy_base_amount": "1",
+                "total_buy_value_usdt": "100",
+                "total_fee_value_usdt": "1",
+                "total_pnl_usdt": "9",
+                "total_sell_base_amount": "0",
+                "total_sell_value_usdt": "0",
+                "unrealized_pnl_usdt": "10"
+              }
+            ],
+            "scope": "all",
+            "to_date": "2026-12-09",
+            "totals": {
+              "closing_pnl_usdt": "-1",
+              "pt_fee_value_usdt": "0",
+              "roi": "0.09",
+              "total_buy_value_usdt": "100",
+              "total_fee_value_usdt": "1",
+              "total_pnl_usdt": "9",
+              "total_sell_value_usdt": "0",
+              "unrealized_pnl_usdt": "10"
+            }
+          },
+          "meta": {
+            "data_version": "2",
+            "metric_basis": "ZENG_PERIOD_AGGREGATE",
+            "rules_version": "zeng-pnl-v1",
+            "value_basis": "QUOTE_CONVERTED",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "费用独立扣减：closing=-1/U=10/total=9/ROI=.09"
+    },
+    {
+      "id": "asset",
+      "title": "按基础资产汇总，asset=BTC、symbol=null",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/trade_pnl",
+        "query": {
+          "account_id": [
+            "demo"
+          ],
+          "asset": [
+            "BTC"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "from_date": "2026-12-08",
+            "issues": [],
+            "items": [
+              {
+                "asset": "BTC",
+                "average_buy_price_usdt": "100",
+                "average_sell_price_usdt": null,
+                "closing_pnl_usdt": "-1",
+                "diluted_cost_usdt": "100",
+                "fee_by_asset": {
+                  "USDT": "1"
+                },
+                "holding_base_amount": "1",
+                "issues": [],
+                "last_price_usdt": "110",
+                "matched_base_amount": "0",
+                "pt_fee_value_usdt": "0",
+                "roi": "0.09",
+                "symbol": null,
+                "total_buy_base_amount": "1",
+                "total_buy_value_usdt": "100",
+                "total_fee_value_usdt": "1",
+                "total_pnl_usdt": "9",
+                "total_sell_base_amount": "0",
+                "total_sell_value_usdt": "0",
+                "unrealized_pnl_usdt": "10"
+              }
+            ],
+            "scope": "asset",
+            "to_date": "2026-12-09",
+            "totals": {
+              "closing_pnl_usdt": "-1",
+              "pt_fee_value_usdt": "0",
+              "roi": "0.09",
+              "total_buy_value_usdt": "100",
+              "total_fee_value_usdt": "1",
+              "total_pnl_usdt": "9",
+              "total_sell_value_usdt": "0",
+              "unrealized_pnl_usdt": "10"
+            }
+          },
+          "meta": {
+            "data_version": "2",
+            "metric_basis": "ZENG_PERIOD_AGGREGATE",
+            "rules_version": "zeng-pnl-v1",
+            "value_basis": "QUOTE_CONVERTED",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "按基础资产汇总，asset=BTC、symbol=null"
+    },
+    {
+      "id": "symbol",
+      "title": "按BTC-USDT汇总，asset=null",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/trade_pnl",
+        "query": {
+          "account_id": [
+            "demo"
+          ],
+          "symbol": [
+            "BTC-USDT"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "from_date": "2026-12-08",
+            "issues": [],
+            "items": [
+              {
+                "asset": null,
+                "average_buy_price_usdt": "100",
+                "average_sell_price_usdt": null,
+                "closing_pnl_usdt": "-1",
+                "diluted_cost_usdt": "100",
+                "fee_by_asset": {
+                  "USDT": "1"
+                },
+                "holding_base_amount": "1",
+                "issues": [],
+                "last_price_usdt": "110",
+                "matched_base_amount": "0",
+                "pt_fee_value_usdt": "0",
+                "roi": "0.09",
+                "symbol": "BTC-USDT",
+                "total_buy_base_amount": "1",
+                "total_buy_value_usdt": "100",
+                "total_fee_value_usdt": "1",
+                "total_pnl_usdt": "9",
+                "total_sell_base_amount": "0",
+                "total_sell_value_usdt": "0",
+                "unrealized_pnl_usdt": "10"
+              }
+            ],
+            "scope": "symbol",
+            "to_date": "2026-12-09",
+            "totals": {
+              "closing_pnl_usdt": "-1",
+              "pt_fee_value_usdt": "0",
+              "roi": "0.09",
+              "total_buy_value_usdt": "100",
+              "total_fee_value_usdt": "1",
+              "total_pnl_usdt": "9",
+              "total_sell_value_usdt": "0",
+              "unrealized_pnl_usdt": "10"
+            }
+          },
+          "meta": {
+            "data_version": "2",
+            "metric_basis": "ZENG_PERIOD_AGGREGATE",
+            "rules_version": "zeng-pnl-v1",
+            "value_basis": "QUOTE_CONVERTED",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "按BTC-USDT汇总，asset=null"
+    },
+    {
+      "id": "cumulative",
+      "title": "累计模式，周期起点来自分析起点",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/trade_pnl",
+        "query": {
+          "account_id": [
+            "demo"
+          ],
+          "mode": [
+            "cumulative"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "from_date": "2026-12-08",
+            "issues": [],
+            "items": [
+              {
+                "asset": null,
+                "average_buy_price_usdt": "100",
+                "average_sell_price_usdt": null,
+                "closing_pnl_usdt": "-1",
+                "diluted_cost_usdt": "100",
+                "fee_by_asset": {
+                  "USDT": "1"
+                },
+                "holding_base_amount": "1",
+                "issues": [],
+                "last_price_usdt": "110",
+                "matched_base_amount": "0",
+                "pt_fee_value_usdt": "0",
+                "roi": "0.09",
+                "symbol": "BTC-USDT",
+                "total_buy_base_amount": "1",
+                "total_buy_value_usdt": "100",
+                "total_fee_value_usdt": "1",
+                "total_pnl_usdt": "9",
+                "total_sell_base_amount": "0",
+                "total_sell_value_usdt": "0",
+                "unrealized_pnl_usdt": "10"
+              }
+            ],
+            "scope": "all",
+            "to_date": "2026-12-09",
+            "totals": {
+              "closing_pnl_usdt": "-1",
+              "pt_fee_value_usdt": "0",
+              "roi": "0.09",
+              "total_buy_value_usdt": "100",
+              "total_fee_value_usdt": "1",
+              "total_pnl_usdt": "9",
+              "total_sell_value_usdt": "0",
+              "unrealized_pnl_usdt": "10"
+            }
+          },
+          "meta": {
+            "data_version": "2",
+            "metric_basis": "ZENG_PERIOD_AGGREGATE",
+            "rules_version": "zeng-pnl-v1",
+            "value_basis": "QUOTE_CONVERTED",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "累计模式，周期起点来自分析起点"
+    },
+    {
+      "id": "corrected",
+      "title": "买价95，closing=-1/U=15/total=14/ROI=14/95",
+      "setup": "corrected",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/trade_pnl",
+        "query": {
+          "account_id": [
+            "demo"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "from_date": "2026-12-08",
+            "issues": [],
+            "items": [
+              {
+                "asset": null,
+                "average_buy_price_usdt": "95",
+                "average_sell_price_usdt": null,
+                "closing_pnl_usdt": "-1",
+                "diluted_cost_usdt": "95",
+                "fee_by_asset": {
+                  "USDT": "1"
+                },
+                "holding_base_amount": "1",
+                "issues": [],
+                "last_price_usdt": "110",
+                "matched_base_amount": "0",
+                "pt_fee_value_usdt": "0",
+                "roi": "0.147368421052631579",
+                "symbol": "BTC-USDT",
+                "total_buy_base_amount": "1",
+                "total_buy_value_usdt": "95",
+                "total_fee_value_usdt": "1",
+                "total_pnl_usdt": "14",
+                "total_sell_base_amount": "0",
+                "total_sell_value_usdt": "0",
+                "unrealized_pnl_usdt": "15"
+              }
+            ],
+            "scope": "all",
+            "to_date": "2026-12-09",
+            "totals": {
+              "closing_pnl_usdt": "-1",
+              "pt_fee_value_usdt": "0",
+              "roi": "0.147368421052631579",
+              "total_buy_value_usdt": "95",
+              "total_fee_value_usdt": "1",
+              "total_pnl_usdt": "14",
+              "total_sell_value_usdt": "0",
+              "unrealized_pnl_usdt": "15"
+            }
+          },
+          "meta": {
+            "data_version": "3",
+            "metric_basis": "ZENG_PERIOD_AGGREGATE",
+            "rules_version": "zeng-pnl-v1",
+            "value_basis": "QUOTE_CONVERTED",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "买价95，closing=-1/U=15/total=14/ROI=14/95"
+    },
+    {
+      "id": "invalid_mode",
+      "title": "未知mode返回400",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/trade_pnl",
+        "query": {
+          "account_id": [
+            "demo"
+          ],
+          "mode": [
+            "other"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "请求格式错误",
+            "details": {
+              "reason": "INVALID_FORMAT",
+              "field": "mode"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "未知mode返回400"
+    },
+    {
+      "id": "missing_account",
+      "title": "缺少账户400",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/trade_pnl",
+        "query": {},
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "请求格式错误",
+            "details": {
+              "reason": "INVALID_FORMAT",
+              "field": "account_id"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "缺少账户400"
+    },
+    {
+      "id": "unknown_account",
+      "title": "不存在账户404",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/trade_pnl",
+        "query": {
+          "account_id": [
+            "missing"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "NOT_FOUND",
+            "message": "资源不存在",
+            "details": {
+              "reason": "ACCOUNT"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "不存在账户404"
+    },
+    {
+      "id": "unauthorized",
+      "title": "缺少Bearer返回401且不泄露业务数据",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/trade_pnl",
+        "query": {
+          "account_id": [
+            "demo"
+          ]
+        },
+        "headers": {},
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ],
+          "WWW-Authenticate": [
+            "Bearer"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "UNAUTHORIZED",
+            "message": "认证失败"
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "缺少Bearer返回401且不泄露业务数据"
+    }
+  ]
+}

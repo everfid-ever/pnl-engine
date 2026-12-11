@@ -1,0 +1,190 @@
+{
+  "api_id": "API-03",
+  "stage": "M1",
+  "method": "GET",
+  "path": "/config/get",
+  "cases": [
+    {
+      "id": "config",
+      "title": "配置完整，14 REST/csv=true/web=false，未启用能力false",
+      "setup": "none",
+      "request": {
+        "method": "GET",
+        "path": "/config/get",
+        "query": {},
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ],
+          "X-Request-ID": [
+            "client-supplied-id"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "assets": [
+              {
+                "asset": "BTC",
+                "quantity_scale": 8
+              },
+              {
+                "asset": "ETH",
+                "quantity_scale": 8
+              },
+              {
+                "asset": "USDT",
+                "quantity_scale": 18
+              }
+            ],
+            "capabilities": {
+              "clickhouse": false,
+              "csv": true,
+              "incremental": false,
+              "kafka": false,
+              "multi_quote": false,
+              "redis": false,
+              "rest_operations": 14,
+              "web": false,
+              "websocket": false
+            },
+            "daily_price_max_age_seconds": 900,
+            "limits": {
+              "accounts": 100,
+              "assets": 100,
+              "body_bytes": 2097152,
+              "event_records_per_account": 10000,
+              "events_per_batch": 500,
+              "price_records_per_account": 100000,
+              "prices_per_batch": 1000,
+              "projection_rows_per_account": 100000,
+              "query_days": 366
+            },
+            "price_max_age_seconds": 300,
+            "rate_method": "ZENG_DAILY_LINKED",
+            "rules_version": "zeng-pnl-v1",
+            "stage": "M1_P07",
+            "symbols": [
+              {
+                "base": "BTC",
+                "price_scale": 8,
+                "quote": "USDT",
+                "settlement_scale": 8,
+                "symbol": "BTC-USDT"
+              },
+              {
+                "base": "ETH",
+                "price_scale": 8,
+                "quote": "USDT",
+                "settlement_scale": 8,
+                "symbol": "ETH-USDT"
+              }
+            ],
+            "valuation_asset": "USDT"
+          },
+          "meta": {
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "配置完整，14 REST/csv=true/web=false，未启用能力false"
+    },
+    {
+      "id": "unknown_query",
+      "title": "未知查询参数400",
+      "setup": "none",
+      "request": {
+        "method": "GET",
+        "path": "/config/get",
+        "query": {
+          "extra": [
+            "1"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "请求格式错误",
+            "details": {
+              "reason": "INVALID_FORMAT",
+              "field": "query"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "未知查询参数400"
+    },
+    {
+      "id": "unauthorized",
+      "title": "缺少Bearer返回401且不泄露业务数据",
+      "setup": "none",
+      "request": {
+        "method": "GET",
+        "path": "/config/get",
+        "query": {},
+        "headers": {},
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ],
+          "WWW-Authenticate": [
+            "Bearer"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "UNAUTHORIZED",
+            "message": "认证失败"
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "缺少Bearer返回401且不泄露业务数据"
+    }
+  ]
+}

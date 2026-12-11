@@ -1,0 +1,341 @@
+{
+  "api_id": "API-14",
+  "stage": "M1",
+  "method": "GET",
+  "path": "/analysis/btc_benchmark",
+  "cases": [
+    {
+      "id": "missing_start",
+      "title": "起点缺价，基准收益率null并说明缺价",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/btc_benchmark",
+        "query": {
+          "account_id": [
+            "demo"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "btc_return_rate": null,
+            "end_price_usdt": "110",
+            "from_date": "2026-12-08",
+            "issues": [
+              {
+                "asset": "BTC",
+                "at": "2026-12-08T00:00:00Z",
+                "reason": "MISSING_PRICE"
+              }
+            ],
+            "start_price_usdt": null,
+            "to_date": "2026-12-09"
+          },
+          "meta": {
+            "data_version": "2",
+            "metric_basis": "ZENG_ASSET_CHANGE",
+            "rules_version": "zeng-pnl-v1",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "起点缺价，基准收益率null并说明缺价"
+    },
+    {
+      "id": "complete",
+      "title": "边界价格100→110，基准收益率0.1",
+      "setup": "benchmark",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/btc_benchmark",
+        "query": {
+          "account_id": [
+            "demo"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "btc_return_rate": "0.1",
+            "end_price_usdt": "110",
+            "from_date": "2026-12-08",
+            "issues": [],
+            "start_price_usdt": "100",
+            "to_date": "2026-12-09"
+          },
+          "meta": {
+            "data_version": "2",
+            "metric_basis": "ZENG_ASSET_CHANGE",
+            "rules_version": "zeng-pnl-v1",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "边界价格100→110，基准收益率0.1"
+    },
+    {
+      "id": "no_events",
+      "title": "空账户422 NO_EVENTS",
+      "setup": "empty",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/btc_benchmark",
+        "query": {
+          "account_id": [
+            "empty"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 422,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "VALIDATION_FAILED",
+            "details": {
+              "reason": "NO_EVENTS"
+            },
+            "message": "业务校验失败"
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "空账户422 NO_EVENTS"
+    },
+    {
+      "id": "invalid_date",
+      "title": "非法日期400",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/btc_benchmark",
+        "query": {
+          "account_id": [
+            "demo"
+          ],
+          "from_date": [
+            "bad"
+          ],
+          "to_date": [
+            "2026-12-09"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "请求格式错误",
+            "details": {
+              "reason": "INVALID_FORMAT",
+              "field": "from_date"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "非法日期400"
+    },
+    {
+      "id": "missing_account",
+      "title": "缺少账户400",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/btc_benchmark",
+        "query": {},
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "请求格式错误",
+            "details": {
+              "reason": "INVALID_FORMAT",
+              "field": "account_id"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "缺少账户400"
+    },
+    {
+      "id": "unknown_account",
+      "title": "不存在账户404",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/btc_benchmark",
+        "query": {
+          "account_id": [
+            "missing"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "NOT_FOUND",
+            "message": "资源不存在",
+            "details": {
+              "reason": "ACCOUNT"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "不存在账户404"
+    },
+    {
+      "id": "unauthorized",
+      "title": "缺少Bearer返回401且不泄露业务数据",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/btc_benchmark",
+        "query": {
+          "account_id": [
+            "demo"
+          ]
+        },
+        "headers": {},
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ],
+          "WWW-Authenticate": [
+            "Bearer"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "UNAUTHORIZED",
+            "message": "认证失败"
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "缺少Bearer返回401且不泄露业务数据"
+    }
+  ]
+}

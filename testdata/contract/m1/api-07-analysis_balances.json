@@ -1,0 +1,486 @@
+{
+  "api_id": "API-07",
+  "stage": "M1",
+  "method": "GET",
+  "path": "/analysis/balances",
+  "cases": [
+    {
+      "id": "balances",
+      "title": "实际BTC数量1、权益110；ETH和USDT数量0",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/balances",
+        "query": {
+          "account_id": [
+            "demo"
+          ],
+          "at": [
+            "2026-12-08T23:59:01Z"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "at": "2026-12-08T23:59:01Z",
+            "equity_usdt": "110",
+            "issues": [],
+            "items": [
+              {
+                "asset": "BTC",
+                "mark_at": "2026-12-08T23:59:00Z",
+                "mark_price_usdt": "110",
+                "market_value_usdt": "110",
+                "quantity": "1",
+                "valuation_status": "COMPLETE"
+              },
+              {
+                "asset": "ETH",
+                "mark_at": null,
+                "mark_price_usdt": null,
+                "market_value_usdt": "0",
+                "quantity": "0",
+                "valuation_status": "COMPLETE"
+              },
+              {
+                "asset": "USDT",
+                "mark_at": null,
+                "mark_price_usdt": "1",
+                "market_value_usdt": "0",
+                "quantity": "0",
+                "valuation_status": "COMPLETE"
+              }
+            ]
+          },
+          "meta": {
+            "data_version": "2",
+            "metric_basis": "ZENG_ASSET_CHANGE",
+            "rules_version": "zeng-pnl-v1",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "实际BTC数量1、权益110；ETH和USDT数量0"
+    },
+    {
+      "id": "empty",
+      "title": "空账户items=[]、权益0",
+      "setup": "empty",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/balances",
+        "query": {
+          "account_id": [
+            "empty"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "at": "2026-12-09T12:00:00Z",
+            "equity_usdt": "0",
+            "issues": [],
+            "items": []
+          },
+          "meta": {
+            "data_version": "0",
+            "metric_basis": "ZENG_ASSET_CHANGE",
+            "rules_version": "zeng-pnl-v1",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "空账户items=[]、权益0"
+    },
+    {
+      "id": "stale_mark",
+      "title": "陈旧价保留数量与观测，但权益和依赖金额null",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/balances",
+        "query": {
+          "account_id": [
+            "demo"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "at": "2026-12-09T12:00:00Z",
+            "equity_usdt": null,
+            "issues": [
+              {
+                "asset": "BTC",
+                "at": "2026-12-09T12:00:00Z",
+                "reason": "STALE_PRICE"
+              }
+            ],
+            "items": [
+              {
+                "asset": "BTC",
+                "mark_at": "2026-12-08T23:59:00Z",
+                "mark_price_usdt": "110",
+                "market_value_usdt": null,
+                "quantity": "1",
+                "valuation_status": "STALE_PRICE"
+              },
+              {
+                "asset": "ETH",
+                "mark_at": null,
+                "mark_price_usdt": null,
+                "market_value_usdt": "0",
+                "quantity": "0",
+                "valuation_status": "COMPLETE"
+              },
+              {
+                "asset": "USDT",
+                "mark_at": null,
+                "mark_price_usdt": "1",
+                "market_value_usdt": "0",
+                "quantity": "0",
+                "valuation_status": "COMPLETE"
+              }
+            ]
+          },
+          "meta": {
+            "data_version": "2",
+            "metric_basis": "ZENG_ASSET_CHANGE",
+            "rules_version": "zeng-pnl-v1",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "陈旧价保留数量与观测，但权益和依赖金额null"
+    },
+    {
+      "id": "invalid_at",
+      "title": "时间小数超过微秒400",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/balances",
+        "query": {
+          "account_id": [
+            "demo"
+          ],
+          "at": [
+            "2026-12-08T12:00:00.1234567Z"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "请求格式错误",
+            "details": {
+              "reason": "INVALID_FORMAT",
+              "field": "at"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "时间小数超过微秒400"
+    },
+    {
+      "id": "get_body",
+      "title": "GET拒绝非空JSON body",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/balances",
+        "query": {
+          "account_id": [
+            "demo"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": {
+          "account_id": "other"
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "请求格式错误",
+            "details": {
+              "reason": "INVALID_FORMAT",
+              "field": "body"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "GET拒绝非空JSON body"
+    },
+    {
+      "id": "duplicate_account",
+      "title": "重复account_id不允许覆盖",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/balances",
+        "query": {
+          "account_id": [
+            "demo",
+            "other"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "请求格式错误",
+            "details": {
+              "reason": "INVALID_FORMAT",
+              "field": "query"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "重复account_id不允许覆盖"
+    },
+    {
+      "id": "missing_account",
+      "title": "缺少账户400",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/balances",
+        "query": {},
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "请求格式错误",
+            "details": {
+              "reason": "INVALID_FORMAT",
+              "field": "account_id"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "缺少账户400"
+    },
+    {
+      "id": "unknown_account",
+      "title": "不存在账户404",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/balances",
+        "query": {
+          "account_id": [
+            "missing"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "NOT_FOUND",
+            "message": "资源不存在",
+            "details": {
+              "reason": "ACCOUNT"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "不存在账户404"
+    },
+    {
+      "id": "unauthorized",
+      "title": "缺少Bearer返回401且不泄露业务数据",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/balances",
+        "query": {
+          "account_id": [
+            "demo"
+          ]
+        },
+        "headers": {},
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ],
+          "WWW-Authenticate": [
+            "Bearer"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "UNAUTHORIZED",
+            "message": "认证失败"
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "缺少Bearer返回401且不泄露业务数据"
+    }
+  ]
+}

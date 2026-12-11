@@ -11,7 +11,7 @@ IDL / Thrift → 生成 DTO 与 Router → Controller → Application Service
                                              → Domain（按业务需要）→ Mapper / Client
 ```
 
-业务口径以 [Zeng对齐](zeng-alignment.md)、[需求](requirements.md) 和 [API](api.md) 为准。用户已授权HTTP v0.4采用业务/用例路径及query/body账户范围；金融v0.3、zeng-pnl-v1、canonical-v1与SQL schema保持不变。前端独立；M2–M4、D05 与最终验收仍待完成。
+业务口径以 [Zeng对齐](zeng-alignment.md)、[需求](requirements.md) 和 [API](api.md) 为准。用户已授权HTTP v0.4采用业务/用例路径及query/body账户范围；金融v0.3、zeng-pnl-v1、canonical-v1与SQL schema保持不变。前端独立；D05设计已澄清，P08实现验收及M2–M4/最终验收仍待完成。
 
 ## 2. Controller：仅适配 HTTP
 
@@ -129,6 +129,7 @@ HTTP 的 `BindAndValidate` 对生成请求做绑定，在 HTTP 边界用反射�
 
 - Service/Domain 返回结构化 Go error，固定状态码与错误信封集中在 httpx；禁止按中文错误文本分类。
 - 保留全部现有金融、故障和事务断言，不为重构修改金样例或删除测试。开发不要求机械增加单测，但原有检查必须通过。
+- M1逐接口请求、setup和完整预期响应在 `testdata/contract/m1`；内存及MySQL HTTP复用tests/testutil执行器。接口行为修改时逐项核对预期来源，禁止用实际输出自动覆盖金样例；完整JSON比对只规范化已校验的request_id。报告见[M1接口验收](m1-api-acceptance.md)。
 - 仓库级分层与构造约束集中在 `tests/architecture_test.go`，使用tests测试包，随 `go test ./...` 执行；不单独设置根目录architecture目录。
 - Mapper 私有事务测试留原包；跨 HTTP/CSV/MySQL 测试位于 `tests/integration`，避免 Controller→Provider→Mapper 与内部测试构成导入环。测试造故障通过真实 SQL/测试连接完成，不在生产 Mapper 增加故障开关。
 - 修改后执行 gofmt、Go 单测/竞态、vet/build、生成一致性、真实 MySQL 集成、既有性能预算及全新 Compose；记录实际执行范围。集成未提供 DSN 时明确失败，只清理本次创建的库/卷。
@@ -143,7 +144,7 @@ HTTP 的 `BindAndValidate` 对生成请求做绑定，在 HTTP 边界用反射�
 - 买入费用不资本化到交易Bv，总费用在closing独立扣除；转出进入统计卖出；单资产不扣内部成交流J。旧T/J算法不再作为业务基线。
 - 账户日收益率从汇总金额计算；累计率链接每天的率；ROI按总PNL/总买入估值；零/未知分母按需求分别返回0/null。
 - 周期期初、OPENING申报成本、充提市值与交易申报值明确区分，不强制账户PNL等于交易PNL。
-- M2多计价币归集前必须关闭D05；不得将同一份期初复制到多个币对。
+- M2按[D05](d05-multi-quote-allocation.md)固定整数权重全量分配期初/充提，先分配后过滤、先分桶计算再加总；不得复制全额期初或跨桶重新配对。P08实现验收前不启用多币种；未来schema/规则/输出变更按[M2计划](m2-implementation-plan.md)显式迁移，当前M1冻结口径不变。
 - 全部财务使用Decimal80位、HalfEven；输入普通小数、范围/精度明确。内部状态不从显示舍入值恢复；允许必要的受控舍入，拒绝非法运算/溢出/除零。
 - 事件采用半开区间，估值价格可等于目标时刻。不得沿用v0.2“所有价格必须严格早于at”的旧断言。
 - 缺价保持已知数量，依赖值null，不用0冒充未知；默认估值年龄是工程策略，不冒称原文唯一规定。

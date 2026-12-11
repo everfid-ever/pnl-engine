@@ -2,11 +2,13 @@
 
 用Go实现现货资产与交易PNL分析后端，最终业务口径和工程能力与Zeng文档对齐。前端由用户在独立项目实现，本仓库不提供页面或静态资源服务。
 
-已完成M0–M1（P00–P07）后端范围的实现与本地自动检查：纯计算、MySQL/14 REST、CSV及Compose。当前证据见[P07与M1报告](docs/p07-report.md)。M2–M4、D05及最终项目签收尚未完成，阶段简化不删除最终目标。
+已完成M0–M1（P00–P07）后端范围的实现与本地自动检查：纯计算、MySQL/14 REST、CSV及Compose。当前证据见[P07与M1报告](docs/p07-report.md)。D05设计已澄清、实现验收待P08；M2–M4及最终项目签收尚未完成，阶段简化不删除最终目标。
 
 工程组织逐条采用psych-core-api的Agents规范：Thrift/Hertz按业务生成DTO和路由、薄Controller、Provider/Wire与生成Req/Resp。开发生成命令见[全局规范](docs/Agents.md)。工程组织统一采用psych-core-api主模板，规范见[Agents](docs/Agents.md)，目标目录和实施步骤见[重构计划](docs/refactoring-plan.md)，迁移证据见[重构报告](docs/refactoring-report.md)。
 
 Provider保持独立，业务服务统一从 `provider.Get().<Feature>Service` 获取；HTTP启动一次初始化，维护/离线入口直接使用Wire生成构造函数及cleanup。测试装配只在tests/testutil。
+
+M1每个接口的请求及完整响应JSON、正常/异常场景和实际测试结果见[M1接口验收报告](docs/m1-api-acceptance.md)。
 
 ## 接口代码生成
 
@@ -80,7 +82,7 @@ go run ./cmd/pnl-cli replay --input testdata/cases/fees.json --expect testdata/c
 
 输入文件显式提供now、from_date、to_date和完整events/prices历史；at可选，默认now。`--at`可覆盖持仓/占比截止点，期间指标仍使用日期区间。规则默认由纯函数提供，也可使用`--rules config/rules.json`；规则文件通过CLI读取，不由计算核心加载。
 
-M0支持配置中的BASE/USDT，默认BTC/ETH；BTC用于基准。输入文件上限32MiB，单个JSON值、禁止重复/未知字段和null，嵌套最多64层。真实导入API的条数/正文限额属于M1。多计价币及第三币费用在M2关闭D05后实现。
+M0支持配置中的BASE/USDT，默认BTC/ETH；BTC用于基准。输入文件上限32MiB，单个JSON值、禁止重复/未知字段和null，嵌套最多64层。真实导入API的条数/正文限额属于M1。多计价币及第三币费用按已澄清D05在M2/P08实现并验收。
 
 `--expect`检查独立expected文件明确列出的字段；数组长度/顺序必须一致，未列字段不算覆盖。[fixture清单](testdata/manifest.json)含G、更正、费用、买卖交错和转入转出五组样例。没有完整事件历史时，不可把离线结果视为已证明源数据齐全。
 
@@ -168,4 +170,4 @@ go test -tags=integration,performance ./tests/integration -run TestM1Performance
 
 需要专用可达MySQL和PNL_TEST_MYSQL_DSN；仅创建/清理自己新建的随机测试库，不能使用已有开发库作清理对象。M1实测10000物理记录（含修订）导入约4.28秒、查询约63–64毫秒、完整参考计算约21毫秒；同一Go测试进程累积峰值约64MiB，包含客户端/服务/驱动/生成器/参考计算，非单独服务器或MySQL内存。预算、范围、原始JSON和自动检查边界见P07报告，不是M4最终SLO。
 
-下一步P08必须先关闭D05的多计价币期初/充提分配问题，再扩展第三币费用和增量。最终Z01–Z40仍需按M2–M4逐项实际验证。
+下一步按[M2实现计划](docs/m2-implementation-plan.md)的P08.1推进规则与契约；[D05分配规则](docs/d05-multi-quote-allocation.md)已完成设计澄清，采用固定整数权重、先分配后过滤，实际实现与验收尚未完成。最终Z01–Z40仍需按M2–M4逐项实际验证。

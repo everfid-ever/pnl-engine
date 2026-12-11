@@ -5,6 +5,8 @@
 | 文档 | 用途 |
 |---|---|
 | [对齐基线与决策](zeng-alignment.md) | A01–A08来源索引、D决策、最终约束和待关闭D05 |
+| [D05多计价币分配决策](d05-multi-quote-allocation.md) | 固定权重、数量/价值守恒、过滤/聚合规则及设计参考算例；尚未实现 |
+| [M2实现计划](m2-implementation-plan.md) | P08规则/多币种、P09检查点增量、P10历史修订/稀疏查询与验证门槛 |
 | [需求](requirements.md) | R01–R13、两类PNL、收益率/ROI/摊薄/基准/占比 |
 | [统一架构重构计划](refactoring-plan.md) | psych-core-api主模板、目标目录、R01–R06及行为冻结 |
 | [统一架构重构报告](refactoring-report.md) | 当前Provider精简、业务拆分Thrift/接口及实际回归证据 |
@@ -12,6 +14,7 @@
 | [独立前端设计](frontend-design.md) | 参考psych-admin的目录/路由/API/状态组织、前后端契约和独立交付计划 |
 | [接口迁移](api-path-migration.md) | 旧路径到业务/用例路径映射、query/body账户范围、客户端迁移 |
 | [接口](api.md) | M1的14个REST操作与M3的WebSocket，字段/错误/空值 |
+| [M1接口验收报告](m1-api-acceptance.md) | 14个REST逐接口请求/完整响应、正常异常场景、内存及真实MySQL验证 |
 | [数据库结构](schema.sql) | 五张业务表及发布清单；与迁移001一致，真实MySQL已验证 |
 | [验收标准](acceptance-criteria.md) | Z01–Z40、阶段门槛、G样例和最终证据要求 |
 | [实现路径](implementation-plan.md) | P00–P15开发顺序、文件落点和完成条件 |

@@ -1,0 +1,302 @@
+{
+  "api_id": "API-13",
+  "stage": "M1",
+  "method": "GET",
+  "path": "/analysis/asset_allocation",
+  "cases": [
+    {
+      "id": "allocation",
+      "title": "权益110，BTC占比1，ETH/USDT占比0",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/asset_allocation",
+        "query": {
+          "account_id": [
+            "demo"
+          ],
+          "at": [
+            "2026-12-08T23:59:01Z"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "at": "2026-12-08T23:59:01Z",
+            "equity_usdt": "110",
+            "issues": [],
+            "items": [
+              {
+                "asset": "BTC",
+                "market_value_usdt": "110",
+                "ratio": "1"
+              },
+              {
+                "asset": "ETH",
+                "market_value_usdt": "0",
+                "ratio": "0"
+              },
+              {
+                "asset": "USDT",
+                "market_value_usdt": "0",
+                "ratio": "0"
+              }
+            ]
+          },
+          "meta": {
+            "data_version": "2",
+            "metric_basis": "ZENG_ASSET_CHANGE",
+            "rules_version": "zeng-pnl-v1",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "权益110，BTC占比1，ETH/USDT占比0"
+    },
+    {
+      "id": "empty",
+      "title": "空账户权益0、items=[]",
+      "setup": "empty",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/asset_allocation",
+        "query": {
+          "account_id": [
+            "empty"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "data": {
+            "at": "2026-12-09T12:00:00Z",
+            "equity_usdt": "0",
+            "items": [],
+            "issues": []
+          },
+          "meta": {
+            "data_version": "0",
+            "rules_version": "zeng-pnl-v1",
+            "metric_basis": "ZENG_ASSET_CHANGE",
+            "request_id": "<request_id>"
+          }
+        }
+      },
+      "review": "空账户权益0、items=[]"
+    },
+    {
+      "id": "invalid_at",
+      "title": "非法at400",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/asset_allocation",
+        "query": {
+          "account_id": [
+            "demo"
+          ],
+          "at": [
+            "bad"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "请求格式错误",
+            "details": {
+              "reason": "INVALID_FORMAT",
+              "field": "at"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "非法at400"
+    },
+    {
+      "id": "missing_account",
+      "title": "缺少账户400",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/asset_allocation",
+        "query": {},
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "INVALID_REQUEST",
+            "message": "请求格式错误",
+            "details": {
+              "reason": "INVALID_FORMAT",
+              "field": "account_id"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "缺少账户400"
+    },
+    {
+      "id": "unknown_account",
+      "title": "不存在账户404",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/asset_allocation",
+        "query": {
+          "account_id": [
+            "missing"
+          ]
+        },
+        "headers": {
+          "Authorization": [
+            "Bearer <operator-token>"
+          ]
+        },
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "NOT_FOUND",
+            "message": "资源不存在",
+            "details": {
+              "reason": "ACCOUNT"
+            }
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "不存在账户404"
+    },
+    {
+      "id": "unauthorized",
+      "title": "缺少Bearer返回401且不泄露业务数据",
+      "setup": "g",
+      "request": {
+        "method": "GET",
+        "path": "/analysis/asset_allocation",
+        "query": {
+          "account_id": [
+            "demo"
+          ]
+        },
+        "headers": {},
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ],
+          "Cache-Control": [
+            "no-store"
+          ],
+          "X-Request-ID": [
+            "<request_id>"
+          ],
+          "WWW-Authenticate": [
+            "Bearer"
+          ]
+        },
+        "body": {
+          "error": {
+            "code": "UNAUTHORIZED",
+            "message": "认证失败"
+          },
+          "request_id": "<request_id>"
+        }
+      },
+      "review": "缺少Bearer返回401且不泄露业务数据"
+    }
+  ]
+}
