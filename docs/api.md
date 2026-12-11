@@ -228,3 +228,7 @@ M3启用WebSocket，query.account_id必填，URL中不得包含Token。非浏览
 v2的账户创建、事件/价格导入以及账户读响应meta增加rules_digest/allocation_policy；config的data增加指纹与完整规范权重，stage=MULTI_QUOTE、multi_quote=true。全局账户列表meta仍仅request_id；M1全部可选字段省略。TradePNL/TradeTotals增加base_market_values，symbol行另有raw_quote，字段含义与null规则见契约。
 
 HTTP不迁移或自动重建。缺迁移、未绑定旧账户或配置/发布身份不匹配时返回503；同版本修改权重不可用重试修复，维护命令重建也拒绝RULES_VERSION_REUSED。规则切换和已发布结果损坏使用显式pnl-db rebuild，14个REST路径不新增维护入口。CSV沿用原表头，在v2成功摘要和进度中增加可选指纹/策略；批次仍各自原子，不把整份文件描述为一个事务。
+
+## 检查点部署与兼容
+
+数据库须显式迁移至003；缺迁移时现有就绪/业务接口继续按原约定拒绝。检查点只供多计价币维护恢复，未新增HTTP操作、参数或响应字段，也未手改生成DTO；M1完整JSON和v2可选字段保持。检查点损坏不影响现有HTTP/CSV完整回放，原输入/投影损坏仍按原规则拒绝。只读维护命令`pnl-db verify-recovery --account ID --rules FILE`的输出及回退说明见[检查点报告](checkpoint-recovery.md)。multi_quote仍随规则启用，incremental始终false。

@@ -41,7 +41,11 @@ func TestMigrationFrom001RequiresExplicitBinding(t *testing.T) {
 	// Recreate the exact 001-era shape around real immutable input/schema1 rows.
 	_, err = d.s.db.Exec("ALTER TABLE accounts DROP COLUMN projection_rules_digest")
 	must(t, err)
-	_, err = d.s.db.Exec("DELETE FROM schema_migrations WHERE version=2")
+	_, err = d.s.db.Exec("DROP TABLE projection_checkpoints")
+	must(t, err)
+	_, err = d.s.db.Exec("ALTER TABLE accounts DROP COLUMN checkpoint_count, DROP COLUMN checkpoint_head_hash")
+	must(t, err)
+	_, err = d.s.db.Exec("DELETE FROM schema_migrations WHERE version>=2")
 	must(t, err)
 	if d.s.Check(ctx) == nil {
 		t.Fatal("old migration accepted as ready")
@@ -236,7 +240,7 @@ func TestRebuildAndOldRuleWriterSerialize(t *testing.T) {
 
 func TestFailedIdentityMigrationStaysDirty(t *testing.T) {
 	d := newDatabase(t, true)
-	_, err := d.s.db.Exec("DELETE FROM schema_migrations WHERE version=2")
+	_, err := d.s.db.Exec("DELETE FROM schema_migrations WHERE version>=2")
 	must(t, err)
 	if d.s.Migrate(ctx) == nil {
 		t.Fatal("preexisting unversioned column silently adopted")

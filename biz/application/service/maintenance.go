@@ -12,6 +12,7 @@ import (
 type IMaintenanceService interface {
 	Migrate(context.Context) error
 	RebuildProjection(context.Context, string) (portfolio.WriteResult, error)
+	VerifyRecovery(context.Context, string) (portfolio.RecoveryResult, error)
 }
 type MaintenanceService struct {
 	Domain   portfolio.IPortfolioDomain
@@ -38,3 +39,7 @@ func (s *MaintenanceService) Migrate(ctx context.Context) error {
 }
 
 var MaintenanceServiceSet = wire.NewSet(wire.Struct(new(MaintenanceService), "*"), wire.Bind(new(IMaintenanceService), new(*MaintenanceService)))
+
+func (s *MaintenanceService) VerifyRecovery(ctx context.Context, id string) (portfolio.RecoveryResult, error) {
+	return s.Domain.VerifyRecovery(ctx, id)
+}

@@ -27,8 +27,16 @@ type history struct {
 }
 
 func (e *Engine) replay(events []Event, book priceBook, cutoffs []time.Time) (history, error) {
+	return e.replayFrom(events, book, cutoffs, nil)
+}
+
+// replayFrom restores real wallet balances; statistics are restored separately.
+func (e *Engine) replayFrom(events []Event, book priceBook, cutoffs []time.Time, initial map[string]Decimal) (history, error) {
 	h := history{snapshots: make(map[time.Time]map[string]Decimal)}
-	balances := make(map[string]Decimal)
+	balances := make(map[string]Decimal, len(initial))
+	for asset, q := range initial {
+		balances[asset] = q
+	}
 	sort.Slice(cutoffs, func(i, j int) bool { return cutoffs[i].Before(cutoffs[j]) })
 	apply := func(event Event) error {
 		m := new(arithmetic)

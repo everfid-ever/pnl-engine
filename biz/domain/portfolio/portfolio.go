@@ -44,7 +44,7 @@ func classify(err error) error {
 		switch core.Reason {
 		case "INPUT_CONFLICT", "REVISION_CONFLICT":
 			code = core.Reason
-		case "PROJECTION_ROWS":
+		case "PROJECTION_ROWS", "CHECKPOINT_SIZE":
 			code = "LIMIT_EXCEEDED"
 		}
 		return errorx.Wrap(code, core.Reason, core.Field, core.EventID, err)
@@ -143,12 +143,18 @@ func (s *PortfolioDomain) ListAccounts(ctx context.Context) ([]Account, error) {
 	sort.Slice(copy, func(i, j int) bool { return copy[i].ID < copy[j].ID })
 	return copy, nil
 }
-func (s *PortfolioDomain) ready(snapshot Snapshot, id string) error {
-	if snapshot.Account.ID != id {
+func (s *PortfolioDomain) readyAccount(account Account, id string) error {
+	if account.ID != id {
 		return problem("INTERNAL_ERROR", "INVALID_SNAPSHOT", "account_id", "")
 	}
-	if snapshot.Account.DataVersion != snapshot.Account.ProjectedVersion || snapshot.Account.RulesVersion != s.rulesVersion || snapshot.Account.RulesDigest != s.rulesDigest {
+	if account.DataVersion != account.ProjectedVersion || account.RulesVersion != s.rulesVersion || account.RulesDigest != s.rulesDigest {
 		return problem("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
+	}
+	return nil
+}
+func (s *PortfolioDomain) ready(snapshot Snapshot, id string) error {
+	if err := s.readyAccount(snapshot.Account, id); err != nil {
+		return err
 	}
 	if snapshot.Projection.From != nil {
 		expected := uint32(1)

@@ -8,7 +8,7 @@ import (
 )
 
 func TestInvalidMaintenanceArgumentsDoNotReadSecrets(t *testing.T) {
-	for _, args := range [][]string{nil, {"drop"}, {"migrate", "--account", "a"}, {"rebuild"}, {"migrate", "extra"}, {"migrate", "--timeout", "0s"}} {
+	for _, args := range [][]string{nil, {"drop"}, {"migrate", "--account", "a"}, {"rebuild"}, {"verify-recovery"}, {"verify-recovery", "--account", "a", "--rules", "missing-file"}, {"migrate", "extra"}, {"migrate", "--timeout", "0s"}} {
 		var out, stderr bytes.Buffer
 		err := run(context.Background(), args, &out, &stderr, func(string) string { t.Fatal("read credentials before validating arguments"); return "" })
 		if err == nil || out.Len() != 0 {

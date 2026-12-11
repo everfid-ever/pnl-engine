@@ -24,6 +24,7 @@ type IPortfolioDomain interface {
 	Trades(context.Context, string, TradeQuery) (TradeResult, error)
 	Daily(context.Context, string, Query, string) (DailyResult, error)
 	RebuildProjection(context.Context, string) (WriteResult, error)
+	VerifyRecovery(context.Context, string) (RecoveryResult, error)
 }
 
 var _ IPortfolioDomain = (*PortfolioDomain)(nil)

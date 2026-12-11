@@ -144,7 +144,7 @@ HTTP 的 `BindAndValidate` 对生成请求做绑定，在 HTTP 边界用反射�
 - 买入费用不资本化到交易Bv，总费用在closing独立扣除；转出进入统计卖出；单资产不扣内部成交流J。旧T/J算法不再作为业务基线。
 - 账户日收益率从汇总金额计算；累计率链接每天的率；ROI按总PNL/总买入估值；零/未知分母按需求分别返回0/null。
 - 周期期初、OPENING申报成本、充提市值与交易申报值明确区分，不强制账户PNL等于交易PNL。
-- M2按[D05](d05-multi-quote-allocation.md)固定整数权重全量分配期初/充提，先分配后过滤、先分桶计算再加总；不得复制全额期初或跨桶重新配对。多币种按规则启用，部署必须先完成002迁移及全部账户的显式规则重建；后续检查点等变更按[M2计划](m2-implementation-plan.md)显式迁移，M1冻结口径不变。
+- M2按[D05](d05-multi-quote-allocation.md)固定整数权重全量分配期初/充提，先分配后过滤、先分桶计算再加总；不得复制全额期初或跨桶重新配对。多币种按规则启用，部署必须先完成003迁移及全部账户的显式规则重建；后续检查点等变更按[M2计划](m2-implementation-plan.md)显式迁移，M1冻结口径不变。
 - 全部财务使用Decimal80位、HalfEven；输入普通小数、范围/精度明确。内部状态不从显示舍入值恢复；允许必要的受控舍入，拒绝非法运算/溢出/除零。
 - 事件采用半开区间，估值价格可等于目标时刻。不得沿用v0.2“所有价格必须严格早于at”的旧断言。
 - 缺价保持已知数量，依赖值null，不用0冒充未知；默认估值年龄是工程策略，不冒称原文唯一规定。
@@ -163,10 +163,18 @@ HTTP 的 `BindAndValidate` 对生成请求做绑定，在 HTTP 边界用反射�
 
 每个新账户从创建起绑定完整rules_digest；002对旧行保留NULL，由人工核对目标规则并显式rebuild完成绑定。读取、导入和重试都验证账户发布版本/digest；空账户也不能跳过。同版本不同内容拒绝重建，必须新rules_version；rebuild不改变输入和data_version。状态损坏只能显式重建修复，不借重复导入修复。
 
-Mapper拥有迁移及状态校验，001内容/校验和不可修改；Migrate逐项验证001/002的连续历史、全部checksum和dirty，普通请求不执行DDL。业务入口先在SQL事务外检查迁移就绪，再开始RR事务并锁账户；禁止为检查元数据提前打开事务的一致读视图，导致等锁后账户/输入读到不同版本。
+Mapper拥有迁移及状态校验，001内容/校验和不可修改；Migrate逐项验证001/002/003的连续历史、全部checksum和dirty，普通请求不执行DDL。业务入口先在SQL事务外检查迁移就绪，再开始RR事务并锁账户；禁止为检查元数据提前打开事务的一致读视图，导致等锁后账户/输入读到不同版本。
 
-schema2必须保存规则指纹、策略、各symbol实际成交原币quote/USDT换算/base诊断及独立分配流量累计；期初不写入累计流量。完整状态保存Decimal.String，不能从DTO的18位显示值恢复。每次发布行均与同一账户版本/规则匹配，拒绝混合schema和缺失身份；当前仍完整替换派生结果、完整回放查询，范围读取/检查点/尾部优化待后续实现。
+schema2必须保存规则指纹、策略、各symbol实际成交原币quote/USDT换算/base诊断及独立分配流量累计；期初不写入累计流量。完整状态保存Decimal.String，不能从DTO的18位显示值恢复。每次发布行均与同一账户版本/规则匹配，拒绝混合schema和缺失身份；当前仍完整替换派生结果、完整回放查询，003检查点及同版本恢复见[检查点报告](checkpoint-recovery.md)；范围读取/追加增量/历史尾部优化待后续实现。
 
 base费用按申报成交单价×quote事件USDT价；已结算quote_amount独立换算成交值，base市场诊断独立。先分桶再按base汇总matched/holding/PNL，摊薄成本不计入费用。CSV保留表头与JSON payload，通过真实REST，v2摘要/批次进度附带指纹；不得直连SQL或另写金融算法。
 
 迁移、切换、验收证据和未完成项见[多计价币持久化与接口闭环](multi-quote-persistence.md)，金融公式继续以requirements.md为唯一权威。
+
+## 11. 检查点与恢复约束
+
+检查点扩展现有pnl/portfolio和MySQL Mapper，不另建通用恢复框架；MaintenanceService→PortfolioDomain.VerifyRecovery→RecoverySnapshot通过原Provider/Wire装配。新增维护CLI没有HTTP DTO或路由变更，IDL与生成产物必须保持一致。
+
+checkpoint schema1恢复projection schema2，使用完整Decimal.String；真实余额、分配累计、费用、日链接起点和价格来源不可混用。检查点绑定account/data_version、规则与完整输入集；本次不跨版本复用。输入、全量结果、检查点与账户清单在同一账户锁/事务内发布，重复导入不修复派生数据。Mapper只核对持久化结构与完整性摘要，不执行金融计算；CheckpointDigest是纯JSON完整性摘要，架构检查仅允许这一例外。
+
+恢复校验是只读显式维护：验证权威输入后，从最近可用点恢复并对照完整参考；无可信点明确回退。损坏/删除检查点不阻断现有HTTP完整回放路径，损坏权威输入和规则不匹配仍拒绝。旧库必须显式003迁移；不自动回填或偷偷更改版本。incremental保持false，后续真实范围读取须单独验收。

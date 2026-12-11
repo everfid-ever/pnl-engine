@@ -8,12 +8,21 @@ import (
 // Projection is a full replacement of derived rows through the current UTC day.
 // State strings preserve internal precision; Decimal's JSON output is display-only.
 type Projection struct {
+	Checkpoints   []Checkpoint
 	SchemaVersion uint32
 	RulesDigest   string
 	From          *time.Time
 	Through       time.Time
 	Assets        []AssetSnapshot
 	Trades        []TradeSnapshot
+}
+type projectionFlows struct{ inQ, outQ, inV, outV Decimal }
+type projectionTrades struct {
+	buyQ, buyQuote, buyV, sellQ, sellQuote, sellV, fee, pt Decimal
+	buyBase, sellBase                                      *Decimal
+	fees                                                   map[string]Decimal
+	issues                                                 []Issue
+	allocated                                              projectionFlows
 }
 type AssetSnapshot struct {
 	Asset           string
@@ -87,6 +96,10 @@ func exact(d *Decimal) *string {
 // not require completed days and never applies the 366-day query limit to input.
 // maxRows is a caller-owned resource budget, checked before allocating results.
 func (e *Engine) Project(events []Event, prices []Price, now time.Time, maxRows int) (Projection, error) {
+	return e.project(events, prices, now, maxRows, nil)
+}
+
+func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows int, seed *Checkpoint) (Projection, error) {
 	if !validTime(now, now) {
 		return Projection{}, invalid("INVALID_AT", "", "now")
 	}
@@ -105,6 +118,9 @@ func (e *Engine) Project(events []Event, prices []Price, now time.Time, maxRows 
 	}
 	p := Projection{SchemaVersion: version, RulesDigest: digest, Through: day(now), Assets: []AssetSnapshot{}, Trades: []TradeSnapshot{}}
 	if len(ordered) == 0 {
+		if seed != nil {
+			return Projection{}, invalid("INVALID_CHECKPOINT", "", "coverage")
+		}
 		return p, nil
 	}
 	from := day(ordered[0].OccurredAt)
@@ -121,31 +137,55 @@ func (e *Engine) Project(events []Event, prices []Price, now time.Time, maxRows 
 		cutoffs = append(cutoffs, d)
 	}
 	book := priceBook(raw)
-	h, err := e.replay(ordered, book, cutoffs)
+	fullOrdered := ordered
+	var balances map[string]Decimal
+	if seed != nil {
+		if err := e.validateCheckpoint(*seed, events, prices, ordered, book, now); err != nil {
+			return Projection{}, err
+		}
+		balances = make(map[string]Decimal)
+		for _, row := range seed.Assets {
+			balances[row.Asset], _ = stateDecimal(row.State.Quantity)
+		}
+		first := sort.Search(len(ordered), func(i int) bool { return !ordered[i].OccurredAt.Before(seed.AsOf) })
+		ordered = ordered[first:]
+		first = sort.Search(len(cutoffs), func(i int) bool { return cutoffs[i].After(seed.AsOf) })
+		cutoffs = cutoffs[first:]
+	}
+	h, err := e.replayFrom(ordered, book, cutoffs, balances)
 	if err != nil {
 		return Projection{}, err
 	}
 	m := new(arithmetic)
 	flowIndex, tradeIndex := 0, 0
-	type flows struct{ inQ, outQ, inV, outV Decimal }
-	flowsByAsset := make(map[string]flows)
-	type trades struct {
-		buyQ, buyQuote, buyV, sellQ, sellQuote, sellV, fee, pt Decimal
-		buyBase, sellBase                                      *Decimal
-		fees                                                   map[string]Decimal
-		issues                                                 []Issue
-		allocated                                              flows
-	}
+	flowsByAsset := make(map[string]projectionFlows)
 	symbols := make([]string, 0, len(e.rules.Symbols))
-	tradesBySymbol := make(map[string]*trades)
+	tradesBySymbol := make(map[string]*projectionTrades)
 	for symbol := range e.rules.Symbols {
 		symbols = append(symbols, symbol)
-		tradesBySymbol[symbol] = &trades{buyBase: amount(Decimal{}), sellBase: amount(Decimal{}), fees: map[string]Decimal{}, issues: []Issue{}}
+		tradesBySymbol[symbol] = &projectionTrades{buyBase: amount(Decimal{}), sellBase: amount(Decimal{}), fees: map[string]Decimal{}, issues: []Issue{}}
 	}
 	sort.Strings(symbols)
 	var previous *Valuation
+	links := newCheckpointLinks(e.assets)
+	previousHash := ""
+	if seed != nil {
+		previous, err = e.restoreCheckpoint(*seed, flowsByAsset, tradesBySymbol, links)
+		if err != nil {
+			return Projection{}, err
+		}
+		previousHash = seed.Digest
+	}
+	coverage := ""
+	if multi {
+		coverage, err = inputDigest(events, prices)
+		if err != nil {
+			return Projection{}, err
+		}
+	}
+	checkpointBytes := 0
 	for _, at := range cutoffs {
-		previousFlows := make(map[string]flows, len(flowsByAsset))
+		previousFlows := make(map[string]projectionFlows, len(flowsByAsset))
 		for a, f := range flowsByAsset {
 			previousFlows[a] = f
 		}
@@ -256,6 +296,19 @@ func (e *Engine) Project(events []Event, prices []Price, now time.Time, maxRows 
 				state.AllocatedFlows = &AllocatedFlowsState{InQuantity: f.inQ.String(), InValue: f.inV.String(), OutQuantity: f.outQ.String(), OutValue: f.outV.String()}
 			}
 			p.Trades = append(p.Trades, TradeSnapshot{Symbol: symbol, Base: cfg.Base, Quote: cfg.Quote, AsOf: at, State: state})
+		}
+		if multi {
+			links.advance(m, previous, valuation, previousFlows, flowsByAsset)
+			cp, size, err := e.makeCheckpoint(p, at, fullOrdered, len(events), len(prices), book, coverage, previousHash, links)
+			if err != nil {
+				return Projection{}, err
+			}
+			checkpointBytes += size
+			if checkpointBytes > MaxCheckpointTotalBytes {
+				return Projection{}, invalid("CHECKPOINT_SIZE", "", "")
+			}
+			p.Checkpoints = append(p.Checkpoints, cp)
+			previousHash = cp.Digest
 		}
 		previous = &valuation
 	}

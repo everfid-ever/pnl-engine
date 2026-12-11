@@ -21,11 +21,11 @@ func (s *Store) Check(ctx context.Context) error {
 		return portfolio.ErrUnavailable
 	}
 	var tables int
-	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB' AND table_name IN ('accounts','events','prices','asset_pnl','trade_pnl')`).Scan(&tables)
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB' AND table_name IN ('accounts','events','prices','asset_pnl','trade_pnl','projection_checkpoints')`).Scan(&tables)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err != nil || tables != 5 {
+	if err != nil || tables != 6 {
 		return portfolio.ErrUnavailable
 	}
 	return nil

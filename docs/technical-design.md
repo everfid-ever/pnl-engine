@@ -138,7 +138,7 @@ M1仍为zeng-pnl-v1、HTTP v0.4响应、canonical-v1与schema1状态；部署迁
 
 成交和费用按实际symbol归属；quote_amount×quote-USDT价与quantity×base市场价分列。原始quote数量仅在symbol维度保存，不在异币聚合中相加。base/全部交易输出从已计算的symbol结果求和，禁止合并买卖量后跨币对重新配对。规则权重不会改变资产真实余额或I/O，统计holding不能作余额校验。
 
-在已有五张业务表上实现002迁移，为accounts增加发布规则digest；schema2状态和发布清单共同校验完整规则内容。P09计划003增加最小派生检查点元数据表，以保存恢复状态、覆盖游标与摘要链；这是解决原M1全局哈希/完整Snapshot读扫描问题所需的可重建数据，不增加第二份权威输入。002已实现并验证001升级，003检查点迁移尚未实现；当前docs/schema.sql描述001+002部署结构。
+在已有五张业务表上实现002迁移，为accounts增加发布规则digest；schema2状态和发布清单共同校验完整规则内容。003增加最小派生检查点元数据表，以保存恢复状态、覆盖游标与摘要链；这是解决原M1全局哈希/完整Snapshot读扫描问题所需的可重建数据，不增加第二份权威输入。002已实现并验证001升级，003检查点迁移已实现；当前docs/schema.sql描述001+002+003部署结构。
 
 每symbol状态把真实成交累计、分配流入/流出累计、费用、quote换算及base市场估值分开；查询周期通过边界差与一次期初组合。规则/权重变化全历史显式重建，输入和data_version不变。State、发布头、检查点必须匹配schema/rules_version/rules_digest；不能只改meta。新增依赖沿用现有Service→Domain→Mapper与Provider/Wire，不先建空M2包或通用任务平台。
 
@@ -217,3 +217,11 @@ allocation.go负责完整规则下的big.Int最小单位分配和Decimal80价值
 ## 持久化发布与迁移运行
 
 [多计价币持久化报告](multi-quote-persistence.md)定义状态、002迁移、规则绑定、显式重建、兼容和切换。仍使用五张业务表；每次输入与完整派生状态、行计数/哈希、账户版本和规则指纹同事务发布。读取一次RR快照核对每行schema/规则/digest与全局哈希；查询当前仍完整回放，不提前宣称按状态增量读取。全局Ready要求所有账户与服务规则一致。
+
+## 检查点与只读恢复校验
+
+[检查点设计与验证](checkpoint-recovery.md)定义schema、覆盖边界、大小预算及恢复流程。Engine.Project沿用完整回放，在每个UTC边界生成恢复状态与摘要链；ResumeProjection恢复真实余额/累计量，只对边界之后事件应用资金变化，边界后的每日状态继续计算日PNL与链接。完整输入仍用于修订选择、身份与覆盖验证，本次没有范围读优化。
+
+MySQL新增projection_checkpoints与accounts.checkpoint_count/checkpoint_head_hash；checkpoint JSON使用字符串金额，账户/版本外壳摘要避免跨账户挪用。writeProjection在原账户事务内写入结果、检查点与清单；任一步失败连同追加输入回滚。001/002迁移字节不改，003失败保留dirty并要求人工修复；普通请求不执行DDL。
+
+RecoverySnapshot在一个只读RR事务读取账户、校验原始输入并读取检查点，允许已有派生结果损坏。VerifyRecovery先计算完整参考，再逐点验证同版本检查点及其续算结果，按时间倒序回退；原始输入哈希损坏或账户规则不符直接拒绝。恢复校验不发布、不修复，重建负责原子修复。现有Snapshot对全部输入/结果的校验覆盖保持，HTTP/CSV尚未改用检查点。

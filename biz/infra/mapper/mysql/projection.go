@@ -240,5 +240,8 @@ func writeProjection(ctx context.Context, tx *sql.Tx, id string, p pnl.Projectio
 		through = p.Through.UTC()
 	}
 	_, err := tx.ExecContext(ctx, `UPDATE accounts SET data_version=?,projected_data_version=?,projection_rules_version=?,projection_rules_digest=?,event_records=?,price_records=?,projection_from=?,projection_through=?,projection_asset_rows=?,projection_trade_rows=?,projection_hash=? WHERE account_id=?`, v, v, rules, p.RulesDigest, eventCount, priceCount, from, through, len(assets), len(trades), h.Sum(nil), id)
-	return err
+	if err != nil {
+		return err
+	}
+	return writeCheckpoints(ctx, tx, id, p, v, rules, eventCount, priceCount)
 }

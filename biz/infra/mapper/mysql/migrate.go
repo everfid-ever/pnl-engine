@@ -16,7 +16,10 @@ var initialSchema string
 //go:embed migrations/002_rules_identity.sql
 var rulesIdentitySchema string
 
-func migrations() []string { return []string{initialSchema, rulesIdentitySchema} }
+//go:embed migrations/003_checkpoints.sql
+var checkpointSchema string
+
+func migrations() []string { return []string{initialSchema, rulesIdentitySchema, checkpointSchema} }
 
 // migrationVersion verifies the entire ordered history, including older checksums.
 func migrationVersion(ctx context.Context, q interface {

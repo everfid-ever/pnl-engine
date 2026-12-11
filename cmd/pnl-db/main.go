@@ -27,15 +27,15 @@ func main() {
 	}
 }
 func run(ctx context.Context, args []string, out, stderr io.Writer, getenv func(string) string) error {
-	if len(args) == 0 || (args[0] != "migrate" && args[0] != "rebuild") {
-		return fmt.Errorf("usage: pnl-db migrate | rebuild --account ID [--rules FILE] [--timeout 2m]; DSN: PNL_MYSQL_DSN")
+	if len(args) == 0 || (args[0] != "migrate" && args[0] != "rebuild" && args[0] != "verify-recovery") {
+		return fmt.Errorf("usage: pnl-db migrate | rebuild | verify-recovery --account ID [--rules FILE] [--timeout 2m]; DSN: PNL_MYSQL_DSN")
 	}
 	f := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	f.SetOutput(stderr)
 	timeout := f.Duration("timeout", 2*time.Minute, "operation timeout")
 	var account, rulesPath string
-	if args[0] == "rebuild" {
-		f.StringVar(&account, "account", "", "one account to rebuild (required)")
+	if args[0] != "migrate" {
+		f.StringVar(&account, "account", "", "one account to rebuild or verify (required)")
 		f.StringVar(&rulesPath, "rules", "config/rules.json", "complete target rules file")
 	}
 	if err := f.Parse(args[1:]); err != nil {
@@ -45,7 +45,7 @@ func run(ctx context.Context, args []string, out, stderr io.Writer, getenv func(
 		return fmt.Errorf("invalid arguments/timeout")
 	}
 	var rules pnl.Rules
-	if args[0] == "rebuild" {
+	if args[0] != "migrate" {
 		if account == "" {
 			return fmt.Errorf("--account is required")
 		}
@@ -86,7 +86,14 @@ func run(ctx context.Context, args []string, out, stderr io.Writer, getenv func(
 		}
 		return json.NewEncoder(out).Encode(struct {
 			SchemaVersion int `json:"schema_version"`
-		}{2})
+		}{3})
+	}
+	if args[0] == "verify-recovery" {
+		r, err := p.MaintenanceService.VerifyRecovery(ctx, account)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(out).Encode(r)
 	}
 	r, err := p.MaintenanceService.RebuildProjection(ctx, account)
 	if err != nil {

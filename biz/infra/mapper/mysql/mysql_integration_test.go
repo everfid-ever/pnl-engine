@@ -144,7 +144,7 @@ func TestMigrationAndSession(t *testing.T) {
 	must(t, d.s.Migrate(ctx))
 	var count int
 	must(t, d.s.db.QueryRow("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()").Scan(&count))
-	if count != 6 {
+	if count != 7 {
 		t.Fatal(count)
 	}
 	connections := []*sql.Conn{}

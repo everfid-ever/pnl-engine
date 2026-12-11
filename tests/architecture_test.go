@@ -130,7 +130,7 @@ func TestArchitectureBoundaries(t *testing.T) {
 			if dep == module+"biz/infra/mapper/mysql" && sel.Sel.Name == "Open" && !strings.HasPrefix(rel, "provider/") {
 				t.Errorf("database constructed outside Provider: %s", rel)
 			}
-			if strings.HasPrefix(rel, "biz/infra/mapper/mysql/") && dep == module+"biz/domain/pnl" && sel.Sel.Name != "ParseDecimal" {
+			if strings.HasPrefix(rel, "biz/infra/mapper/mysql/") && dep == module+"biz/domain/pnl" && sel.Sel.Name != "ParseDecimal" && sel.Sel.Name != "CheckpointDigest" {
 				t.Errorf("financial call in mapper: %s %s", rel, sel.Sel.Name)
 			}
 			return true

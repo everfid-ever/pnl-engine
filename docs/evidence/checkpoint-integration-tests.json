@@ -1,0 +1,176 @@
+{
+  "source": "actual /Users/everfid/pnl-engine",
+  "date": "2026-12-12",
+  "timezone": "Asia/Kuala_Lumpur",
+  "command": "go test -race -tags=integration ./biz/infra/mapper/mysql ./tests/integration -count=1 -json -timeout=240s",
+  "package_results": [
+    {
+      "Time": "2026-12-12T04:15:13.530292+08:00",
+      "Action": "pass",
+      "Package": "github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql",
+      "Elapsed": 22.954
+    },
+    {
+      "Time": "2026-12-12T04:15:16.495495+08:00",
+      "Action": "pass",
+      "Package": "github.com/everfid-ever/pnl-engine/tests/integration",
+      "Elapsed": 25.919
+    }
+  ],
+  "passed_tests_and_subtests": 551,
+  "checkpoint_tests_and_subtests": [
+    {
+      "test": "TestCheckpointRestartContinuationAndExplicitRebuild",
+      "elapsed_seconds": 0.3,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointCorruptionFallsBackWithoutRepairing/latest_checksum",
+      "elapsed_seconds": 0.21,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointCorruptionFallsBackWithoutRepairing/first_checksum",
+      "elapsed_seconds": 0.17,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointCorruptionFallsBackWithoutRepairing/unknown_schema",
+      "elapsed_seconds": 0.2,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointCorruptionFallsBackWithoutRepairing/wrong_rules",
+      "elapsed_seconds": 0.2,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointCorruptionFallsBackWithoutRepairing/stale_version",
+      "elapsed_seconds": 0.46,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointCorruptionFallsBackWithoutRepairing/chain",
+      "elapsed_seconds": 0.31,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointCorruptionFallsBackWithoutRepairing/unknown_json_field",
+      "elapsed_seconds": 0.21,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointCorruptionFallsBackWithoutRepairing/manifest_head",
+      "elapsed_seconds": 0.26,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointCorruptionFallsBackWithoutRepairing/oversized_json",
+      "elapsed_seconds": 0.3,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointCorruptionFallsBackWithoutRepairing/missing_all",
+      "elapsed_seconds": 0.2,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointCorruptionFallsBackWithoutRepairing",
+      "elapsed_seconds": 2.53,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointSemanticCorruptionEvenWithRecomputedHashIsRejected",
+      "elapsed_seconds": 0.27,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointPublicationRollsBackWithInputsAndProjection/DELETE_FROM_projection_checkpoints",
+      "elapsed_seconds": 0.3,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointPublicationRollsBackWithInputsAndProjection/INSERT_INTO_projection_checkpoints",
+      "elapsed_seconds": 0.22,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointPublicationRollsBackWithInputsAndProjection/UPDATE_accounts_SET_checkpoint_count",
+      "elapsed_seconds": 0.21,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointPublicationRollsBackWithInputsAndProjection/commit",
+      "elapsed_seconds": 0.2,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointPublicationRollsBackWithInputsAndProjection/cancel",
+      "elapsed_seconds": 0.22,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointPublicationRollsBackWithInputsAndProjection",
+      "elapsed_seconds": 1.15,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointRecoveryRejectsDamagedInputsAndWrongAccountRules",
+      "elapsed_seconds": 0.19,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointRecoveryBypassesDamagedDerivedRowsAndM1HasNoPoints",
+      "elapsed_seconds": 0.34,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointMigrationUpgradeEmptyAndDirty/upgrade",
+      "elapsed_seconds": 0.31,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointMigrationUpgradeEmptyAndDirty/failed_ddl",
+      "elapsed_seconds": 0.12,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointMigrationUpgradeEmptyAndDirty/empty_false",
+      "elapsed_seconds": 0.14,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointMigrationUpgradeEmptyAndDirty/empty_true",
+      "elapsed_seconds": 0.24,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointMigrationUpgradeEmptyAndDirty",
+      "elapsed_seconds": 0.81,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointHistoricalCorrectionsAndLostAcknowledgement",
+      "elapsed_seconds": 0.62,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointEnvelopeRejectsForeignAccount",
+      "elapsed_seconds": 0.37,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointFullPrecisionSurvivesSQLAndContinuation",
+      "elapsed_seconds": 0.47,
+      "passed": true
+    },
+    {
+      "test": "TestCheckpointRecoveryUsesOneConsistentReadAcrossPublication",
+      "elapsed_seconds": 0.3,
+      "passed": true
+    }
+  ],
+  "failures": [],
+  "incremental": false,
+  "coverage": "one snapshot + same published data_version + full input validation and explicit reference comparison; no range-read, append-incremental or concurrent-throughput claim"
+}
