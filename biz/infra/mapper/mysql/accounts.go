@@ -8,17 +8,24 @@ import (
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 )
 
-const accountColumns = "account_id,name,data_version,projected_data_version,COALESCE(projection_rules_version,''),created_at"
+const accountColumns = "account_id,name,data_version,projected_data_version,COALESCE(projection_rules_version,''),created_at,COALESCE(projection_rules_digest,'')"
 
 type scanner interface{ Scan(...any) error }
 
 func scanAccount(row scanner) (a portfolio.Account, err error) {
-	err = row.Scan(&a.ID, &a.Name, &a.DataVersion, &a.ProjectedVersion, &a.RulesVersion, &a.CreatedAt)
+	err = row.Scan(&a.ID, &a.Name, &a.DataVersion, &a.ProjectedVersion, &a.RulesVersion, &a.CreatedAt, &a.RulesDigest)
 	return a, notFound(err)
 }
 
 func (s *Store) CreateAccount(ctx context.Context, account portfolio.Account, limit int) (a portfolio.Account, created bool, err error) {
+	// Check before BeginTx: a consistent metadata read must not open the RR snapshot before the account lock.
+	if err = s.Check(ctx); err != nil {
+		return a, false, err
+	}
 	defer func() { err = storageError(err) }()
+	if !validDigest(account.RulesDigest) {
+		return a, false, corrupt("account rules digest")
+	}
 	// Only creation uses this database-scoped cap lock; imports lock one account.
 	err = s.withLock(ctx, "account-cap", func(conn *sql.Conn) error {
 		tx, err := conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead})
@@ -44,7 +51,7 @@ func (s *Store) CreateAccount(ctx context.Context, account portfolio.Account, li
 		if limit <= 0 || count >= limit {
 			return portfolio.ErrAccountLimit
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO accounts(account_id,name,projection_rules_version,projection_hash,created_at) VALUES(?,?,?,?,?)`, account.ID, account.Name, account.RulesVersion, emptyProjectionHash(), account.CreatedAt.UTC())
+		_, err = tx.ExecContext(ctx, `INSERT INTO accounts(account_id,name,projection_rules_version,projection_rules_digest,projection_hash,created_at) VALUES(?,?,?,?,?,?)`, account.ID, account.Name, account.RulesVersion, account.RulesDigest, emptyProjectionHash(), account.CreatedAt.UTC())
 		if err != nil {
 			return err
 		}
@@ -57,6 +64,10 @@ func (s *Store) CreateAccount(ctx context.Context, account portfolio.Account, li
 	return a, created, err
 }
 func (s *Store) ListAccounts(ctx context.Context) (_ []portfolio.Account, err error) {
+	// Check before BeginTx: a consistent metadata read must not open the RR snapshot before the account lock.
+	if err = s.Check(ctx); err != nil {
+		return nil, err
+	}
 	defer func() { err = storageError(err) }()
 	rows, err := s.db.QueryContext(ctx, "SELECT "+accountColumns+" FROM accounts ORDER BY account_id")
 	if err != nil {

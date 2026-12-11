@@ -1,6 +1,6 @@
 # pnl-engine 技术方案
 
-版本：v0.4（技术设计） · 日期：2026-12-11 · 状态：M1运行实现不变；D05设计已澄清；规则/契约与完整参考计算完成，持久化/增量及M3–M4待实施
+版本：v0.4（技术设计） · 日期：2026-12-12 · 状态：M1运行实现不变；D05设计已澄清；多计价币完整回放/持久化/API完成，增量及M3–M4待实施
 
 ## 1. 目标与阶段
 
@@ -134,11 +134,11 @@ sequenceDiagram
 
 ### M2目标补充：分配、规则指纹及状态
 
-当前M1仍为zeng-pnl-v1、HTTP v0.4、canonical-v1、schema1/001迁移，本文不改变运行配置。目标规则zeng-pnl-v2采用配置中的trade_allocation整数权重；同一资产的每个周期初始量、OPENING及充提只进入分配器一次。数量按原币最小单位最大余数法分配，价值按所得数量比例与固定次序残差守恒；分配器只处理纯值，不访问HTTP/SQL或行情网络。
+M1仍为zeng-pnl-v1、HTTP v0.4响应、canonical-v1与schema1状态；部署迁移新增002，默认config仍为M1。目标规则zeng-pnl-v2采用配置中的trade_allocation整数权重；同一资产的每个周期初始量、OPENING及充提只进入分配器一次。数量按原币最小单位最大余数法分配，价值按所得数量比例与固定次序残差守恒；分配器只处理纯值，不访问HTTP/SQL或行情网络。
 
 成交和费用按实际symbol归属；quote_amount×quote-USDT价与quantity×base市场价分列。原始quote数量仅在symbol维度保存，不在异币聚合中相加。base/全部交易输出从已计算的symbol结果求和，禁止合并买卖量后跨币对重新配对。规则权重不会改变资产真实余额或I/O，统计holding不能作余额校验。
 
-P08在已有五张业务表上计划002迁移，为accounts增加发布规则digest；schema2状态和发布清单共同校验完整规则内容。P09计划003增加最小派生检查点元数据表，以保存恢复状态、覆盖游标与摘要链；这是解决原M1全局哈希/完整Snapshot读扫描问题所需的可重建数据，不增加第二份权威输入。两项迁移均尚未编写或执行，具体DDL在相应步骤冻结，当前docs/schema.sql仍准确描述已运行的001。
+在已有五张业务表上实现002迁移，为accounts增加发布规则digest；schema2状态和发布清单共同校验完整规则内容。P09计划003增加最小派生检查点元数据表，以保存恢复状态、覆盖游标与摘要链；这是解决原M1全局哈希/完整Snapshot读扫描问题所需的可重建数据，不增加第二份权威输入。002已实现并验证001升级，003检查点迁移尚未实现；当前docs/schema.sql描述001+002部署结构。
 
 每symbol状态把真实成交累计、分配流入/流出累计、费用、quote换算及base市场估值分开；查询周期通过边界差与一次期初组合。规则/权重变化全历史显式重建，输入和data_version不变。State、发布头、检查点必须匹配schema/rules_version/rules_digest；不能只改meta。新增依赖沿用现有Service→Domain→Mapper与Provider/Wire，不先建空M2包或通用任务平台。
 
@@ -204,12 +204,16 @@ Dockerfile仅生成非root的三个Go命令；Compose使用独立MySQL数据卷�
 
 ## P08.1落地边界
 
-2026-12-12：[规则与接口契约](m2-contract.md)已落实。规则校验/规范化/digest在biz/domain/pnl，严格JSON在biz/conf，Service仅组装生成配置DTO；IDL仍按原业务拆分，未新增Provider、空Domain或平行计算器。pnl.New在验证后阻断尚未支持持久化的v2规则，HTTP启动/rebuild复用这一门禁；replay现由NewReference支持完整参考计算。
+2026-12-12：[规则与接口契约](m2-contract.md)已落实。规则校验/规范化/digest在biz/domain/pnl，严格JSON在biz/conf，Service仅组装生成配置DTO；IDL仍按原业务拆分，未新增Provider、空Domain或平行计算器。该次规则契约落成时曾保护尚未接入持久化的v2入口；现已统一为pnl.New并由完整持久化/接口报告确认启用。
 
-schema2只是现有精确状态类型的增量形状；SQL迁移及schema1写入不变，M1拒绝v2状态。CheckRulesIdentity目前是纯校验，跨重启规则内容绑定待P08.3的002迁移。测试结果见[P08.1报告](p081-report.md)。
+早期schema2仅定义形状，现已通过002迁移与每symbol累计状态落地；M1/schema1格式保持，跨重启绑定及拒绝混合状态见持久化报告。测试结果见[P08.1报告](p081-report.md)。
 
 ## 多计价币完整参考计算
 
-[计算报告](multi-quote-reference.md)记录实现与验证。NewReference与New构造同一Engine：前者供Wire装配离线服务，后者继续保护尚未支持schema2的Portfolio/SQL路径。Reference的Analyze/Positions复用有效修订、资产回放、边界估值和日收益链接；Project拒绝v2，避免用schema1发布多币对结果。
+[计算报告](multi-quote-reference.md)记录实现与验证。现统一由New构造Engine，Wire的离线与Portfolio/SQL入口都使用同一实现。Analyze/Positions复用有效修订、资产回放、边界估值和日收益链接；Project按规则生成schema1或schema2。
 
-allocation.go负责完整规则下的big.Int最小单位分配和Decimal80价值残差；trade_valuation.go在事件时换算quote/费用并保存base诊断；allocated_trade.go构造分symbol统计并求和为base结果。原trade.go提取共享的逐桶公式，M1走原统计输入路径。应用层不复制金融公式，HTTP DTO/SQLschema及服务能力不随离线计算提前切换。
+allocation.go负责完整规则下的big.Int最小单位分配和Decimal80价值残差；trade_valuation.go在事件时换算quote/费用并保存base诊断；allocated_trade.go构造分symbol统计并求和为base结果。原trade.go提取共享的逐桶公式，M1走原统计输入路径。应用层不复制金融公式，HTTP可选DTO已在持久化闭环接线，服务能力随规则启用，M1字段集合保持。
+
+## 持久化发布与迁移运行
+
+[多计价币持久化报告](multi-quote-persistence.md)定义状态、002迁移、规则绑定、显式重建、兼容和切换。仍使用五张业务表；每次输入与完整派生状态、行计数/哈希、账户版本和规则指纹同事务发布。读取一次RR快照核对每行schema/规则/digest与全局哈希；查询当前仍完整回放，不提前宣称按状态增量读取。全局Ready要求所有账户与服务规则一致。

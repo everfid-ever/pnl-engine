@@ -9,6 +9,10 @@ import (
 )
 
 func (s *Store) Update(ctx context.Context, id string, fn func(portfolio.Snapshot) (portfolio.Change, error)) (_ portfolio.WriteResult, err error) {
+	// Check before BeginTx: a consistent metadata read must not open the RR snapshot before the account lock.
+	if err = s.Check(ctx); err != nil {
+		return portfolio.WriteResult{}, err
+	}
 	defer func() { err = storageError(err) }()
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead})
 	if err != nil {
@@ -39,7 +43,7 @@ func (s *Store) Update(ctx context.Context, id string, fn func(portfolio.Snapsho
 		}
 		return portfolio.WriteResult{Duplicates: c.Duplicates, DataVersion: snap.Account.DataVersion, RulesVersion: snap.Account.RulesVersion}, nil
 	}
-	if snap.Account.DataVersion == ^uint64(0) || c.TargetVersion != snap.Account.DataVersion+1 || !c.ReplaceProjection || c.RulesVersion == "" || c.RulesVersion != snap.Account.RulesVersion {
+	if snap.Account.DataVersion == ^uint64(0) || c.TargetVersion != snap.Account.DataVersion+1 || !c.ReplaceProjection || c.RulesVersion == "" || c.RulesVersion != snap.Account.RulesVersion || c.Projection.RulesDigest != snap.Account.RulesDigest {
 		return portfolio.WriteResult{}, corrupt("change version")
 	}
 	for _, r := range c.Events {
@@ -68,6 +72,10 @@ func (s *Store) Update(ctx context.Context, id string, fn func(portfolio.Snapsho
 }
 
 func (s *Store) RebuildProjection(ctx context.Context, id, rules string, fn func(portfolio.Snapshot) (pnl.Projection, error)) (_ portfolio.WriteResult, err error) {
+	// Check before BeginTx: a consistent metadata read must not open the RR snapshot before the account lock.
+	if err = s.Check(ctx); err != nil {
+		return portfolio.WriteResult{}, err
+	}
 	defer func() { err = storageError(err) }()
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead})
 	if err != nil {
@@ -85,6 +93,9 @@ func (s *Store) RebuildProjection(ctx context.Context, id, rules string, fn func
 	}
 	if err := ctx.Err(); err != nil {
 		return portfolio.WriteResult{}, err
+	}
+	if rules == snap.Account.RulesVersion && snap.Account.RulesDigest != "" && p.RulesDigest != snap.Account.RulesDigest {
+		return portfolio.WriteResult{}, corrupt("rules version reused")
 	}
 	if err := writeProjection(ctx, tx, id, p, snap.Account.DataVersion, rules, len(snap.Events), len(snap.Prices)); err != nil {
 		return portfolio.WriteResult{}, err

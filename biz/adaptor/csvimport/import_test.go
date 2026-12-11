@@ -235,3 +235,42 @@ func TestAccountEnvelopeCountsTowardBodyLimit(t *testing.T) {
 		t.Fatal(result, err, calls)
 	}
 }
+
+func TestOptionalPublishedRulesIdentity(t *testing.T) {
+	for _, c := range []struct {
+		name, digest, policy string
+		ok                   bool
+	}{
+		{"legacy", "", "", true},
+		{"v2", strings.Repeat("a", 64), "FIXED_WEIGHT_V1", true},
+		{"missing_digest", "", "FIXED_WEIGHT_V1", false},
+		{"missing_policy", strings.Repeat("a", 64), "", false},
+		{"upper_digest", strings.Repeat("A", 64), "FIXED_WEIGHT_V1", false},
+		{"unknown_policy", strings.Repeat("a", 64), "OTHER", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]int{"added": 1, "duplicates": 0}, "meta": map[string]string{"data_version": "1", "rules_version": "test", "rules_digest": c.digest, "allocation_policy": c.policy}})
+			}))
+			defer server.Close()
+			var progress bytes.Buffer
+			result, err := Import(context.Background(), strings.NewReader(eventsCSV(1)), options(server.URL), &progress)
+			if c.ok {
+				if err != nil || result.RulesDigest != c.digest || result.AllocationPolicy != c.policy {
+					t.Fatal(result, err)
+				}
+				if c.digest == "" {
+					b, err := json.Marshal(result)
+					if err != nil || strings.Contains(string(b), "rules_digest") || strings.Contains(progress.String(), "allocation_policy") {
+						t.Fatal("legacy CSV fields changed")
+					}
+				}
+			} else {
+				var failure *ImportError
+				if !errors.As(err, &failure) || !failure.Unknown || result.Records != 0 {
+					t.Fatal("invalid committed response identity accepted", result, err)
+				}
+			}
+		})
+	}
+}

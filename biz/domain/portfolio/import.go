@@ -204,5 +204,9 @@ func (s *PortfolioDomain) update(ctx context.Context, id string, now time.Time, 
 	if err != nil {
 		return WriteResult{}, classify(err)
 	}
+	if s.rules.TradeAllocation != nil {
+		result.RulesDigest = s.rulesDigest
+		result.AllocationPolicy = s.rules.TradeAllocation.Policy
+	}
 	return result, nil
 }

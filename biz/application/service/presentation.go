@@ -99,6 +99,8 @@ func (m *presentation) summary(v pnl.Summary) *api.Summary {
 }
 func (m *presentation) tradePNL(v pnl.TradePNL) *api.TradePNL {
 	return &api.TradePNL{
+		RawQuote:             m.rawQuote(v.RawQuote),
+		BaseMarketValues:     m.baseMarketValues(v.BaseMarketValues),
 		Asset:                optionalString(v.Asset),
 		Symbol:               optionalString(v.Symbol),
 		TotalBuyBaseAmount:   m.amount(v.BuyQuantity),
@@ -123,6 +125,7 @@ func (m *presentation) tradePNL(v pnl.TradePNL) *api.TradePNL {
 }
 func (m *presentation) tradeTotals(v pnl.TradeTotals) *api.TradeTotals {
 	return &api.TradeTotals{
+		BaseMarketValues:   m.baseMarketValues(v.BaseMarketValues),
 		TotalBuyValueUsdt:  m.optionalAmount(v.BuyValue),
 		TotalSellValueUsdt: m.amount(v.SellValue),
 		TotalFeeValueUsdt:  m.amount(v.FeeValue),
@@ -221,4 +224,17 @@ func (m *presentation) payload(e pnl.Event) *ingest.EventPayload {
 	default:
 		return nil
 	}
+}
+
+func (m *presentation) rawQuote(v *pnl.RawQuote) *api.RawQuote {
+	if v == nil {
+		return nil
+	}
+	return &api.RawQuote{Asset: v.Asset, BuyAmount: m.amount(v.BuyAmount), SellAmount: m.amount(v.SellAmount)}
+}
+func (m *presentation) baseMarketValues(v *pnl.BaseMarketValues) *api.BaseMarketValues {
+	if v == nil {
+		return nil
+	}
+	return &api.BaseMarketValues{BuyValueUsdt: m.optionalAmount(v.BuyValue), SellValueUsdt: m.optionalAmount(v.SellValue), Issues: m.issues(v.Issues)}
 }

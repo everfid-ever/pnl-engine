@@ -10,7 +10,7 @@ import (
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 )
 
-func TestV2RulesParsingAndStartupGate(t *testing.T) {
+func TestV2RulesParsingAndConfiguration(t *testing.T) {
 	b, err := os.ReadFile("../../testdata/rules/v2.json")
 	if err != nil {
 		t.Fatal(err)
@@ -49,8 +49,8 @@ func TestV2RulesParsingAndStartupGate(t *testing.T) {
 	_, err = Load(func(k string) string {
 		return map[string]string{"PNL_RULES_FILE": file, "PNL_MYSQL_DSN": "private-dsn", "PNL_OPERATOR_TOKEN": "private-operator-token-0123456789abcdef"}[k]
 	})
-	if err == nil || !strings.Contains(err.Error(), "not enabled") || strings.Contains(err.Error(), "private") {
-		t.Fatal("v2 startup gate missing or disclosed secrets", err)
+	if err != nil {
+		t.Fatal("v2 configuration rejected", err)
 	}
 	legacy, err := os.ReadFile("../../config/rules.json")
 	if err != nil {

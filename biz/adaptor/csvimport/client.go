@@ -47,6 +47,7 @@ func newClient(o Options) (*client, error) {
 	return &client{&http.Client{Timeout: o.Timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, o, base + map[string]string{"events": "/event/import", "prices": "/valuation_price/import"}[o.Kind]}, nil
 }
 
+var ruleIdentity = regexp.MustCompile(`^[a-f0-9]{64}$`)
 var classification = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,63}$`)
 var requestIdentity = regexp.MustCompile(`^req-[a-f0-9]{32}$`)
 
@@ -85,8 +86,10 @@ func (c *client) send(ctx context.Context, rows []record) (Summary, error) {
 			Duplicates *int `json:"duplicates"`
 		} `json:"data"`
 		Meta struct {
-			Version string `json:"data_version"`
-			Rules   string `json:"rules_version"`
+			Version          string `json:"data_version"`
+			Rules            string `json:"rules_version"`
+			RulesDigest      string `json:"rules_digest"`
+			AllocationPolicy string `json:"allocation_policy"`
 		} `json:"meta"`
 		Error struct {
 			Code    string `json:"code"`
@@ -135,5 +138,11 @@ func (c *client) send(ctx context.Context, rows []record) (Summary, error) {
 		e.Unknown = true
 		return Summary{}, e
 	}
-	return Summary{Added: *body.Data.Added, Duplicates: *body.Data.Duplicates, Version: body.Meta.Version, Rules: body.Meta.Rules}, nil
+	if body.Meta.RulesDigest != "" || body.Meta.AllocationPolicy != "" {
+		if body.Meta.AllocationPolicy != "FIXED_WEIGHT_V1" || !ruleIdentity.MatchString(body.Meta.RulesDigest) {
+			e.Unknown = true
+			return Summary{}, e
+		}
+	}
+	return Summary{Added: *body.Data.Added, Duplicates: *body.Data.Duplicates, Version: body.Meta.Version, Rules: body.Meta.Rules, RulesDigest: body.Meta.RulesDigest, AllocationPolicy: body.Meta.AllocationPolicy}, nil
 }

@@ -1,12 +1,12 @@
-# P08.1：v2规则与接口契约
+# 多计价币规则与接口契约
 
-日期：2026-12-12 · 契约修订：HTTP v0.5（增量定义） · 运行能力：M1服务 + v2离线完整参考计算
+日期：2026-12-12 · 契约修订：HTTP v0.5（增量定义） · 运行能力：M1兼容 + v2 SQL/HTTP/CSV完整回放
 
 ## 1. 生效范围
 
-P08.1已经实现规则解析/校验、规则指纹、生成DTO、精确状态结构和契约测试。HTTP v0.5是文档修订号，不是URL前缀；路由、方法、query/body账户载体及14个REST操作保持不变。生产运行仍采用zeng-pnl-v1、HTTP v0.4响应集合、canonical-v1、schema1与001迁移，config仍输出stage=M1_P07、multi_quote=false、incremental=false。
+规则解析/校验、完整规则指纹、生成DTO、schema2、002迁移、显式重建及HTTP/CSV均已实现，验证见[持久化与接口报告](multi-quote-persistence.md)。v0.5仅是协议修订号；14个REST、路径和query/body账户载体保持。缺省生产config仍为zeng-pnl-v1/schema1/M1_P07，M1字段集合和金额保持；v2策略配置输出stage=MULTI_QUOTE、multi_quote=true，incremental=false。
 
-`conf.ParseRules`解析v2规则，`pnl.NewReference`及CLI replay已支持完整参考计算，见[计算与验证](multi-quote-reference.md)。`pnl.New`仍返回`ErrRulesNotImplemented`，HTTP启动和数据库rebuild保留门禁；Reference Engine的Project也拒绝v2，防止写入不兼容状态。服务能力仍待SQL/各入口闭环后启用。D05保持DESIGN_RESOLVED / IMPLEMENTATION_PENDING。
+统一使用pnl.New。运行前显式migrate至002，旧账户NULL指纹须人工核对规则并显式rebuild；跨规则或同版本改内容不可直接读取/导入。D05为IMPLEMENTED_AND_VERIFIED（完整回放/SQL/API/CSV），检查点、增量和历史尾部重算仍待实现。
 
 ## 2. 规则契约
 
@@ -22,7 +22,7 @@ P08.1已经实现规则解析/校验、规则指纹、生成DTO、精确状态�
 
 资产数量精度及symbol价格/结算精度沿用0–18，资产上限100，价格年龄为正且不溢出time.Duration。base/quote必须已配置且互不相同，symbol必须为BASE-QUOTE；USDT不可作base，BTC仍必须配置以支持基准。v2允许资产只作quote或费用币，不强制每个非USDT资产都有base币对。全局固定权重适用于全部账户，没有事件覆盖。
 
-旧规则缺省trade_allocation，既有合法自定义版本仍可用于M1；保留zeng-pnl-v1给旧规则，zeng-pnl-v2必须带新策略，旧版本不能承载新权重。权重对应D05的统计归因，完整参考计算现已按该规则执行数量最小单位分配及金融计算，schema2持久化仍待接入。
+旧规则缺省trade_allocation，既有合法自定义版本仍可用于M1；保留zeng-pnl-v1给旧规则，zeng-pnl-v2必须带新策略，旧版本不能承载新权重。权重对应D05的统计归因，完整参考计算现已按该规则执行数量最小单位分配及金融计算，schema2已按相同分配规则持久化。
 
 ## 3. 规则身份
 
@@ -36,7 +36,7 @@ P08.1已经实现规则解析/校验、规则指纹、生成DTO、精确状态�
 
 指纹包含版本、完整资产/币对/精度、两类价格年龄、policy与完整权重。字段/map输入顺序不影响结果；省略单币对权重和显式1等价。保留权重整数原值，3:1与6:2即使比例相同也视为规则内容变化，不做公约数化简。任何内容变化都要求新rules_version和显式重建。
 
-`CheckRulesIdentity`核对给定的版本与digest，缺失、大小写不同、改权重/精度/年龄或版本都拒绝。这是纯校验函数；P08.1没有将指纹写入accounts，也没有实现跨重启的已发布规则绑定。P08.3的002迁移及重建才负责这项运行保证，不能用本步骤测试冒充已完成持久化校验。
+`CheckRulesIdentity`核对给定的版本与digest，缺失、大小写不同、改权重/精度/年龄或版本都拒绝。这是纯校验函数；运行时由账户projection_rules_digest、schema2逐行指纹、Domain就绪检查和显式重建共同落实跨重启绑定，证据见持久化报告。
 
 ## 4. REST新增字段
 
@@ -46,7 +46,7 @@ P08.1已经实现规则解析/校验、规则指纹、生成DTO、精确状态�
 |---|---|---|---|
 | /config/get的data | rules_digest | 省略 | 完整规范规则SHA-256 |
 | 同上 | trade_allocation | 省略 | policy及补齐唯一币对默认1的完整weights_by_base |
-| 账户分析响应meta | rules_digest、allocation_policy | 省略 | 已发布规则内容与分配策略；由P08.3接线 |
+| 账户分析响应meta | rules_digest、allocation_policy | 省略 | 已发布规则内容与分配策略；与账户一致快照的发布身份绑定 |
 | TradePNL的symbol行 | raw_quote | 省略 | asset、buy_amount、sell_amount，仅该symbol的实际成交原币quote数量 |
 | TradePNL | base_market_values | 省略 | buy_value_usdt、sell_value_usdt、issues，纯成交gross base量按事件市场价估值 |
 
@@ -54,7 +54,7 @@ raw_quote不含期初、OPENING、充提或费用，不因base过滤重分配；
 
 原total_buy_value_usdt/total_sell_value_usdt仍为该统计范围含期初/充提的Bv/Sv。新金额仍为字符串，展示用Decimal.Format(18)。v1整个可选对象缺席；v2对象存在但估值未知时内部键显式null，issues始终数组。该区别由go.tag及完整JSON/Thrift往返测试固定。
 
-[完整响应样例](../testdata/contract/p081.json)含配置、ETH-BTC行、诊断缺价及资产行。它们用于验证Controller/PostProcess、生成DTO和Thrift序列化；AnalysisService在测试中使用fixture替身，不代表v2交易已被生产计算器算出。完整账户离线输入和独立预期已补齐，见[计算报告](multi-quote-reference.md)；真正v2 Service/SQL/CSV闭环仍待完成。原M1的28组HTTP、5组CLI和107场景预期不改写。
+[完整响应样例](../testdata/contract/p081.json)含配置、ETH-BTC行、诊断缺价及资产行。它们用于验证Controller/PostProcess、生成DTO和Thrift序列化；AnalysisService在测试中使用fixture替身，不代表v2交易已被生产计算器算出。完整账户离线输入和独立预期已补齐，见[计算报告](multi-quote-reference.md)；真正v2 Service/SQL/CSV闭环及39个完整响应现已在[报告](multi-quote-persistence.md)验证。原M1的28组HTTP、5组CLI和107场景预期不改写。
 
 ## 5. schema2结构
 
@@ -67,7 +67,7 @@ raw_quote不含期初、OPENING、充提或费用，不因base过滤重分配；
 
 原cum_buy/cum_sell字段仅存实际成交，quote_amount保留各symbol原币，quote_value为USDT换算，base_value为独立诊断。按周期取累计差后，再加入一次周期初真实持仓的D05分配；周期初不写入累计流量，避免每日重复初始化。状态数值用Decimal.String精确字符串，禁止由18位显示值恢复。
 
-schema2要求正确版本/digest，TradeState还要求固定policy和完整allocated_flows；具体读取校验及发布由P08.3实现。P08.1写入器仍只生成schema1，新增字段全部省略；M1 MySQL读取器拒绝schema2，也拒绝schema1中混入v2身份/流量，避免误读。不新增002/003迁移或检查点表。
+schema2要求正确版本/digest，TradeState还要求固定policy和完整allocated_flows；读取/发布已实现：v1继续生成schema1并省略新增字段，v2生成schema2。Mapper可验证两种格式，账户内禁止混合，Domain再按当前规则核对预期schema与指纹；schema1混入v2身份/流量仍拒绝。002新增账户指纹，003/检查点表未实现。
 
 ## 6. 负载冻结与后续预算
 

@@ -2,7 +2,6 @@ package pnl
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -20,13 +19,13 @@ func contractRules(t *testing.T) Rules {
 	}
 	return r
 }
-func TestAllocationRulesValidationAndExecutionGate(t *testing.T) {
+func TestAllocationRulesValidation(t *testing.T) {
 	original := contractRules(t)
 	if err := ValidateRules(original); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := New(original); !errors.Is(err, ErrRulesNotImplemented) {
-		t.Fatalf("v2 accidentally executable: %v", err)
+	if _, err := New(original); err != nil {
+		t.Fatalf("v2 rules rejected: %v", err)
 	}
 	cases := []struct {
 		name   string
@@ -67,8 +66,8 @@ func TestAllocationRulesValidationAndExecutionGate(t *testing.T) {
 	if err := ValidateRules(r); err != nil {
 		t.Fatal("zero weight should be valid alongside positive weight", err)
 	}
-	if _, err := New(r); !errors.Is(err, ErrRulesNotImplemented) {
-		t.Fatal("zero allocation bypassed gate", err)
+	if _, err := New(r); err != nil {
+		t.Fatal("zero allocation rejected", err)
 	}
 	r = CloneRules(original)
 	r.TradeAllocation.WeightsByBase["ETH"] = map[string]int64{"ETH-USDT": 1000000000, "ETH-BTC": 0}

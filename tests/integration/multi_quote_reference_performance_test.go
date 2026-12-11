@@ -3,16 +3,21 @@
 package integration
 
 import (
+	"bytes"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"math/big"
+	"net/http/httptest"
 	"os"
 	"runtime"
+	"sort"
 	"syscall"
 	"testing"
 	"time"
 
+	"github.com/everfid-ever/pnl-engine/biz/adaptor/csvimport"
 	"github.com/everfid-ever/pnl-engine/biz/conf"
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 )
@@ -70,7 +75,7 @@ func TestMultiQuoteReferencePerformance(t *testing.T) {
 	results := []map[string]any{}
 	for _, n := range []int{1000, 10000} {
 		rules, base := referenceWorkload(t, n)
-		engine, err := pnl.NewReference(rules)
+		engine, err := pnl.New(rules)
 		must(t, err)
 		cycles := (n - 2) / 2
 		expected := int64(cycles*8 + 1)
@@ -179,5 +184,102 @@ func TestMultiQuoteReferencePerformance(t *testing.T) {
 	t.Log(string(b))
 	if path := os.Getenv("PNL_MULTI_QUOTE_PERF_REPORT"); path != "" {
 		must(t, os.WriteFile(path, append(b, '\n'), 0600))
+	}
+}
+
+func TestMultiQuotePersistencePerformance(t *testing.T) {
+	results := []map[string]any{}
+	for _, n := range []int{1000, 10000} {
+		d := newDatabase(t, true)
+		rules, input := referenceWorkload(t, n)
+		domain := persistenceDomain(t, d.s, rules)
+		handler, err := newHTTPAPI(domain)
+		must(t, err)
+		server := httptest.NewServer(handler)
+		httpCall(t, server, "POST", "/account/create", `{"account_id":"perf","name":"multi quote performance"}`, 201)
+		var events, prices bytes.Buffer
+		ew, pw := csv.NewWriter(&events), csv.NewWriter(&prices)
+		must(t, ew.Write([]string{"event_id", "revision", "type", "occurred_at", "sequence", "payload"}))
+		must(t, pw.Write([]string{"asset", "observed_at", "revision", "voided", "price_usdt"}))
+		for _, event := range input.Events {
+			var payload any = event.Trade
+			if event.Type == pnl.Opening {
+				payload = map[string]any{"holdings": event.Opening}
+			}
+			raw, err := json.Marshal(payload)
+			must(t, err)
+			must(t, ew.Write([]string{event.ID, fmt.Sprint(event.Revision), string(event.Type), event.OccurredAt.Format(time.RFC3339Nano), fmt.Sprint(event.Sequence), string(raw)}))
+		}
+		for _, price := range input.Prices {
+			must(t, pw.Write([]string{price.Asset, price.ObservedAt.Format(time.RFC3339Nano), fmt.Sprint(price.Revision), "", price.Value.String()}))
+		}
+		ew.Flush()
+		pw.Flush()
+		must(t, ew.Error())
+		must(t, pw.Error())
+		_, err = csvimport.Import(ctx, bytes.NewReader(prices.Bytes()), csvOptions(server.URL, "perf", "prices"), nil)
+		must(t, err)
+		start := time.Now()
+		imported, err := csvimport.Import(ctx, bytes.NewReader(events.Bytes()), csvOptions(server.URL, "perf", "events"), nil)
+		must(t, err)
+		importMS := elapsed(start)
+		if imported.Added != n || imported.Version != fmt.Sprint(1+n/500) || imported.RulesDigest == "" {
+			t.Fatal("CSV persisted identity/count/version mismatch", imported)
+		}
+		expected := fmt.Sprint(((n-2)/2)*8 + 1)
+		query := func(path, field string) float64 {
+			times := []float64{}
+			for range 3 {
+				start := time.Now()
+				body := httpCall(t, server, "GET", path, "", 200)
+				times = append(times, elapsed(start))
+				if httpField(body, field) != expected || httpField(body, "meta.rules_digest") != imported.RulesDigest {
+					t.Fatal("independent persisted PNL/identity expectation failed", body)
+				}
+			}
+			sort.Float64s(times)
+			return times[1]
+		}
+		summaryMS := query("/analysis/asset_summary?account_id=perf", "data.pnl_usdt")
+		tradeMS := query("/analysis/trade_pnl?account_id=perf", "data.totals.total_pnl_usdt")
+		start = time.Now()
+		retry, err := csvimport.Import(ctx, bytes.NewReader(events.Bytes()), csvOptions(server.URL, "perf", "events"), nil)
+		must(t, err)
+		retryMS := elapsed(start)
+		if retry.Duplicates != n || retry.Version != imported.Version {
+			t.Fatal(retry)
+		}
+		snapshot, err := d.s.Snapshot(ctx, "perf")
+		must(t, err)
+		if len(snapshot.Events) != n || snapshot.Projection.SchemaVersion != 2 {
+			t.Fatal("schema/input history lost")
+		}
+		var rows int
+		must(t, d.db.QueryRow("SELECT (SELECT COUNT(*) FROM asset_pnl WHERE account_id='perf' AND state->>'$.state_schema_version'='2')+(SELECT COUNT(*) FROM trade_pnl WHERE account_id='perf' AND state->>'$.state_schema_version'='2')").Scan(&rows))
+		if rows != 14 {
+			t.Fatal("schema2 rows missing", rows)
+		}
+		var usage syscall.Rusage
+		must(t, syscall.Getrusage(syscall.RUSAGE_SELF, &usage))
+		rss := usage.Maxrss
+		if runtime.GOOS != "darwin" {
+			rss *= 1024
+		}
+		importBudget, queryBudget := 15000., 3000.
+		if n == 10000 {
+			importBudget, queryBudget = 120000, 5000
+		}
+		if importMS > importBudget || summaryMS > queryBudget || tradeMS > queryBudget || rss > 512<<20 {
+			t.Error("local persistence budget exceeded", n, importMS, summaryMS, tradeMS, rss)
+		}
+		results = append(results, map[string]any{"physical_event_records": n, "csv_http_import_ms": importMS, "csv_retry_ms": retryMS, "summary_median_ms": summaryMS, "trade_median_ms": tradeMS, "process_peak_rss_bytes_so_far": rss, "schema2_rows": rows, "expected_pnl_usdt": expected, "data_version": imported.Version, "rules_digest": imported.RulesDigest, "actual_read_records": nil, "incremental_recomputed_boundaries": nil})
+		server.Close()
+	}
+	report := map[string]any{"scope": "real CSV+TCP HTTP+MySQL schema2 publication and full reference queries, same existing local M1 budget ceilings; no incremental or concurrent throughput claim", "go": runtime.Version(), "os": runtime.GOOS, "arch": runtime.GOARCH, "results": results}
+	b, err := json.MarshalIndent(report, "", "  ")
+	must(t, err)
+	t.Log(string(b))
+	if file := os.Getenv("PNL_MULTI_QUOTE_PERSISTENCE_PERF_REPORT"); file != "" {
+		must(t, os.WriteFile(file, append(b, '\n'), 0600))
 	}
 }

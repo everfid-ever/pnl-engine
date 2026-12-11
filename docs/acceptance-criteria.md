@@ -1,6 +1,6 @@
 # pnl-engine 验收标准
 
-版本：v0.4（验收设计） · 日期：2026-12-11 · 状态：M1后端已验；D05设计已澄清、实现待验；M2–M4与最终验收未完成
+版本：v0.4（验收设计） · 日期：2026-12-12 · 状态：M1兼容；D05完整回放/SQL/API/CSV已验；增量及M3–M4与最终验收未完成
 
 ## 1. 验收目标与基线
 
@@ -88,13 +88,13 @@ from价100、to价120，BTC基准0.2；缺起点价为null及issue。账户无�
 
 两资产价值30/70，比例0.3/0.7；权益0时比例null；任一非零资产缺价时总权益/相关比例null。完整情况下用内部未舍入值核对总占比1。
 
-### Z14 多计价币与归集（M2，待实现验收）
+### Z14 多计价币与归集（本地后端自动验收PASS）
 
 D05设计已澄清，按[决策](d05-multi-quote-allocation.md)及[参考JSON](examples/d05-allocation-cases.json)落实：多base币对缺完整权重拒绝、单币对默认1；期初与流入/流出数量/已知价值各守恒一次；最小单位及余数顺序可复现；过滤不重归一化；不把真实成交拆到其他symbol。
 
 ETH-USDT/ETH-BTC权重3:1，4 ETH/400分3/300与1/100；完整统计算例closing99+22=121、U135+77=212、total333、ROI333/900=0.37。必须拒绝先池化得到closing119.25/U213.75的错误聚合。另验Sq>Bq时不从别桶借成本、不因统计桶限制真实可用余额，以及交易汇总15/资产收益20的归因反例。
 
-quote原币数量、quote-USDT估值、base市场值分别保存，原币数量不跨quote相加；缺必需换算价整批拒绝，诊断base估值缺失为null+issue。规则/权重变化新版本及digest重建，不改变输入身份/data_version。只有独立计算、完整HTTP JSON、真实SQL发布/回滚和M1兼容均通过，D05才能从DESIGN_RESOLVED更新为IMPLEMENTED_AND_VERIFIED；本文当前不记PASS。
+quote原币数量、quote-USDT估值、base市场值分别保存，原币数量不跨quote相加；缺必需换算价整批拒绝，诊断base估值缺失为null+issue。规则/权重变化新版本及digest重建，不改变输入身份/data_version。只有独立计算、完整HTTP JSON、真实SQL发布/回滚和M1兼容均通过，D05才能从DESIGN_RESOLVED更新为IMPLEMENTED_AND_VERIFIED；当前完整回放/SQL/API/CSV范围已PASS，见[验收报告](multi-quote-persistence.md)。
 
 ### Z15 多币种费用与PT子集（M1/M2）
 
@@ -230,6 +230,10 @@ M1测1000/10000事件下导入、查询、完整计算和内存，包含买卖/�
 
 规则正反例、规范digest、optional DTO/HTTP/Thrift、精确状态形状及M1兼容按[P08.1报告](p081-report.md)验收。此范围不使Z14/Z15/Z30/Z31或D05整体PASS；完整v2计算、SQL/CSV闭环、检查点及历史尾部重算仍未验收。
 
-## 多计价币参考计算局部验收（2026-12-12）
+## 历史：多计价币参考计算局部验收（2026-12-12）
 
-固定权重、守恒、跨桶汇总、quote/第三币/PT、真实余额及缺价/修订按[计算报告](multi-quote-reference.md)局部通过。Z14/Z15的SQL/HTTP闭环仍待验；Z30/Z31的增量/尾部能力没有据此PASS，D05整体状态保持待签收。
+固定权重、守恒、跨桶汇总、quote/第三币/PT、真实余额及缺价/修订按[计算报告](multi-quote-reference.md)局部通过。当时未包含Z14/Z15的SQL/HTTP闭环；当前已按下一节补齐。Z30/Z31的增量/尾部能力没有据此PASS。
+
+## 多计价币持久化与接口验收（2026-12-12）
+
+Z14/Z15在完整回放、MySQL发布/回滚、39个v2完整HTTP场景、CSV与跨进程切换范围通过；D05更新为IMPLEMENTED_AND_VERIFIED。M1两套各107场景和全部既有金融预期保持。002旧库升级、规则复用拒绝、空账户身份、InnoDB锁等待与重建、精确状态/损坏、失败降级及Compose证据见[报告](multi-quote-persistence.md)。Z30/Z31的增量/历史尾部和M3–M4最终目标继续未完成；早期验收段落保留历史范围，不作当前能力上限。

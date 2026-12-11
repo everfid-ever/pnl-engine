@@ -1,6 +1,6 @@
 # pnl-engine 全局实现与接口生成约定
 
-版本：architecture-v2 · 日期：2026-12-11 · 适用：整个仓库
+版本：architecture-v2 · 日期：2026-12-12 · 适用：整个仓库
 
 ## 1. 唯一工程基线
 
@@ -11,7 +11,7 @@ IDL / Thrift → 生成 DTO 与 Router → Controller → Application Service
                                              → Domain（按业务需要）→ Mapper / Client
 ```
 
-业务口径以 [Zeng对齐](zeng-alignment.md)、[需求](requirements.md) 和 [API](api.md) 为准。用户已授权HTTP v0.4采用业务/用例路径及query/body账户范围；金融v0.3、zeng-pnl-v1、canonical-v1与SQL schema保持不变。前端独立；D05设计已澄清，P08实现验收及M2–M4/最终验收仍待完成。
+业务口径以 [Zeng对齐](zeng-alignment.md)、[需求](requirements.md) 和 [API](api.md) 为准。用户已授权HTTP v0.4采用业务/用例路径及query/body账户范围；M1金融v0.3/zeng-pnl-v1、canonical-v1与001迁移校验和保持；002新增账户发布规则指纹，v2规则使用schema2。前端独立；D05完整回放/SQL/API/CSV已完成本地后端验收；增量、M3–M4和最终系统验收仍待完成。
 
 ## 2. Controller：仅适配 HTTP
 
@@ -144,7 +144,7 @@ HTTP 的 `BindAndValidate` 对生成请求做绑定，在 HTTP 边界用反射�
 - 买入费用不资本化到交易Bv，总费用在closing独立扣除；转出进入统计卖出；单资产不扣内部成交流J。旧T/J算法不再作为业务基线。
 - 账户日收益率从汇总金额计算；累计率链接每天的率；ROI按总PNL/总买入估值；零/未知分母按需求分别返回0/null。
 - 周期期初、OPENING申报成本、充提市值与交易申报值明确区分，不强制账户PNL等于交易PNL。
-- M2按[D05](d05-multi-quote-allocation.md)固定整数权重全量分配期初/充提，先分配后过滤、先分桶计算再加总；不得复制全额期初或跨桶重新配对。P08实现验收前不启用多币种；未来schema/规则/输出变更按[M2计划](m2-implementation-plan.md)显式迁移，当前M1冻结口径不变。
+- M2按[D05](d05-multi-quote-allocation.md)固定整数权重全量分配期初/充提，先分配后过滤、先分桶计算再加总；不得复制全额期初或跨桶重新配对。多币种按规则启用，部署必须先完成002迁移及全部账户的显式规则重建；后续检查点等变更按[M2计划](m2-implementation-plan.md)显式迁移，M1冻结口径不变。
 - 全部财务使用Decimal80位、HalfEven；输入普通小数、范围/精度明确。内部状态不从显示舍入值恢复；允许必要的受控舍入，拒绝非法运算/溢出/除零。
 - 事件采用半开区间，估值价格可等于目标时刻。不得沿用v0.2“所有价格必须严格早于at”的旧断言。
 - 缺价保持已知数量，依赖值null，不用0冒充未知；默认估值年龄是工程策略，不冒称原文唯一规定。
@@ -157,12 +157,16 @@ HTTP 的 `BindAndValidate` 对生成请求做绑定，在 HTTP 边界用反射�
 
 本仓库仅后端API、CSV、Compose，无内置前端/静态资源。M3才增加Kafka/WS/缓存/数仓实际适配，M4才签收多实例和最终负载；架构迁移不能冒充新增业务阶段完成。
 
-## 10. P08.1后续实现约束（2026-12-12）
+## 10. 多计价币状态、指纹与入口规范
 
-[增量契约](m2-contract.md)冻结规则指纹格式和v2新增字段。改权重/资产/精度/估值年龄等必须更新rules_version并显式重建；不得自动重写现有金样例。ParseRules验证合法结构不代表可执行；P08.2/P08.3验收前保留pnl.New的v2门禁及false能力标记。schema1不得混入v2身份/分配流量，schema2/002迁移发布待P08.3，跨重启指纹绑定尚未实现。P08.1不增加包级装配或第二套计算服务，现有分层继续适用。
+统一使用pnl.New及现有Engine，Offline/HTTP/维护通过原Wire Set装配；不保留NewReference、临时门禁或第二套计算器。policy缺席为M1/schema1；FIXED_WEIGHT_V1为多计价币/schema2。multi_quote随实际规则能力输出，incremental仍false。业务路径、query/body账户载体、M1字段集合/金额/null保持。
 
-## 多计价币参考计算约束（2026-12-12）
+每个新账户从创建起绑定完整rules_digest；002对旧行保留NULL，由人工核对目标规则并显式rebuild完成绑定。读取、导入和重试都验证账户发布版本/digest；空账户也不能跳过。同版本不同内容拒绝重建，必须新rules_version；rebuild不改变输入和data_version。状态损坏只能显式重建修复，不借重复导入修复。
 
-完整参考计算已实现，使用pnl.NewReference构造同一个Engine，Wire的NewOfflineService注入该入口。pnl.New及Reference.Project仍拒绝v2，HTTP启动/数据库重建门禁和false服务能力标记保持，直到schema2/002迁移及入口闭环验收。
+Mapper拥有迁移及状态校验，001内容/校验和不可修改；Migrate逐项验证001/002的连续历史、全部checksum和dirty，普通请求不执行DDL。业务入口先在SQL事务外检查迁移就绪，再开始RR事务并锁账户；禁止为检查元数据提前打开事务的一致读视图，导致等锁后账户/输入读到不同版本。
 
-扩展计算必须复用有效修订、资产回放及共享的逐symbol金融公式；分配在完整规则集合内进行，筛选不重归一化。base费用按申报成交单价×quote事件USDT价，成交quote_amount按原结算量估值，base市场诊断独立。按base汇总加总各桶matched/holding/PNL，摊薄成本沿用需求公式，不计入费用。完整输入、独立预期、实际输出及范围见[计算报告](multi-quote-reference.md)。
+schema2必须保存规则指纹、策略、各symbol实际成交原币quote/USDT换算/base诊断及独立分配流量累计；期初不写入累计流量。完整状态保存Decimal.String，不能从DTO的18位显示值恢复。每次发布行均与同一账户版本/规则匹配，拒绝混合schema和缺失身份；当前仍完整替换派生结果、完整回放查询，范围读取/检查点/尾部优化待后续实现。
+
+base费用按申报成交单价×quote事件USDT价；已结算quote_amount独立换算成交值，base市场诊断独立。先分桶再按base汇总matched/holding/PNL，摊薄成本不计入费用。CSV保留表头与JSON payload，通过真实REST，v2摘要/批次进度附带指纹；不得直连SQL或另写金融算法。
+
+迁移、切换、验收证据和未完成项见[多计价币持久化与接口闭环](multi-quote-persistence.md)，金融公式继续以requirements.md为唯一权威。

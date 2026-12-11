@@ -74,7 +74,7 @@ func multiInput(t *testing.T) Input {
 }
 func multiEngine(t *testing.T, r Rules) *Engine {
 	t.Helper()
-	e, err := NewReference(r)
+	e, err := New(r)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,8 +186,8 @@ func TestMultiQuoteD05CompleteAccount(t *testing.T) {
 			t.Fatal("nondeterministic complete report")
 		}
 	}
-	if _, err := e.Project(in.Events, in.Prices, in.Now, 100000); !errors.Is(err, ErrRulesNotImplemented) {
-		t.Fatal("v2 wrote M1 projection", err)
+	if p, err := e.Project(in.Events, in.Prices, in.Now, 100000); err != nil || p.SchemaVersion != 2 {
+		t.Fatal("v2 projection not enabled", err)
 	}
 }
 

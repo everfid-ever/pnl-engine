@@ -25,7 +25,7 @@
         "csv": true,
         "incremental": false,
         "kafka": false,
-        "multi_quote": false,
+        "multi_quote": true,
         "redis": false,
         "rest_operations": 14,
         "web": false,
@@ -46,7 +46,7 @@
       "price_max_age_seconds": 300,
       "rate_method": "ZENG_DAILY_LINKED",
       "rules_version": "zeng-pnl-v2",
-      "stage": "M1_P07",
+      "stage": "MULTI_QUOTE",
       "symbols": [
         {
           "base": "BTC",

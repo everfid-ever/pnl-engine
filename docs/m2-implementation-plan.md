@@ -1,6 +1,6 @@
 # M2实现计划：多计价币、累计增量与历史更正
 
-日期：2026-12-11 · 状态：规则/契约及完整参考计算已实现，持久化与增量待实施 · 前置设计：[D05分配决策](d05-multi-quote-allocation.md)
+日期：2026-12-11 · 状态：规则、完整回放及持久化/接口闭环已实现，增量待实施 · 前置设计：[D05分配决策](d05-multi-quote-allocation.md)
 
 ## 1. 目标与非目标
 
@@ -13,7 +13,7 @@ M2不实现前端、Kafka、WebSocket推送、Redis/ClickHouse、Spark/Airflow�
 - 保留zeng-pnl-v1、pnl-input-v1的既有样例与行为；不得改写原28组HTTP/5组CLI金样例，也不把原M1的单币对统计重新解释为跨币对。
 - P08.1已定义v2规则trade_allocation及含权重的规范内容digest。base唯一币对的默认权重1；多币对缺少完整显式权重时拒绝配置，不按查询或成交量推断。
 - 事件/价格的现有输入结构不增加分配字段；输入身份、修订、UTC顺序、批次原子性与canonical-v1保持。若实现发现必须改变canonical，须先形成独立版本决策，不能顺手改旧哈希。
-- v2精确状态已定义state_schema_version=2结构，写入/读取待P08.3；旧输入只读保留，规则变化通过显式rebuild发布。M1输出保持，M2新增可选字段只在相应能力下输出，避免修改旧响应集合。
+- v2精确状态已定义state_schema_version=2结构，写入/读取已完成；旧输入只读保留，规则变化通过显式rebuild发布。M1输出保持，M2新增可选字段只在相应能力下输出，避免修改旧响应集合。
 
 ## 3. 分步实现及完成门槛
 
@@ -27,7 +27,7 @@ M2不实现前端、Kafka、WebSocket推送、Redis/ClickHouse、Spark/Airflow�
 | P10.1 历史更正 | 新旧事件/价格依赖共同确定最早影响点，重算后续并删除过时状态 | portfolio重算编排、pnl参考/增量、mysql | 事件移动日期、VOID、改币对/费币、价格改价/撤回均与完整回放一致 |
 | P10.2 稀疏查询与签收 | 最近有效状态补齐每日输出，按边界重新估值及收益链接；规模/故障验证 | 查询Service、领域与集成测试 | Z14/Z15/Z30/Z31及相关Z17通过，记录规模/耗时/RSS/扫描量，形成M2验收报告 |
 
-顺序为P08完整正确闭环 → P09追加优化 → P10历史与稀疏；先让多币种完整回放可验，不在同一提交中同时替换公式、输入和增量路径。P08.1已落成规则校验、digest、optional Thrift/DTO和schema2结构，见[契约](m2-contract.md)及[报告](p081-report.md)。没有新增RPC；P08.2完整参考计算已实现并接入离线replay，详见[计算报告](multi-quote-reference.md)。P08.3及增量仍待完成，HTTP/数据库保留v2门禁。
+顺序为P08完整正确闭环 → P09追加优化 → P10历史与稀疏；先让多币种完整回放可验，不在同一提交中同时替换公式、输入和增量路径。P08.1已落成规则校验、digest、optional Thrift/DTO和schema2结构，见[契约](m2-contract.md)及[报告](p081-report.md)。没有新增RPC；P08.2完整参考计算已实现并接入离线replay，详见[计算报告](multi-quote-reference.md)。P08.3已完成并见[持久化报告](multi-quote-persistence.md)，增量仍待完成。
 
 ## 4. P08具体要求
 
@@ -49,17 +49,17 @@ v2状态保存原币quote累计、quote-USDT累计、base市场值及issues、�
 
 继续使用现有业务/用例路径，GET账户放query，POST放body；不增加公共前缀，不另建多币种专用Controller链。
 
-HTTP v0.5增量定义已由P08.1在[契约](m2-contract.md)冻结，待P08.3持久化闭环后启用服务响应：config响应可选增加分配policy/完整权重与规则digest；symbol交易行可选增加raw_quote对象（币种、原币买/卖成交数量）、成交base市场值及相关issues；meta增加可选allocation_policy。raw_quote只在symbol行输出，base聚合和totals省略，避免把BTC数量与USDT数量相加。原Bv/Sv字段仍是含分配后期初/充提的USDT统计值，不用raw_quote替换。
+HTTP v0.5增量定义已由P08.1在[契约](m2-contract.md)冻结，现已由持久化闭环启用v2服务响应：config响应可选增加分配policy/完整权重与规则digest；symbol交易行可选增加raw_quote对象（币种、原币买/卖成交数量）、成交base市场值及相关issues；meta增加可选allocation_policy。raw_quote只在symbol行输出，base聚合和totals省略，避免把BTC数量与USDT数量相加。原Bv/Sv字段仍是含分配后期初/充提的USDT统计值，不用raw_quote替换。
 
 新增字段用生成DTO表达，Service组装；旧v1响应不出现新字段，原M1完整JSON保持。未来v2接口验收要给出币对/资产/全部查询、分配过滤、第三币/PT、缺价、修订及失败回滚的完整输入输出JSON，不能仅增加几项字段断言。CSV复用现有表头/JSON payload与真实REST，不直连SQL；新币种通过新规则校验，不新建CSV计算器。
 
 ### 4.4 SQL与切换
 
-P08继续使用accounts/events/prices/asset_pnl/trade_pnl五张业务表；trade_pnl已有symbol维度。拟通过002迁移为accounts增加可空的projection_rules_digest（旧行显式视为待验证/重建），用于把账户发布、空账户和全部精确状态绑定同一规则内容；不通过新“分配表”重复存输入。只有需要的检查点范围索引另有测量证据时才补充迁移。
+P08继续使用accounts/events/prices/asset_pnl/trade_pnl五张业务表；trade_pnl已有symbol维度。已通过002迁移为accounts增加可空的projection_rules_digest（旧行显式视为待验证/重建），用于把账户发布、空账户和全部精确状态绑定同一规则内容；不通过新“分配表”重复存输入。只有需要的检查点范围索引另有测量证据时才补充迁移。
 
 v2 rebuild必须同步写schema2状态、规则digest、投影计数/哈希和规则版本，输入及data_version不变。普通新增沿用账户锁、完整候选验证和同事务发布；纯重复仍不推进版本或偷偷修复规则。读取在同一RR快照校验schema/rules/digest及发布范围，跨v1/v2或不同权重的结果不得拼接。
 
-发布顺序：备份输入/规则 → 控制写入窗口 → 显式迁移 → 用支持v1/v2的代码和v2规则逐账户rebuild → 核对金额、版本与就绪 → 开放v2输入。已接收M2多quote数据后不得直接退回仅支持M1的二进制或删除新输入来“回滚”；保留v2兼容代码修复或按完整备份恢复方案处理。该运行流程须在P08.3实际演练，当前没有迁移002或切换结果。
+发布顺序：备份输入/规则 → 控制写入窗口 → 显式迁移 → 用支持v1/v2的代码和v2规则逐账户rebuild → 核对金额、版本与就绪 → 开放v2输入。已接收M2多quote数据后不得直接退回仅支持M1的二进制或删除新输入来“回滚”；保留v2兼容代码修复或按完整备份恢复方案处理。该运行流程已在P08.3通过真实MySQL/Compose演练，迁移002和切换证据见持久化报告。
 
 ## 5. P09/P10增量设计
 
@@ -85,7 +85,7 @@ P09计划增加最小的projection_checkpoints派生表（003迁移），按(acc
 
 ## 6. 独立样例、差分及负载
 
-[D05参考JSON](examples/d05-allocation-cases.json)已用于Go分配/汇总测试，完整真实资金腿、时钟、价格和独立expected已用于离线回放；HTTP/SQL测试输入仍待P08.3接入，不把统计片段直接当合法账户历史。
+[D05参考JSON](examples/d05-allocation-cases.json)已用于Go分配/汇总测试，完整真实资金腿、时钟、价格和独立expected已用于离线回放；HTTP/SQL测试输入及39个完整响应已接入，不把统计片段直接当合法账户历史。
 
 验证分三层：固定手算预期约束v2完整参考 → 同一输入的增量/全回放差分 → 真正HTTP/CSV/SQL故障及重启验证。仅两个共用错误公式的路径相等，不算金融正确。保留原M1的全部测试和两套107接口场景。
 
@@ -97,14 +97,18 @@ P08.1先冻结可复现负载：1k/10k历史物理事件，追加100条；另有
 
 M2签收必须同时满足：D05实现验收关闭；Z14/Z15/Z30/Z31及受影响的Z17通过；新规则、输入canonical兼容、schema2、002规则指纹/003检查点迁移及显式rebuild可复现；v1金样例及v2完整JSON都通过；真实MySQL下金额/版本/故障/重启一致；增量读/算计数与目标规模证据成立。实际完成后新增M2验收报告，不能把本文写成已执行结果。
 
-## 8. P08.1实施状态（2026-12-12）
+## 8. 历史：P08.1规则契约实施状态（2026-12-12）
 
 规则/指纹、生成DTO、schema2形状、严格输入、M1运行阻断及兼容测试已完成。规则/契约验收当时未包括持久化规则身份、schema2写入/读取与实际分配；完整参考计算现已按下一节完成，D05整体仍未签收。负载清单与M1全回放基线已落成，v2 quote修订/撤回测量NOT_RUN，实际读/算计数待P09/P10；预算已在优化前冻结，详见契约第6节。
 
-P08.2现已完成数量最小单位/精确价值残差、逐symbol完整参考计算、合法资金腿输入与独立预期。下一步P08.3：每symbol累计状态、schema2读写、002规则指纹迁移、重建、DTO与HTTP/CSV闭环；继续保持生产multi_quote=false直至该闭环验收。
+P08.2现已完成数量最小单位/精确价值残差、逐symbol完整参考计算、合法资金腿输入与独立预期。P08.3现已完成每symbol累计状态、schema2读写、002规则指纹迁移、重建及HTTP/CSV闭环；v2规则multi_quote=true，incremental=false。下一步P09检查点与追加增量。
 
 ## 9. 完整参考计算实施状态（2026-12-12）
 
 已完成P08.2，见[计算与验证报告](multi-quote-reference.md)。完整回放按事件有效修订重算，不以此称追加增量或历史尾部优化。冻结的1k/10k、追加100条、中段事件更正、quote价格更正/撤回均已有纯v2计算证据；实际SQL范围读取、检查点及尾部边界计数仍待P09/P10。
 
 在原负载定义补入OPENING事件时刻的有效价格，避免09:00入账错误沿用00:00过期价格；修订后的负载以可执行生成器和独立现金/有理数预期为准。历史M1预算、API记录上限和既有金样例保持。
+
+## 10. 持久化与接口闭环实施状态（2026-12-12）
+
+P08.3已完成，D05完整回放范围IMPLEMENTED_AND_VERIFIED，证据及切换命令见[持久化报告](multi-quote-persistence.md)。每次仍完整读取、校验并重建结果；P09/P10的范围读取、检查点、增量/尾部和稀疏查询未完成，后续预算保持。

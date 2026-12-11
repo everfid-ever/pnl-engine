@@ -1,12 +1,12 @@
 # pnl-engine 接口文档
 
-版本：v0.4 · 日期：2026-12-11 · 状态：M1 REST/CSV已实现并完成本地验证；独立前端另行实现；M3 WebSocket待实现；替代HTTP v0.3；金融规则仍为v0.3/zeng-pnl-v1
+版本：v0.5 · 日期：2026-12-12 · 状态：M1兼容；多计价币REST/CSV/SQL已实现并本地验证；独立前端另行实现；M3 WebSocket待实现；M1金融v0.3/zeng-pnl-v1保持，v2规则为zeng-pnl-v2
 
 业务定义见[需求](requirements.md)，来源决策见[对齐基线](zeng-alignment.md)。当前已提供本地可运行HTTP服务，命令和证据见[P06报告](p06-report.md)，未部署为公共服务。接口名和JSON结构是本项目补充，指标含义受对齐基线约束。
 
 逐接口可重放请求、完整预期响应与实际验收结果见[M1接口验收报告](m1-api-acceptance.md)。GET按query及无正文描述，POST保存实际JSON；固定时钟与request_id规范化规则在报告中说明。
 
-M2规划见[D05分配规则](d05-multi-quote-allocation.md)及[M2实现计划](m2-implementation-plan.md)。本文当前v0.4仍只描述已运行M1契约；P08.1已冻结新增optional字段与规则校验，见[v0.5增量契约](m2-contract.md)及[报告](p081-report.md)；HTTP服务与数据库入口仍拒绝v2；[离线完整参考计算](multi-quote-reference.md)已支持v2，multi_quote/incremental仍为false。
+M2规划见[D05分配规则](d05-multi-quote-allocation.md)及[M2实现计划](m2-implementation-plan.md)。M1的v0.4响应集合保持；v0.5新增字段见[规则与接口契约](m2-contract.md)。[持久化与接口报告](multi-quote-persistence.md)给出39个真实SQL/HTTP完整请求响应、CSV和迁移运行说明。multi_quote只在v2分配规则下为true，incremental仍false。
 
 ## 1. 操作清单与阶段
 
@@ -36,7 +36,7 @@ M2规划见[D05分配规则](d05-multi-quote-allocation.md)及[M2实现计划](m
 
 ### 2.1 路径与账户范围
 
-所有业务路径直接从根开始，例如 `/account/create`、`/analysis/asset_summary`，没有 API 公共前缀或 URL 版本段。旧路径已经下线，不提供别名或重定向，合法 Token 访问旧路径返回404。路径对大小写和末尾斜杠敏感。本文 v0.4 是协议文档修订号，不写入 URL。
+所有业务路径直接从根开始，例如 `/account/create`、`/analysis/asset_summary`，没有 API 公共前缀或 URL 版本段。旧路径已经下线，不提供别名或重定向，合法 Token 访问旧路径返回404。路径对大小写和末尾斜杠敏感。本文 v0.5 是协议文档修订号，不写入 URL。
 
 - `GET /event/list` 和六个 `/analysis/` 查询必须在 query 提供且仅提供一个非空 `account_id`；GET 不接受非空正文。
 - `POST /account/create`、`POST /event/import`、`POST /valuation_price/import` 的 `account_id` 必须是 JSON body 的顶层字符串。POST 不接受查询参数，不从 URL、GET body、请求头或其他位置补齐账户。
@@ -175,7 +175,7 @@ items字段：date、opening_value_usdt、closing_value_usdt、external_in_usdt�
 
 ### API-12 GET /analysis/trade_pnl
 
-日期参数同第5节，另有asset或symbol，互斥；都省略为全部币对。mode默认period；mode=cumulative时from固定为分析起点，只接受可选to_date（省略取当前UTC日），不能额外提供from_date；M1同样受366日查询保护限制，不能静默截短累计起点。M1每个base仅一个USDT币对；D05的固定权重设计已明确，M2启用多币对前仍须完成P08协议/实现/样例验收。
+日期参数同第5节，另有asset或symbol，互斥；都省略为全部币对。mode默认period；mode=cumulative时from固定为分析起点，只接受可选to_date（省略取当前UTC日），不能额外提供from_date；M1同样受366日查询保护限制，不能静默截短累计起点。M1每个base仅一个USDT币对；v2按D05全规则分配后筛选，symbol返回原币quote对象，asset返回已算各桶之和并省略raw_quote；全部/资产/币对的ROI均用所纳入总PNL除以总Bv。
 
 data包含from_date/to_date/scope/items/totals/issues。scope为all、asset或symbol；all/symbol输出币对桶（asset=null、symbol有值），asset输出基础资产桶（asset有值、symbol=null）。过滤后重新按选中桶计算totals和issues，不受其他未选中桶缺价影响。items中的每个统计桶有：
 
@@ -222,3 +222,9 @@ M3启用WebSocket，query.account_id必填，URL中不得包含Token。非浏览
 把trade-2以revision=2改为价/金额95，其他不变：现金5、权益115、资产PNL=14；交易closing=−1、U=15、total=14、ROI=14/95、diluted_cost=95，账户版本3。旧版C=96/U=14的示例撤销。
 
 这些金额已由M0离线CLI、独立expected字段及P06 HTTP验证，G、修订、幂等和SQL失败链路已通过真实MySQL；实际服务进程也复现G。CSV及Compose由P07实际验证，见[P07报告](p07-report.md)；M2–M4尚未完成。内置页面已移除，独立前端的组织和联调要求见[前端设计](frontend-design.md)，其实现与验收尚未完成。CSV与外部客户端复用同一模型和版本。
+
+## 多计价币运行约定
+
+v2的账户创建、事件/价格导入以及账户读响应meta增加rules_digest/allocation_policy；config的data增加指纹与完整规范权重，stage=MULTI_QUOTE、multi_quote=true。全局账户列表meta仍仅request_id；M1全部可选字段省略。TradePNL/TradeTotals增加base_market_values，symbol行另有raw_quote，字段含义与null规则见契约。
+
+HTTP不迁移或自动重建。缺迁移、未绑定旧账户或配置/发布身份不匹配时返回503；同版本修改权重不可用重试修复，维护命令重建也拒绝RULES_VERSION_REUSED。规则切换和已发布结果损坏使用显式pnl-db rebuild，14个REST路径不新增维护入口。CSV沿用原表头，在v2成功摘要和进度中增加可选指纹/策略；批次仍各自原子，不把整份文件描述为一个事务。

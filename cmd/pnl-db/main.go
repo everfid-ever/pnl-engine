@@ -63,9 +63,6 @@ func run(ctx context.Context, args []string, out, stderr io.Writer, getenv func(
 			return fmt.Errorf("invalid rules JSON or calculation rules")
 		}
 		if _, err := pnl.New(rules); err != nil {
-			if errors.Is(err, pnl.ErrRulesNotImplemented) {
-				return err
-			}
 			return fmt.Errorf("invalid calculation rules")
 		}
 	}
@@ -89,15 +86,17 @@ func run(ctx context.Context, args []string, out, stderr io.Writer, getenv func(
 		}
 		return json.NewEncoder(out).Encode(struct {
 			SchemaVersion int `json:"schema_version"`
-		}{1})
+		}{2})
 	}
 	r, err := p.MaintenanceService.RebuildProjection(ctx, account)
 	if err != nil {
 		return err
 	}
 	return json.NewEncoder(out).Encode(struct {
-		Account string `json:"account_id"`
-		Version uint64 `json:"data_version"`
-		Rules   string `json:"rules_version"`
-	}{account, r.DataVersion, r.RulesVersion})
+		Account          string `json:"account_id"`
+		Version          uint64 `json:"data_version"`
+		Rules            string `json:"rules_version"`
+		RulesDigest      string `json:"rules_digest,omitempty"`
+		AllocationPolicy string `json:"allocation_policy,omitempty"`
+	}{account, r.DataVersion, r.RulesVersion, r.RulesDigest, r.AllocationPolicy})
 }

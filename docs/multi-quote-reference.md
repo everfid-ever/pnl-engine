@@ -103,3 +103,7 @@ quote价格更正使历史成交USDT统计变化、原币余额保持；撤回�
 已完成规则与完整参考计算，离线replay可用v2。HTTP/CSV、数据库重建及Project仍保留v2门禁；multi_quote=false、incremental=false、schema1/001与生产config不变。
 
 下一步完成每symbol累计状态、schema2读写、002规则指纹迁移、显式重建及真实SQL/API/CSV闭环，验证版本/回滚/重启一致性后再启用服务能力。D05整体实现验收和增量/检查点/历史尾部优化保持待完成。
+
+## 后续状态
+
+本报告保留离线参考计算落成时的范围。现已统一使用pnl.New，并完成schema2、002迁移、显式重建和HTTP/CSV；当前入口、切换命令和验收以[持久化报告](multi-quote-persistence.md)为准，原独立金融预期保持。

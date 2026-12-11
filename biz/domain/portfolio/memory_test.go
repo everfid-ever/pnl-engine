@@ -185,7 +185,8 @@ func (m *memory) Update(ctx context.Context, id string, fn func(Snapshot) (Chang
 	state.snapshot.Account.DataVersion = change.TargetVersion
 	state.snapshot.Account.ProjectedVersion = change.TargetVersion
 	state.snapshot.Account.RulesVersion = change.RulesVersion
+	state.snapshot.Account.RulesDigest = change.Projection.RulesDigest
 	state.projection = change.Projection
-	state.snapshot.Projection = ProjectionHeader{From: change.Projection.From, Through: change.Projection.Through}
+	state.snapshot.Projection = ProjectionHeader{From: change.Projection.From, Through: change.Projection.Through, SchemaVersion: change.Projection.SchemaVersion}
 	return WriteResult{Added: added, Duplicates: change.Duplicates, DataVersion: change.TargetVersion, RulesVersion: change.RulesVersion}, nil
 }

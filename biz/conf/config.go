@@ -1,7 +1,6 @@
 package conf
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -66,9 +65,6 @@ func Load(getenv func(string) string) (Config, error) {
 		return c, fmt.Errorf("invalid rules JSON or calculation rules")
 	}
 	if _, err := pnl.New(c.Rules); err != nil {
-		if errors.Is(err, pnl.ErrRulesNotImplemented) {
-			return c, fmt.Errorf("configured calculation rules are not enabled in this build")
-		}
 		return c, fmt.Errorf("invalid calculation rules")
 	}
 	return c, nil

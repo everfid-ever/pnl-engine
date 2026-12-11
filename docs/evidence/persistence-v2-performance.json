@@ -1,0 +1,36 @@
+{
+  "arch": "arm64",
+  "go": "go1.25.5",
+  "os": "darwin",
+  "results": [
+    {
+      "actual_read_records": null,
+      "csv_http_import_ms": 375.52,
+      "csv_retry_ms": 46.181,
+      "data_version": "3",
+      "expected_pnl_usdt": "3993",
+      "incremental_recomputed_boundaries": null,
+      "physical_event_records": 1000,
+      "process_peak_rss_bytes_so_far": 37126144,
+      "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+      "schema2_rows": 14,
+      "summary_median_ms": 10.217,
+      "trade_median_ms": 10.256
+    },
+    {
+      "actual_read_records": null,
+      "csv_http_import_ms": 4160.169,
+      "csv_retry_ms": 1227.944,
+      "data_version": "21",
+      "expected_pnl_usdt": "39993",
+      "incremental_recomputed_boundaries": null,
+      "physical_event_records": 10000,
+      "process_peak_rss_bytes_so_far": 71565312,
+      "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+      "schema2_rows": 14,
+      "summary_median_ms": 77.795,
+      "trade_median_ms": 74.736
+    }
+  ],
+  "scope": "real CSV+TCP HTTP+MySQL schema2 publication and full reference queries, same existing local M1 budget ceilings; no incremental or concurrent throughput claim"
+}

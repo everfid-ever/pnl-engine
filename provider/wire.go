@@ -17,6 +17,6 @@ func NewProvider(ctx context.Context, c conf.Config) (*Provider, func(), error) 
 	return nil, nil, nil
 }
 func NewOfflineService(r pnl.Rules) (service.IOfflineService, error) {
-	wire.Build(pnl.NewReference, wire.Bind(new(pnl.ICalculator), new(*pnl.Engine)), service.OfflineServiceSet)
+	wire.Build(pnl.New, wire.Bind(new(pnl.ICalculator), new(*pnl.Engine)), service.OfflineServiceSet)
 	return nil, nil
 }

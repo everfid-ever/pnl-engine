@@ -27,14 +27,16 @@ type Options struct {
 	Timeout                   time.Duration
 }
 type Summary struct {
-	Account    string `json:"account_id"`
-	Kind       string `json:"kind"`
-	Records    int    `json:"records"`
-	Batches    int    `json:"batches"`
-	Added      int    `json:"added"`
-	Duplicates int    `json:"duplicates"`
-	Version    string `json:"data_version,omitempty"`
-	Rules      string `json:"rules_version,omitempty"`
+	RulesDigest      string `json:"rules_digest,omitempty"`
+	AllocationPolicy string `json:"allocation_policy,omitempty"`
+	Account          string `json:"account_id"`
+	Kind             string `json:"kind"`
+	Records          int    `json:"records"`
+	Batches          int    `json:"batches"`
+	Added            int    `json:"added"`
+	Duplicates       int    `json:"duplicates"`
+	Version          string `json:"data_version,omitempty"`
+	Rules            string `json:"rules_version,omitempty"`
 }
 type ImportError struct {
 	Line, First, Last, Committed int
@@ -68,12 +70,14 @@ type record struct {
 	Line int
 }
 type batchProgress struct {
-	Batch      int    `json:"batch"`
-	First      int    `json:"first_line"`
-	Last       int    `json:"last_line"`
-	Added      int    `json:"added"`
-	Duplicates int    `json:"duplicates"`
-	Version    string `json:"data_version"`
+	RulesDigest      string `json:"rules_digest,omitempty"`
+	AllocationPolicy string `json:"allocation_policy,omitempty"`
+	Batch            int    `json:"batch"`
+	First            int    `json:"first_line"`
+	Last             int    `json:"last_line"`
+	Added            int    `json:"added"`
+	Duplicates       int    `json:"duplicates"`
+	Version          string `json:"data_version"`
 }
 
 var eventID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$`)
@@ -252,7 +256,8 @@ func Import(ctx context.Context, input io.Reader, options Options, progress io.W
 		result.Added += summary.Added
 		result.Duplicates += summary.Duplicates
 		result.Version, result.Rules = summary.Version, summary.Rules
-		_ = json.NewEncoder(progress).Encode(batchProgress{result.Batches, batch[0].Line, batch[len(batch)-1].Line, summary.Added, summary.Duplicates, summary.Version})
+		result.RulesDigest, result.AllocationPolicy = summary.RulesDigest, summary.AllocationPolicy
+		_ = json.NewEncoder(progress).Encode(batchProgress{Batch: result.Batches, First: batch[0].Line, Last: batch[len(batch)-1].Line, Added: summary.Added, Duplicates: summary.Duplicates, Version: summary.Version, RulesDigest: summary.RulesDigest, AllocationPolicy: summary.AllocationPolicy})
 		batch = nil
 		seen = make(map[string]bool)
 		bodySize = overhead

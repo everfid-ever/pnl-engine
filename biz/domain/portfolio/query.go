@@ -12,9 +12,10 @@ type Query struct {
 	Cumulative   bool
 }
 type ReadMeta struct {
-	AccountID    string
-	DataVersion  uint64
-	RulesVersion string
+	RulesDigest, AllocationPolicy string
+	AccountID                     string
+	DataVersion                   uint64
+	RulesVersion                  string
 }
 type AnalysisResult struct {
 	Meta   ReadMeta
@@ -29,7 +30,12 @@ func utcDay(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 }
 func (s *PortfolioDomain) meta(snap Snapshot) ReadMeta {
-	return ReadMeta{snap.Account.ID, snap.Account.DataVersion, s.rulesVersion}
+	m := ReadMeta{AccountID: snap.Account.ID, DataVersion: snap.Account.DataVersion, RulesVersion: s.rulesVersion}
+	if s.rules.TradeAllocation != nil {
+		m.RulesDigest = snap.Account.RulesDigest
+		m.AllocationPolicy = s.rules.TradeAllocation.Policy
+	}
+	return m
 }
 
 // Analyze currently uses the full M0 reference on one loaded snapshot. The
@@ -175,7 +181,11 @@ func (s *PortfolioDomain) Trades(ctx context.Context, id string, q TradeQuery) (
 	if q.Symbol != "" {
 		scope = "symbol"
 	}
-	for _, row := range r.Report.Trades {
+	source := r.Report.Trades
+	if q.Asset != "" && s.rules.TradeAllocation != nil {
+		source = r.Report.AssetTrades
+	}
+	for _, row := range source {
 		if (q.Asset == "" || q.Asset == row.Asset) && (q.Symbol == "" || q.Symbol == row.Symbol) {
 			rows = append(rows, row)
 		}

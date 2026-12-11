@@ -67,7 +67,7 @@ func hashRow(h hash.Hash, kind string, row any) error {
 	}{kind, row})
 }
 
-func verifyProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, m manifest) error {
+func verifyProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, m *manifest) error {
 	if m.from.Valid && (!m.through.Valid || m.from.Time.After(m.through.Time)) {
 		return corrupt("projection boundaries")
 	}
@@ -106,7 +106,7 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, 
 			rows.Close()
 			return corrupt("asset state")
 		}
-		if !validRow(snap, m, r.At, version, rules) || r.State.SchemaVersion != 1 || r.State.RulesDigest != "" || r.State.RulesVersion != rules || !r.State.AsOf.Equal(r.At) || r.State.Quantity != r.Amount {
+		if !validRow(snap, *m, r.At, version, rules) || !validAssetState(r.State, snap.Account.RulesDigest, m) || r.State.RulesVersion != rules || !r.State.AsOf.Equal(r.At) || r.State.Quantity != r.Amount {
 			rows.Close()
 			return corrupt("asset state metadata")
 		}
@@ -140,7 +140,7 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, 
 		if err := decode(state, &r.State); err != nil {
 			return corrupt("trade state")
 		}
-		if !validRow(snap, m, r.At, version, rules) || r.State.SchemaVersion != 1 || r.State.RulesDigest != "" || r.State.AllocationPolicy != "" || r.State.AllocatedFlows != nil || r.State.RulesVersion != rules || !r.State.AsOf.Equal(r.At) {
+		if !validRow(snap, *m, r.At, version, rules) || !validTradeState(r.State, snap.Account.RulesDigest, m) || r.State.RulesVersion != rules || !r.State.AsOf.Equal(r.At) {
 			return corrupt("trade state metadata")
 		}
 		if err := hashRow(h, "trade-v1", r); err != nil {
@@ -161,6 +161,20 @@ func validRow(s portfolio.Snapshot, m manifest, at time.Time, v uint64, rules st
 }
 
 func writeProjection(ctx context.Context, tx *sql.Tx, id string, p pnl.Projection, v uint64, rules string, eventCount, priceCount int) error {
+	if !validDigest(p.RulesDigest) || (p.SchemaVersion != 1 && p.SchemaVersion != 2) {
+		return corrupt("projection identity")
+	}
+	m := &manifest{}
+	for _, row := range p.Assets {
+		if row.State.SchemaVersion != p.SchemaVersion || !validAssetState(row.State, p.RulesDigest, m) || row.State.RulesVersion != rules || !row.State.AsOf.Equal(row.AsOf) {
+			return corrupt("asset state metadata")
+		}
+	}
+	for _, row := range p.Trades {
+		if row.State.SchemaVersion != p.SchemaVersion || !validTradeState(row.State, p.RulesDigest, m) || row.State.RulesVersion != rules || !row.State.AsOf.Equal(row.AsOf) {
+			return corrupt("trade state metadata")
+		}
+	}
 	for _, table := range []string{"asset_pnl", "trade_pnl"} {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE account_id=?", id); err != nil {
 			return err
@@ -225,6 +239,6 @@ func writeProjection(ctx context.Context, tx *sql.Tx, id string, p pnl.Projectio
 	if !p.Through.IsZero() {
 		through = p.Through.UTC()
 	}
-	_, err := tx.ExecContext(ctx, `UPDATE accounts SET data_version=?,projected_data_version=?,projection_rules_version=?,event_records=?,price_records=?,projection_from=?,projection_through=?,projection_asset_rows=?,projection_trade_rows=?,projection_hash=? WHERE account_id=?`, v, v, rules, eventCount, priceCount, from, through, len(assets), len(trades), h.Sum(nil), id)
+	_, err := tx.ExecContext(ctx, `UPDATE accounts SET data_version=?,projected_data_version=?,projection_rules_version=?,projection_rules_digest=?,event_records=?,price_records=?,projection_from=?,projection_through=?,projection_asset_rows=?,projection_trade_rows=?,projection_hash=? WHERE account_id=?`, v, v, rules, p.RulesDigest, eventCount, priceCount, from, through, len(assets), len(trades), h.Sum(nil), id)
 	return err
 }

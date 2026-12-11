@@ -1,0 +1,8 @@
+event_id,revision,type,occurred_at,sequence,payload
+opening,1,OPENING,2026-12-07T23:59:00Z,1,"{""holdings"":[{""asset"":""USDT"",""quantity"":""1000"",""basis_mode"":""PROVIDED"",""total_cost_usdt"":""1000""},{""asset"":""BTC"",""quantity"":""1"",""basis_mode"":""PROVIDED"",""total_cost_usdt"":""20000""},{""asset"":""ETH"",""quantity"":""4"",""basis_mode"":""PROVIDED"",""total_cost_usdt"":""410""},{""asset"":""BNB"",""quantity"":""1"",""basis_mode"":""PROVIDED"",""total_cost_usdt"":""100""}]}"
+in,1,TRANSFER_IN,2026-12-08T09:00:00Z,1,"{""asset"":""ETH"",""quantity"":""2"",""basis_mode"":""PROVIDED"",""total_cost_usdt"":""240""}"
+out,1,TRANSFER_OUT,2026-12-08T10:00:00Z,1,"{""asset"":""ETH"",""quantity"":""1"",""basis_mode"":""PROVIDED"",""total_cost_usdt"":""140""}"
+usdt-buy,1,TRADE,2026-12-08T11:00:00Z,1,"{""symbol"":""ETH-USDT"",""side"":""BUY"",""quantity"":""1"",""price"":""130"",""quote_amount"":""130"",""fee_asset"":""USDT"",""fee_amount"":""1"",""fee_category"":""STANDARD""}"
+btc-buy,1,TRADE,2026-12-08T11:01:00Z,1,"{""symbol"":""ETH-BTC"",""side"":""BUY"",""quantity"":""1"",""price"":""0.0065"",""quote_amount"":""0.0065"",""fee_asset"":""BNB"",""fee_amount"":""0.01"",""fee_category"":""PT""}"
+usdt-sell,1,TRADE,2026-12-08T12:00:00Z,1,"{""symbol"":""ETH-USDT"",""side"":""SELL"",""quantity"":""2"",""price"":""150"",""quote_amount"":""300"",""fee_asset"":""USDT"",""fee_amount"":""0"",""fee_category"":""STANDARD""}"
+btc-sell,1,TRADE,2026-12-08T12:01:00Z,1,"{""symbol"":""ETH-BTC"",""side"":""SELL"",""quantity"":""0.5"",""price"":""0.0075"",""quote_amount"":""0.00375"",""fee_asset"":""BTC"",""fee_amount"":""0"",""fee_category"":""STANDARD""}"

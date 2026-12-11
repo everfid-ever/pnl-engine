@@ -48,7 +48,7 @@ func (s *IngestService) ImportEvents(ctx context.Context, req *api.ImportEventsR
 	if err != nil {
 		return nil, inputFailure(err, "events", rows)
 	}
-	return &api.ImportEventsResp{Data: &base.WriteData{Added: int32(result.Added), Duplicates: int32(result.Duplicates)}, Meta: versionMeta(result.DataVersion, result.RulesVersion, "")}, nil
+	return &api.ImportEventsResp{Data: &base.WriteData{Added: int32(result.Added), Duplicates: int32(result.Duplicates)}, Meta: writeMeta(result)}, nil
 }
 
 func (s *IngestService) GetEvents(ctx context.Context, req *api.GetEventsReq) (*api.GetEventsResp, error) {
@@ -136,5 +136,5 @@ func (s *IngestService) ImportPrices(ctx context.Context, req *api.ImportPricesR
 	if err != nil {
 		return nil, inputFailure(err, "prices", nil)
 	}
-	return &api.ImportPricesResp{Data: &base.WriteData{Added: int32(result.Added), Duplicates: int32(result.Duplicates)}, Meta: versionMeta(result.DataVersion, result.RulesVersion, "")}, nil
+	return &api.ImportPricesResp{Data: &base.WriteData{Added: int32(result.Added), Duplicates: int32(result.Duplicates)}, Meta: writeMeta(result)}, nil
 }

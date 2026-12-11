@@ -1,7 +1,6 @@
 package pnl
 
 import (
-	"errors"
 	"fmt"
 	"regexp"
 	"sort"
@@ -50,22 +49,8 @@ type Engine struct {
 var assetSyntax = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,15}$`)
 var eventSyntax = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$`)
 
-// ErrRulesNotImplemented protects production workflows until v2 persistence is ready.
-var ErrRulesNotImplemented = errors.New("multi-quote persistence is not enabled")
-
+// New validates and normalizes rules for the shared reference and persistence engine.
 func New(r Rules) (*Engine, error) {
-	if err := ValidateRules(r); err != nil {
-		return nil, err
-	}
-	if r.TradeAllocation != nil {
-		return nil, ErrRulesNotImplemented
-	}
-	return newEngine(r), nil
-}
-
-// NewReference enables full offline calculation without enabling persisted v2
-// projections. Production construction keeps using New until schema2 is ready.
-func NewReference(r Rules) (*Engine, error) {
 	normalized, err := NormalizedRules(r)
 	if err != nil {
 		return nil, err
@@ -85,8 +70,7 @@ func newEngine(r Rules) *Engine {
 	return e
 }
 
-// ValidateRules validates both the executable legacy rules and the v2 contract.
-// Validation does not imply that the calculator can execute the policy.
+// ValidateRules checks supported legacy/v2 rule contracts independently of I/O.
 func ValidateRules(r Rules) error {
 	if r.Version == "" || len(r.Version) > 64 || len(r.Assets) == 0 || len(r.Assets) > 100 ||
 		r.PriceMaxAgeSeconds <= 0 || r.DailyPriceMaxAgeSeconds <= 0 ||

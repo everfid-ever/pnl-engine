@@ -1,6 +1,6 @@
--- pnl-engine v0.3 / MySQL 8.4 / migration 001 (five business tables).
+-- pnl-engine / MySQL 8.4 / deployed schema 001 + 002 (five business tables).
 -- M1 has account metadata, two immutable-input tables and two result tables.
--- Canonical executable migration: internal/store/migrations/001_init.sql.
+-- Canonical executable migrations: biz/infra/mapper/mysql/migrations/001_init.sql and 002_rules_identity.sql.
 -- All DATETIME is UTC. schema_migrations is operational metadata.
 
 CREATE TABLE accounts (
@@ -99,7 +99,14 @@ CREATE TABLE trade_pnl (
 -- Service supplies the pure callback; Store owns locks/SQL/commit/rollback.
 -- M1 inputs, affected results, account versions and rules publish atomically.
 -- Events/prices are INSERT-only. Derived rows may be replaced or removed on replay.
--- M2 uses prior valid state plus changed input and recalculates the affected tail.
+-- Current v2 also performs full replay; checkpoint/incremental/tail work is deferred.
 -- Select latest revision BEFORE excluding VOID/voided; never resurrect old input.
 -- Account creation cap must use DB coordination before multi-instance delivery.
 -- M3 analytical/cache schemas and operational metadata belong to later migrations.
+
+-- Migration 002; NULL legacy bindings require explicit verified rebuild.
+-- Published rule contents are bound explicitly; NULL legacy rows require rebuild.
+-- This migration never rewrites inputs, projection states, or data_version.
+ALTER TABLE accounts
+    ADD COLUMN projection_rules_digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL
+    AFTER projection_rules_version;

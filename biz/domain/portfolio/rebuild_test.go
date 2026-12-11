@@ -23,9 +23,10 @@ func (m maintenanceMemory) RebuildProjection(ctx context.Context, id, rules stri
 		return WriteResult{}, err
 	}
 	state.projection = p
-	state.snapshot.Projection = ProjectionHeader{p.From, p.Through}
+	state.snapshot.Projection = ProjectionHeader{From: p.From, Through: p.Through, SchemaVersion: p.SchemaVersion}
 	state.snapshot.Account.ProjectedVersion = state.snapshot.Account.DataVersion
 	state.snapshot.Account.RulesVersion = rules
+	state.snapshot.Account.RulesDigest = p.RulesDigest
 	return WriteResult{DataVersion: state.snapshot.Account.DataVersion, RulesVersion: rules}, nil
 }
 func TestMaintenanceIsExplicitAndPreservesInputVersion(t *testing.T) {

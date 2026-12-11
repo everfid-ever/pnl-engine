@@ -47,7 +47,14 @@ func (s *AccountService) CreateAccount(ctx context.Context, req *api.CreateAccou
 	if created {
 		status = 201
 	}
-	return &api.CreateAccountResp{Data: accountDTO(account), Meta: versionMeta(account.DataVersion, account.RulesVersion, ""), HTTPStatus: status}, nil
+	meta := versionMeta(account.DataVersion, account.RulesVersion, "")
+	rules, _ := s.PortfolioDomain.Configuration()
+	if rules.TradeAllocation != nil {
+		meta.RulesDigest = &account.RulesDigest
+		policy := rules.TradeAllocation.Policy
+		meta.AllocationPolicy = &policy
+	}
+	return &api.CreateAccountResp{Data: accountDTO(account), Meta: meta, HTTPStatus: status}, nil
 }
 
 func (s *AccountService) ListAccounts(ctx context.Context, req *api.ListAccountsReq) (*api.ListAccountsResp, error) {

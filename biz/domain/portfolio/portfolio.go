@@ -68,6 +68,7 @@ type PortfolioDomain struct {
 	engine       pnl.ICalculator
 	limits       Limits
 	rulesVersion string
+	rulesDigest  string
 	rules        pnl.Rules
 	now          func() time.Time
 }
@@ -83,7 +84,11 @@ func New(storage IPortfolioRepository, rules pnl.Rules, limits Limits, now func(
 	if err != nil {
 		return nil, err
 	}
-	return &PortfolioDomain{storage: storage, engine: engine, limits: limits, rulesVersion: rules.Version, rules: cloneRules(rules), now: now}, nil
+	digest, err := pnl.RulesDigest(rules)
+	if err != nil {
+		return nil, err
+	}
+	return &PortfolioDomain{storage: storage, engine: engine, limits: limits, rulesVersion: rules.Version, rulesDigest: digest, rules: cloneRules(rules), now: now}, nil
 }
 
 var accountSyntax = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
@@ -117,8 +122,14 @@ func (s *PortfolioDomain) CreateAccount(ctx context.Context, id, name string) (A
 	if err != nil {
 		return Account{}, false, err
 	}
-	a, created, err := s.storage.CreateAccount(ctx, Account{ID: id, Name: name, RulesVersion: s.rulesVersion, CreatedAt: now}, s.limits.Accounts)
-	return a, created, classify(err)
+	a, created, err := s.storage.CreateAccount(ctx, Account{ID: id, Name: name, RulesVersion: s.rulesVersion, RulesDigest: s.rulesDigest, CreatedAt: now}, s.limits.Accounts)
+	if err != nil {
+		return a, created, classify(err)
+	}
+	if err := s.ready(Snapshot{Account: a}, id); err != nil {
+		return Account{}, false, err
+	}
+	return a, created, nil
 }
 func (s *PortfolioDomain) ListAccounts(ctx context.Context) ([]Account, error) {
 	if err := ctx.Err(); err != nil {
@@ -136,8 +147,17 @@ func (s *PortfolioDomain) ready(snapshot Snapshot, id string) error {
 	if snapshot.Account.ID != id {
 		return problem("INTERNAL_ERROR", "INVALID_SNAPSHOT", "account_id", "")
 	}
-	if snapshot.Account.DataVersion != snapshot.Account.ProjectedVersion || snapshot.Account.RulesVersion != s.rulesVersion {
+	if snapshot.Account.DataVersion != snapshot.Account.ProjectedVersion || snapshot.Account.RulesVersion != s.rulesVersion || snapshot.Account.RulesDigest != s.rulesDigest {
 		return problem("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
+	}
+	if snapshot.Projection.From != nil {
+		expected := uint32(1)
+		if s.rules.TradeAllocation != nil {
+			expected = 2
+		}
+		if snapshot.Projection.SchemaVersion != expected {
+			return problem("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
+		}
 	}
 	return nil
 }

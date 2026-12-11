@@ -21,6 +21,7 @@ type Account struct {
 	ID, Name                      string
 	DataVersion, ProjectedVersion uint64
 	RulesVersion                  string
+	RulesDigest                   string
 	CreatedAt                     time.Time
 }
 type EventRecord struct {
@@ -36,8 +37,9 @@ type PriceRecord struct {
 	CreatedAt   time.Time
 }
 type ProjectionHeader struct {
-	From    *time.Time
-	Through time.Time
+	SchemaVersion uint32
+	From          *time.Time
+	Through       time.Time
 }
 type Snapshot struct {
 	Account    Account
@@ -55,9 +57,10 @@ type Change struct {
 	Projection        pnl.Projection
 }
 type WriteResult struct {
-	Added, Duplicates int
-	DataVersion       uint64
-	RulesVersion      string
+	RulesDigest, AllocationPolicy string
+	Added, Duplicates             int
+	DataVersion                   uint64
+	RulesVersion                  string
 }
 
 type IPortfolioRepository interface {

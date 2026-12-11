@@ -1,14 +1,19 @@
 package pnl
 
-import "time"
+import (
+	"sort"
+	"time"
+)
 
 // Projection is a full replacement of derived rows through the current UTC day.
 // State strings preserve internal precision; Decimal's JSON output is display-only.
 type Projection struct {
-	From    *time.Time
-	Through time.Time
-	Assets  []AssetSnapshot
-	Trades  []TradeSnapshot
+	SchemaVersion uint32
+	RulesDigest   string
+	From          *time.Time
+	Through       time.Time
+	Assets        []AssetSnapshot
+	Trades        []TradeSnapshot
 }
 type AssetSnapshot struct {
 	Asset           string
@@ -82,17 +87,23 @@ func exact(d *Decimal) *string {
 // not require completed days and never applies the 366-day query limit to input.
 // maxRows is a caller-owned resource budget, checked before allocating results.
 func (e *Engine) Project(events []Event, prices []Price, now time.Time, maxRows int) (Projection, error) {
-	if e.rules.TradeAllocation != nil {
-		return Projection{}, ErrRulesNotImplemented
-	}
 	if !validTime(now, now) {
 		return Projection{}, invalid("INVALID_AT", "", "now")
+	}
+	digest, err := RulesDigest(e.rules)
+	if err != nil {
+		return Projection{}, err
+	}
+	version := uint32(1)
+	multi := e.rules.TradeAllocation != nil
+	if multi {
+		version = 2
 	}
 	ordered, raw, err := e.effective(Input{Now: now, Events: events, Prices: prices})
 	if err != nil {
 		return Projection{}, err
 	}
-	p := Projection{Through: day(now), Assets: []AssetSnapshot{}, Trades: []TradeSnapshot{}}
+	p := Projection{SchemaVersion: version, RulesDigest: digest, Through: day(now), Assets: []AssetSnapshot{}, Trades: []TradeSnapshot{}}
 	if len(ordered) == 0 {
 		return p, nil
 	}
@@ -119,17 +130,19 @@ func (e *Engine) Project(events []Event, prices []Price, now time.Time, maxRows 
 	type flows struct{ inQ, outQ, inV, outV Decimal }
 	flowsByAsset := make(map[string]flows)
 	type trades struct {
-		buyQ, buyV, sellQ, sellV, fee, pt Decimal
-		buyBase, sellBase                 *Decimal
-		fees                              map[string]Decimal
-		issues                            []Issue
+		buyQ, buyQuote, buyV, sellQ, sellQuote, sellV, fee, pt Decimal
+		buyBase, sellBase                                      *Decimal
+		fees                                                   map[string]Decimal
+		issues                                                 []Issue
+		allocated                                              flows
 	}
-	tradesByAsset := make(map[string]*trades)
-	for _, asset := range e.assets {
-		if asset != "USDT" {
-			tradesByAsset[asset] = &trades{buyBase: amount(Decimal{}), sellBase: amount(Decimal{}), fees: make(map[string]Decimal), issues: []Issue{}}
-		}
+	symbols := make([]string, 0, len(e.rules.Symbols))
+	tradesBySymbol := make(map[string]*trades)
+	for symbol := range e.rules.Symbols {
+		symbols = append(symbols, symbol)
+		tradesBySymbol[symbol] = &trades{buyBase: amount(Decimal{}), sellBase: amount(Decimal{}), fees: map[string]Decimal{}, issues: []Issue{}}
 	}
+	sort.Strings(symbols)
 	var previous *Valuation
 	for _, at := range cutoffs {
 		previousFlows := make(map[string]flows, len(flowsByAsset))
@@ -147,26 +160,54 @@ func (e *Engine) Project(events []Event, prices []Price, now time.Time, maxRows 
 				sum.outV = m.add(sum.outV, f.market)
 			}
 			flowsByAsset[f.asset] = sum
+			if multi {
+				parts, err := e.allocate(f.asset, f.quantity, amount(f.statistic))
+				if err != nil {
+					return Projection{}, err
+				}
+				for _, symbol := range symbols {
+					part, ok := parts[symbol]
+					if !ok {
+						continue
+					}
+					sum := &tradesBySymbol[symbol].allocated
+					if f.in {
+						sum.inQ = m.add(sum.inQ, part.quantity)
+						sum.inV = m.add(sum.inV, *part.value)
+					} else {
+						sum.outQ = m.add(sum.outQ, part.quantity)
+						sum.outV = m.add(sum.outV, *part.value)
+					}
+				}
+			}
 			flowIndex++
 		}
 		for tradeIndex < len(h.trades) && h.trades[tradeIndex].at.Before(at) {
 			v := h.trades[tradeIndex]
 			t := v.trade
-			sum := tradesByAsset[v.asset]
-			mark, _, status := book.lookup(v.asset, v.at, e.age(false))
-			var market *Decimal
-			if status == "COMPLETE" {
-				market = amount(m.mul(t.Quantity, *mark))
+			sum := tradesBySymbol[t.Symbol]
+			market := v.baseValue
+			quoteValue := v.quoteValue
+			if multi {
+				sum.issues = mergeIssues(sum.issues, v.issues)
 			} else {
-				sum.issues = mergeIssues(sum.issues, []Issue{{v.asset, v.at, status}})
+				quoteValue = t.QuoteAmount
+				mark, _, status := book.lookup(v.asset, v.at, e.age(false))
+				if status == "COMPLETE" {
+					market = amount(m.mul(t.Quantity, *mark))
+				} else {
+					sum.issues = mergeIssues(sum.issues, []Issue{{v.asset, v.at, status}})
+				}
 			}
 			if t.Side == "BUY" {
 				sum.buyQ = m.add(sum.buyQ, t.Quantity)
-				sum.buyV = m.add(sum.buyV, t.QuoteAmount)
+				sum.buyQuote = m.add(sum.buyQuote, t.QuoteAmount)
+				sum.buyV = m.add(sum.buyV, quoteValue)
 				sum.buyBase = m.nullableSum(sum.buyBase, market)
 			} else {
 				sum.sellQ = m.add(sum.sellQ, t.Quantity)
-				sum.sellV = m.add(sum.sellV, t.QuoteAmount)
+				sum.sellQuote = m.add(sum.sellQuote, t.QuoteAmount)
+				sum.sellV = m.add(sum.sellV, quoteValue)
 				sum.sellBase = m.nullableSum(sum.sellBase, market)
 			}
 			sum.fees[t.FeeAsset] = m.add(sum.fees[t.FeeAsset], t.FeeAmount)
@@ -182,8 +223,10 @@ func (e *Engine) Project(events []Event, prices []Price, now time.Time, maxRows 
 		}
 		for i, pos := range valuation.Items {
 			f := flowsByAsset[pos.Asset]
-			state := AssetState{SchemaVersion: 1, RulesVersion: e.rules.Version, AsOf: at, Quantity: pos.Quantity.String(), Value: exact(pos.Value), MarkPrice: exact(pos.Mark), MarkAt: pos.MarkAt,
-				InAmount: f.inQ.String(), OutAmount: f.outQ.String(), InValue: f.inV.String(), OutValue: f.outV.String(), Issues: []Issue{}}
+			state := AssetState{SchemaVersion: version, RulesVersion: e.rules.Version, AsOf: at, Quantity: pos.Quantity.String(), Value: exact(pos.Value), MarkPrice: exact(pos.Mark), MarkAt: pos.MarkAt, InAmount: f.inQ.String(), OutAmount: f.outQ.String(), InValue: f.inV.String(), OutValue: f.outV.String(), Issues: []Issue{}}
+			if multi {
+				state.RulesDigest = digest
+			}
 			if pos.Status != "COMPLETE" {
 				state.Issues = append(state.Issues, Issue{pos.Asset, at, pos.Status})
 			}
@@ -193,24 +236,33 @@ func (e *Engine) Project(events []Event, prices []Price, now time.Time, maxRows 
 				row.DailyPNL = periodPNL(m, previous.Items[i].Value, pos.Value, m.sub(f.inV, old.inV), m.sub(f.outV, old.outV))
 			}
 			p.Assets = append(p.Assets, row)
-			if pos.Asset != "USDT" {
-				sum := tradesByAsset[pos.Asset]
-				fees := make(map[string]string, len(sum.fees))
-				for a, q := range sum.fees {
-					fees[a] = q.String()
-				}
-				mark, markAt, status := book.lookup(pos.Asset, at, e.age(true))
-				if status != "COMPLETE" {
-					mark = nil
-				}
-				state := TradeState{SchemaVersion: 1, RulesVersion: e.rules.Version, AsOf: at, BuyQuantity: sum.buyQ.String(), BuyQuoteAmount: sum.buyV.String(), BuyQuoteValue: sum.buyV.String(), BuyBaseValue: exact(sum.buyBase),
-					SellQuantity: sum.sellQ.String(), SellQuoteAmount: sum.sellV.String(), SellQuoteValue: sum.sellV.String(), SellBaseValue: exact(sum.sellBase), Fees: fees, FeeValue: sum.fee.String(), PTFeeValue: sum.pt.String(), LastPrice: exact(mark), MarkAt: markAt, PriceStatus: status, BaseValueIssues: append([]Issue{}, sum.issues...)}
-				p.Trades = append(p.Trades, TradeSnapshot{Symbol: e.symbolByBase[pos.Asset], Base: pos.Asset, Quote: "USDT", AsOf: at, State: state})
+		}
+		for _, symbol := range symbols {
+			cfg := e.rules.Symbols[symbol]
+			sum := tradesBySymbol[symbol]
+			fees := make(map[string]string, len(sum.fees))
+			for a, q := range sum.fees {
+				fees[a] = q.String()
 			}
+			mark, markAt, status := book.lookup(cfg.Base, at, e.age(true))
+			if status != "COMPLETE" {
+				mark = nil
+			}
+			state := TradeState{SchemaVersion: version, RulesVersion: e.rules.Version, AsOf: at, BuyQuantity: sum.buyQ.String(), BuyQuoteAmount: sum.buyQuote.String(), BuyQuoteValue: sum.buyV.String(), BuyBaseValue: exact(sum.buyBase), SellQuantity: sum.sellQ.String(), SellQuoteAmount: sum.sellQuote.String(), SellQuoteValue: sum.sellV.String(), SellBaseValue: exact(sum.sellBase), Fees: fees, FeeValue: sum.fee.String(), PTFeeValue: sum.pt.String(), LastPrice: exact(mark), MarkAt: markAt, PriceStatus: status, BaseValueIssues: append([]Issue{}, sum.issues...)}
+			if multi {
+				f := sum.allocated
+				state.RulesDigest = digest
+				state.AllocationPolicy = e.rules.TradeAllocation.Policy
+				state.AllocatedFlows = &AllocatedFlowsState{InQuantity: f.inQ.String(), InValue: f.inV.String(), OutQuantity: f.outQ.String(), OutValue: f.outV.String()}
+			}
+			p.Trades = append(p.Trades, TradeSnapshot{Symbol: symbol, Base: cfg.Base, Quote: cfg.Quote, AsOf: at, State: state})
 		}
 		previous = &valuation
 	}
-	return p, m.err
+	if m.err != nil {
+		return Projection{}, m.err
+	}
+	return p, nil
 }
 
 // Positions supports a point-in-time query without inventing a period or trades.

@@ -1,6 +1,6 @@
 # D05：多计价币下期初与充提的分配规则
 
-日期：2026-12-11 · 状态：设计已澄清，P08实现及验收待完成 · 目标规则：zeng-pnl-v2
+日期：2026-12-11 · 状态：完整回放/SQL/API/CSV已通过本地后端验收 · 目标规则：zeng-pnl-v2
 
 ## 1. 来源边界与决策
 
@@ -14,7 +14,7 @@
 
 ## 2. 规则配置与默认值
 
-以下为P08目标配置片段，**P08.1解析器及离线参考计算已支持v2，HTTP与数据库入口仍拒绝v2，不能直接覆盖config/rules.json**：
+以下为P08目标配置片段，**P08.1解析器及离线参考计算已支持v2，HTTP与数据库已支持v2，但旧账户须先002迁移及显式重建，默认config/rules.json仍保留M1**：
 
 ```json
 {
@@ -119,18 +119,18 @@ ETH-BTC买入的原始quote可为0.0065 BTC、事件BTC价20000，换算值130�
 
 另一个必须保留的口径反例：1 ETH期初100按1:1分配，仅ETH-BTC卖出1 ETH得120、期末ETH价110，无费用。两个桶closing分别0、10，U分别5、0，交易汇总15；账户资产PNL为20。总成交未超真实余额，不能拒绝；也不能把未归属于卖出桶的0.5 ETH成本暗中移过去。这个差异由选定的统计归因规则产生，不是实际持仓或资产收益计算错误；对外不得将交易汇总标成账户净收益。
 
-机器可读的[设计参考算例](examples/d05-allocation-cases.json)给出守恒、精度、筛选和聚合反例。这些设计片段现已转为Go分配/聚合测试；合法完整账户回放与独立预期见[计算报告](multi-quote-reference.md)。D05整体签收仍待SQL/入口验收。
+机器可读的[设计参考算例](examples/d05-allocation-cases.json)给出守恒、精度、筛选和聚合反例。这些设计片段现已转为Go分配/聚合测试；合法完整账户回放与独立预期见[计算报告](multi-quote-reference.md)。SQL/入口验收现已通过，见[持久化报告](multi-quote-persistence.md)。
 
 ## 7. 版本、兼容与关闭条件
 
-| 项目 | 当前已运行 | P08目标 |
+| 项目 | M1兼容基线 | 已实现多计价币范围 |
 |---|---|---|
 | 计算规则 | zeng-pnl-v1，BASE/USDT | zeng-pnl-v2，含固定分配及多币种换算 |
-| HTTP | v0.4，现有路径/账户载体 | 路径和载体不变，[v0.5增量契约](m2-contract.md)已冻结，v2离线计算已实现，服务输出/SQL待闭环 |
+| HTTP | v0.4，现有路径/账户载体 | 路径和载体不变，[v0.5增量契约](m2-contract.md)已冻结，v2离线/HTTP/CSV/SQL已闭环，M1响应保持 |
 | 输入canonical | pnl-input-v1 | 输入结构不新增归属字段，目标继续v1；必须证明旧输入字节/哈希不变 |
-| 精确状态 | schema_version=1 | 计划schema_version=2，携带规则内容指纹/分币对流量及累计字段 |
-| 能力 | multi_quote=false、incremental=false | 对应实现及验收完成后才启用，不因本文自动置true |
+| 精确状态 | schema_version=1 | 已实现state_schema_version=2，携带规则内容指纹/分币对流量及累计字段 |
+| 能力 | multi_quote=false、incremental=false | v2规则multi_quote=true；incremental仍false |
 
-权重是派生规则，不写进事件内容哈希。规则变化必须显式重建所有受影响账户的派生结果，保留输入和data_version，不允许把旧结果只换rules_version标签。P08实现前需更新Thrift/生成DTO中的M2输出与配置响应；IDL/可选DTO已冻结，完整参考计算已落成；SQL和生产config/rules.json保持M1，v2服务能力尚未启用。
+权重是派生规则，不写进事件内容哈希。规则变化必须显式重建所有受影响账户的派生结果，保留输入和data_version，不允许把旧结果只换rules_version标签。IDL/可选DTO、完整参考计算和SQL/HTTP/CSV现已接线；默认config/rules.json保持M1，v2服务能力按目标规则与显式重建启用。001原DDL保持，002增加发布指纹。
 
-D05当前为 **DESIGN_RESOLVED / IMPLEMENTATION_PENDING**：分配规则与独立预期已明确，P08.1已完成规则与契约，详见[增量契约](m2-contract.md)和[报告](p081-report.md)，完整参考计算已完成，见[报告](multi-quote-reference.md)，持久化/入口闭环仍待完成；只有规则校验、金额/数量守恒、筛选不变、各桶求和、兼容及真实SQL发布测试通过，才能标记IMPLEMENTED_AND_VERIFIED并关闭实现验收项。权重的业务解释若被更改，必须先修订此决策、需求、版本和参考算例。
+D05当前为 **IMPLEMENTED_AND_VERIFIED**（完整回放/SQL/API/CSV的本地后端范围）：规则校验、守恒、过滤不变、各桶求和、真实资金腿、原子发布/回滚、跨重启规则绑定、完整HTTP及CSV和M1兼容均已验证，见[持久化报告](multi-quote-persistence.md)。这不使M2的检查点、增量、稀疏状态或历史尾部重算完成，也不代替项目最终/独立人工签收。权重解释变化仍须先修订本决策、需求、规则版本与参考算例。

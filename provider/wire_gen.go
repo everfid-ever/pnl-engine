@@ -60,7 +60,7 @@ func NewProvider(ctx context.Context, c conf.Config) (*Provider, func(), error) 
 }
 
 func NewOfflineService(r pnl.Rules) (service.IOfflineService, error) {
-	engine, err := pnl.NewReference(r)
+	engine, err := pnl.New(r)
 	if err != nil {
 		return nil, err
 	}

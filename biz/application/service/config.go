@@ -53,6 +53,8 @@ func (s *ConfigService) GetConfig(ctx context.Context, req *api.GetConfigReq) (*
 		Meta: &base.Meta{},
 	}
 	if rules.TradeAllocation != nil {
+		resp.Data.Stage = "MULTI_QUOTE"
+		resp.Data.Capabilities.MultiQuote = true
 		normalized, err := pnl.NormalizedRules(rules)
 		if err != nil {
 			return nil, err

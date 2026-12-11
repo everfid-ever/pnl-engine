@@ -33,6 +33,9 @@ func (s *PortfolioDomain) RebuildProjection(ctx context.Context, id string) (Wri
 		if snap.Account.ID != id {
 			return pnl.Projection{}, problem("INTERNAL_ERROR", "INVALID_SNAPSHOT", "account_id", "")
 		}
+		if snap.Account.RulesVersion == s.rulesVersion && snap.Account.RulesDigest != "" && snap.Account.RulesDigest != s.rulesDigest {
+			return pnl.Projection{}, problem("VALIDATION_FAILED", "RULES_VERSION_REUSED", "rules_version", "")
+		}
 		if err := ctx.Err(); err != nil {
 			return pnl.Projection{}, err
 		}
@@ -46,6 +49,13 @@ func (s *PortfolioDomain) RebuildProjection(ctx context.Context, id string) (Wri
 		}
 		return projection, nil
 	})
+	if err != nil {
+		return WriteResult{}, classify(err)
+	}
+	if s.rules.TradeAllocation != nil {
+		result.RulesDigest = s.rulesDigest
+		result.AllocationPolicy = s.rules.TradeAllocation.Policy
+	}
 	return result, classify(err)
 }
 

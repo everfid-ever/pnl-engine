@@ -1,0 +1,359 @@
+{
+  "backend": "real MySQL8.4.7 + TCP HTTP + native CSV client",
+  "cases": [
+    {
+      "actual_response_sha256": "a29ee2b15c494311c52521766e44af56a3ad2248e7a8ab465e5206463c13d288",
+      "case": "health",
+      "expected_response_sha256": "a29ee2b15c494311c52521766e44af56a3ad2248e7a8ab465e5206463c13d288",
+      "method": "GET",
+      "path": "/healthz",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "31bf75f4c0a97cc1f7b60df824fa390b3be9ba014f29b63c87c698ba63d9a9fd",
+      "case": "ready_empty",
+      "expected_response_sha256": "31bf75f4c0a97cc1f7b60df824fa390b3be9ba014f29b63c87c698ba63d9a9fd",
+      "method": "GET",
+      "path": "/readyz",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "350050a93ca36082b368ce70de4927a0dc3f797d4f9059f743674317f9de8c61",
+      "case": "config",
+      "expected_response_sha256": "350050a93ca36082b368ce70de4927a0dc3f797d4f9059f743674317f9de8c61",
+      "method": "GET",
+      "path": "/config/get",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "cf4e1c297a2228080a93bb5dfb8ba88954343696c40add37eaa95a9b760c712e",
+      "case": "create",
+      "expected_response_sha256": "cf4e1c297a2228080a93bb5dfb8ba88954343696c40add37eaa95a9b760c712e",
+      "method": "POST",
+      "path": "/account/create",
+      "status": 201
+    },
+    {
+      "actual_response_sha256": "cf4e1c297a2228080a93bb5dfb8ba88954343696c40add37eaa95a9b760c712e",
+      "case": "create_retry",
+      "expected_response_sha256": "cf4e1c297a2228080a93bb5dfb8ba88954343696c40add37eaa95a9b760c712e",
+      "method": "POST",
+      "path": "/account/create",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "e2e17488914754c8df273c17e34272df0fc6972ea28c27369a0e3f91106aa70b",
+      "case": "prices",
+      "expected_response_sha256": "e2e17488914754c8df273c17e34272df0fc6972ea28c27369a0e3f91106aa70b",
+      "method": "POST",
+      "path": "/valuation_price/import",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "f9785e72e4de3d7e517e56cfe0d3a47594d42b334d0cf97d6bb14b19bfcb5433",
+      "case": "events",
+      "expected_response_sha256": "f9785e72e4de3d7e517e56cfe0d3a47594d42b334d0cf97d6bb14b19bfcb5433",
+      "method": "POST",
+      "path": "/event/import",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "7ad6e0be45968e267cd7b83eea2cd2497c96d0c157a1c9054001c903e1499a8f",
+      "case": "events_retry",
+      "expected_response_sha256": "7ad6e0be45968e267cd7b83eea2cd2497c96d0c157a1c9054001c903e1499a8f",
+      "method": "POST",
+      "path": "/event/import",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "faeb9272614ce1862ec281ca31899796da3e3000d644b826b9b5a87de075b901",
+      "case": "list",
+      "expected_response_sha256": "faeb9272614ce1862ec281ca31899796da3e3000d644b826b9b5a87de075b901",
+      "method": "GET",
+      "path": "/account/list",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "b7f9d9a32f88a0c7e0e7c73b76cc31477ccb245e409096ece520d04b26ce7ac2",
+      "case": "summary",
+      "expected_response_sha256": "b7f9d9a32f88a0c7e0e7c73b76cc31477ccb245e409096ece520d04b26ce7ac2",
+      "method": "GET",
+      "path": "/analysis/asset_summary?account_id=multi&from_date=2026-12-08&to_date=2026-12-09",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "527c0851453271992f50e42d92dfbc7dc80ff8f092e1669c1f6102bdf2940dc6",
+      "case": "daily",
+      "expected_response_sha256": "527c0851453271992f50e42d92dfbc7dc80ff8f092e1669c1f6102bdf2940dc6",
+      "method": "GET",
+      "path": "/analysis/asset_daily?account_id=multi&from_date=2026-12-08&to_date=2026-12-09",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "03cb2fbc644af1622acbbd8d23cc1ba21faaade9dc0ef1f0a87bb8fa8c814695",
+      "case": "asset_daily",
+      "expected_response_sha256": "03cb2fbc644af1622acbbd8d23cc1ba21faaade9dc0ef1f0a87bb8fa8c814695",
+      "method": "GET",
+      "path": "/analysis/asset_daily?account_id=multi&from_date=2026-12-08&to_date=2026-12-09&asset=ETH",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "77a256bc21d0fa6bf3a3abf9a793aa6beac4ae504010291f04f4551f57b6d493",
+      "case": "balances",
+      "expected_response_sha256": "77a256bc21d0fa6bf3a3abf9a793aa6beac4ae504010291f04f4551f57b6d493",
+      "method": "GET",
+      "path": "/analysis/balances?account_id=multi&at=2026-12-09T00:00:00Z",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "67ba34f82b0e36468dc75fad422c7d53e4625643ec73641fea2090ebeac43008",
+      "case": "trades_all",
+      "expected_response_sha256": "67ba34f82b0e36468dc75fad422c7d53e4625643ec73641fea2090ebeac43008",
+      "method": "GET",
+      "path": "/analysis/trade_pnl?account_id=multi&from_date=2026-12-08&to_date=2026-12-09",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "273d55988b0607d83e948ef7be670b163477eb444ad84beef18e6bc3f65769ef",
+      "case": "trades_symbol",
+      "expected_response_sha256": "273d55988b0607d83e948ef7be670b163477eb444ad84beef18e6bc3f65769ef",
+      "method": "GET",
+      "path": "/analysis/trade_pnl?account_id=multi&from_date=2026-12-08&to_date=2026-12-09&symbol=ETH-BTC",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "7d5eb1361552ddabb0e1e5b2a3036af63f925497c78e4ed21717a619e0d6f95a",
+      "case": "trades_asset",
+      "expected_response_sha256": "7d5eb1361552ddabb0e1e5b2a3036af63f925497c78e4ed21717a619e0d6f95a",
+      "method": "GET",
+      "path": "/analysis/trade_pnl?account_id=multi&from_date=2026-12-08&to_date=2026-12-09&asset=ETH",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "30ad09537b84e8ca8a411a1f7a764286579b292d9f0932d99e583b857e77cc72",
+      "case": "trades_cumulative",
+      "expected_response_sha256": "30ad09537b84e8ca8a411a1f7a764286579b292d9f0932d99e583b857e77cc72",
+      "method": "GET",
+      "path": "/analysis/trade_pnl?account_id=multi&mode=cumulative&to_date=2026-12-09",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "e7fa321b5ff4f82674963a50c95def4061226d013094417b236ae615b9bc759d",
+      "case": "allocation",
+      "expected_response_sha256": "e7fa321b5ff4f82674963a50c95def4061226d013094417b236ae615b9bc759d",
+      "method": "GET",
+      "path": "/analysis/asset_allocation?account_id=multi&at=2026-12-09T00:00:00Z",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "d4324215ee93a3c0b09cb8f13bfee7de39d13c9a10da9d39e600b093d646ecac",
+      "case": "benchmark",
+      "expected_response_sha256": "d4324215ee93a3c0b09cb8f13bfee7de39d13c9a10da9d39e600b093d646ecac",
+      "method": "GET",
+      "path": "/analysis/btc_benchmark?account_id=multi&from_date=2026-12-08&to_date=2026-12-09",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "7c04aa6931c6984b11bdea91c7e84345454d32956efc10523535c34f4d207f8f",
+      "case": "history",
+      "expected_response_sha256": "7c04aa6931c6984b11bdea91c7e84345454d32956efc10523535c34f4d207f8f",
+      "method": "GET",
+      "path": "/event/list?account_id=multi",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "31bf75f4c0a97cc1f7b60df824fa390b3be9ba014f29b63c87c698ba63d9a9fd",
+      "case": "ready_published",
+      "expected_response_sha256": "31bf75f4c0a97cc1f7b60df824fa390b3be9ba014f29b63c87c698ba63d9a9fd",
+      "method": "GET",
+      "path": "/readyz",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "f535d5035acfd5f5e04b26e4f67f15e964318a367817ebb49df100df7dabb775",
+      "case": "conflicting_filters",
+      "expected_response_sha256": "f535d5035acfd5f5e04b26e4f67f15e964318a367817ebb49df100df7dabb775",
+      "method": "GET",
+      "path": "/analysis/trade_pnl?account_id=multi&from_date=2026-12-08&to_date=2026-12-09&asset=ETH&symbol=ETH-BTC",
+      "status": 400
+    },
+    {
+      "actual_response_sha256": "1fa00e4fa11d533de8500ec20555efbf39e9688264a2fc798dcc9f352a63bb42",
+      "case": "quote_correction",
+      "expected_response_sha256": "1fa00e4fa11d533de8500ec20555efbf39e9688264a2fc798dcc9f352a63bb42",
+      "method": "POST",
+      "path": "/valuation_price/import",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "e3db7b852c0026de63df7d04d0505e1ada2da4586cfceafff6f8ddce66ca3383",
+      "case": "quote_correction_result",
+      "expected_response_sha256": "e3db7b852c0026de63df7d04d0505e1ada2da4586cfceafff6f8ddce66ca3383",
+      "method": "GET",
+      "path": "/analysis/trade_pnl?account_id=multi&from_date=2026-12-08&to_date=2026-12-09&symbol=ETH-BTC",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "116a67ccba5cde036b2e4e64c38468734a647e37ad478c8e8951ee14dca89d12",
+      "case": "required_quote_withdrawal",
+      "expected_response_sha256": "116a67ccba5cde036b2e4e64c38468734a647e37ad478c8e8951ee14dca89d12",
+      "method": "POST",
+      "path": "/valuation_price/import",
+      "status": 422
+    },
+    {
+      "actual_response_sha256": "e3db7b852c0026de63df7d04d0505e1ada2da4586cfceafff6f8ddce66ca3383",
+      "case": "after_failed_quote_withdrawal",
+      "expected_response_sha256": "e3db7b852c0026de63df7d04d0505e1ada2da4586cfceafff6f8ddce66ca3383",
+      "method": "GET",
+      "path": "/analysis/trade_pnl?account_id=multi&from_date=2026-12-08&to_date=2026-12-09&symbol=ETH-BTC",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "b46a118f05c9e73b558af6e74f19c0399dbd88325c4d9172c47e041221fad9a2",
+      "case": "restore_quote",
+      "expected_response_sha256": "b46a118f05c9e73b558af6e74f19c0399dbd88325c4d9172c47e041221fad9a2",
+      "method": "POST",
+      "path": "/valuation_price/import",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "de388395b9f55e60621ee0851d2be75708bf0e1859139e8be78f3f9653fd68f4",
+      "case": "trade_revision",
+      "expected_response_sha256": "de388395b9f55e60621ee0851d2be75708bf0e1859139e8be78f3f9653fd68f4",
+      "method": "POST",
+      "path": "/event/import",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "37d6a54116572e06414411affa98721b65f591b744e237e8f419883b820ccfac",
+      "case": "trade_revision_result",
+      "expected_response_sha256": "37d6a54116572e06414411affa98721b65f591b744e237e8f419883b820ccfac",
+      "method": "GET",
+      "path": "/analysis/trade_pnl?account_id=multi&from_date=2026-12-08&to_date=2026-12-09&symbol=ETH-BTC",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "34614ad7f40c3725dcb985eecef63c8ebc4bc970dfaf9f07f6d7416a28339aa3",
+      "case": "trade_void",
+      "expected_response_sha256": "34614ad7f40c3725dcb985eecef63c8ebc4bc970dfaf9f07f6d7416a28339aa3",
+      "method": "POST",
+      "path": "/event/import",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "9c6e1a4b18c5b56c6effcafd004b97e2fa81b1e874039e5a446880e1df64d15e",
+      "case": "trade_void_result",
+      "expected_response_sha256": "9c6e1a4b18c5b56c6effcafd004b97e2fa81b1e874039e5a446880e1df64d15e",
+      "method": "GET",
+      "path": "/analysis/trade_pnl?account_id=multi&from_date=2026-12-08&to_date=2026-12-09&symbol=ETH-BTC",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "890ae8b108e60df47c40d21d81f8e06b084a046438dbaa440306a66cb69738ae",
+      "case": "atomic_bad_batch",
+      "expected_response_sha256": "890ae8b108e60df47c40d21d81f8e06b084a046438dbaa440306a66cb69738ae",
+      "method": "POST",
+      "path": "/event/import",
+      "status": 422
+    },
+    {
+      "actual_response_sha256": "9c6e1a4b18c5b56c6effcafd004b97e2fa81b1e874039e5a446880e1df64d15e",
+      "case": "after_failed_atomic_batch",
+      "expected_response_sha256": "9c6e1a4b18c5b56c6effcafd004b97e2fa81b1e874039e5a446880e1df64d15e",
+      "method": "GET",
+      "path": "/analysis/trade_pnl?account_id=multi&from_date=2026-12-08&to_date=2026-12-09&symbol=ETH-BTC",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "d211c1f99024a5318be882ed6fc93745f8144b77ba2c6342069b0ec47a82dee8",
+      "case": "fee_price",
+      "expected_response_sha256": "d211c1f99024a5318be882ed6fc93745f8144b77ba2c6342069b0ec47a82dee8",
+      "method": "POST",
+      "path": "/valuation_price/import",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "3797926c0945b939aa430b2e384fb817eb891c4ed93a45af286bcac71a7bc320",
+      "case": "third_fee_insufficient",
+      "expected_response_sha256": "3797926c0945b939aa430b2e384fb817eb891c4ed93a45af286bcac71a7bc320",
+      "method": "POST",
+      "path": "/event/import",
+      "status": 422
+    },
+    {
+      "actual_response_sha256": "64523f90403ed0fe16c9b16a056606571dabba7558603a5be4b3c530aebc5fc9",
+      "case": "base_diagnostic_withdrawal",
+      "expected_response_sha256": "64523f90403ed0fe16c9b16a056606571dabba7558603a5be4b3c530aebc5fc9",
+      "method": "POST",
+      "path": "/valuation_price/import",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "7c1af7a41f4297db0caa5284ea50b62706310051e13390a92ebdb9eed8009967",
+      "case": "base_diagnostic_null",
+      "expected_response_sha256": "7c1af7a41f4297db0caa5284ea50b62706310051e13390a92ebdb9eed8009967",
+      "method": "GET",
+      "path": "/analysis/trade_pnl?account_id=multi&from_date=2026-12-08&to_date=2026-12-09&symbol=ETH-USDT",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "5735c31b7e6e71315309deaeb01a2fc0dd0d4fd8649f99b7a39b96bc2a40efc5",
+      "case": "closing_mark_withdrawal",
+      "expected_response_sha256": "5735c31b7e6e71315309deaeb01a2fc0dd0d4fd8649f99b7a39b96bc2a40efc5",
+      "method": "POST",
+      "path": "/valuation_price/import",
+      "status": 200
+    },
+    {
+      "actual_response_sha256": "ac1c5452fff7d9ea1ec3a44954c3b450aeb63fa3bb1cccae6afdab581f59962b",
+      "case": "closing_mark_null",
+      "expected_response_sha256": "ac1c5452fff7d9ea1ec3a44954c3b450aeb63fa3bb1cccae6afdab581f59962b",
+      "method": "GET",
+      "path": "/analysis/trade_pnl?account_id=multi&from_date=2026-12-08&to_date=2026-12-09&symbol=ETH-BTC",
+      "status": 200
+    }
+  ],
+  "csv_failure_atomic": true,
+  "csv_summaries": [
+    {
+      "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+      "allocation_policy": "FIXED_WEIGHT_V1",
+      "account_id": "csv-multi",
+      "kind": "prices",
+      "records": 13,
+      "batches": 1,
+      "added": 13,
+      "duplicates": 0,
+      "data_version": "1",
+      "rules_version": "zeng-pnl-v2"
+    },
+    {
+      "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+      "allocation_policy": "FIXED_WEIGHT_V1",
+      "account_id": "csv-multi",
+      "kind": "events",
+      "records": 7,
+      "batches": 1,
+      "added": 7,
+      "duplicates": 0,
+      "data_version": "2",
+      "rules_version": "zeng-pnl-v2"
+    },
+    {
+      "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+      "allocation_policy": "FIXED_WEIGHT_V1",
+      "account_id": "csv-multi",
+      "kind": "events",
+      "records": 7,
+      "batches": 1,
+      "added": 0,
+      "duplicates": 7,
+      "data_version": "2",
+      "rules_version": "zeng-pnl-v2"
+    }
+  ],
+  "fixture_clock": "2026-12-09T12:00:00Z",
+  "normalization": "Only checked request_id; complete JSON field sets and values compared",
+  "restart_and_explicit_rebuild_preserve_results": true
+}

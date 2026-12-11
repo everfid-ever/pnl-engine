@@ -30,7 +30,7 @@
 
 不承担撮合、下单、真实资产转账或私钥管理。USDT是系统估值单位，按1计值。内部划转按分析账户边界视为入/出账；系统记录其成本/估值，不执行转账。实时接入前不要求交易所真实账户，最终多来源适配可由可重放的模拟源证明协议能力，并明确哪些真实源已接入。
 
-M1支持BASE/USDT，M2扩展已配置的非USDT BASE/QUOTE及手续费资产；D05设计按[固定权重决策](d05-multi-quote-allocation.md)已澄清，P08实现验收通过前不能启用多计价币。P08.1已实现[规则与增量契约](m2-contract.md)，完整参考计算已实现，持久化闭环待完成；运行中的zeng-pnl-v1、HTTP v0.4响应、输入canonical或SQL不变；M2目标规则为zeng-pnl-v2，步骤见[M2计划](m2-implementation-plan.md)。M1默认最多100账户、100资产，每账户10000事件/100000价格修订，单批500事件/1000价格、2MiB正文、366日查询、每账户两类结果合计100000行；这是初期保护配置，不是最终规模目标。结果行数上限在P04按完整重算路径补充，包含初始UTC边界；超限明确拒绝且不提交，不用查询366日上限截断历史。M4按实测确定并记录目标负载和边界，不能把M1上限称为原文要求。
+M1支持BASE/USDT，M2扩展已配置的非USDT BASE/QUOTE及手续费资产；D05设计按[固定权重决策](d05-multi-quote-allocation.md)已澄清，多计价币按已通过的完整回放/持久化/接口验收启用，增量仍待实现。P08.1已实现[规则与增量契约](m2-contract.md)，完整参考计算和[持久化/接口闭环](multi-quote-persistence.md)已实现；M1的zeng-pnl-v1/HTTP v0.4响应及输入canonical保持，部署新增002账户规则指纹迁移；M2目标规则为zeng-pnl-v2，步骤见[M2计划](m2-implementation-plan.md)。M1默认最多100账户、100资产，每账户10000事件/100000价格修订，单批500事件/1000价格、2MiB正文、366日查询、每账户两类结果合计100000行；这是初期保护配置，不是最终规模目标。结果行数上限在P04按完整重算路径补充，包含初始UTC边界；超限明确拒绝且不提交，不用查询366日上限截断历史。M4按实测确定并记录目标负载和边界，不能把M1上限称为原文要求。
 
 ## 3. 输入、时间与身份
 
@@ -94,7 +94,7 @@ matched=0时毛已实现项为0，再扣F；Sq=0时卖出乘积为0，不因avg_
 
 全部币对的总PNL是所纳入交易统计结果之和，ROI使用总PNL/总Bv，不平均各币对ROI。跨币对初始化分配和去重按5.3及D05的设计/实现验收门槛执行。
 
-### 5.3 M2期初、充提与多币对归集（完整参考计算已实现，持久化待验）
+### 5.3 M2期初、充提与多币对归集（完整回放/持久化/API已实现）
 
 采用[D05固定权重规则](d05-multi-quote-allocation.md)。配置trade_allocation.policy=FIXED_WEIGHT_V1及weights_by_base；权重为0–1000000000的整数，总和>0。只有一个base币对时可省略并等价于权重1；多个时必须列全合法symbol，含0权重项。该规则对全部使用此规则的账户一致，无事件级覆盖。权重只表达统计归属，不代表真实资金子账户或上游已知成本来源。
 
@@ -104,7 +104,7 @@ matched=0时毛已实现项为0，再扣F；Sq=0时卖出乘积为0，不因avg_
 4. 有效成交和全部费用只归实际symbol，不按权重拆散。quote资金腿、第三币费用更新真实余额，不伪造成另一个symbol的成交/充提或重复费用。
 5. 各symbol先独立计算5.2，再按base或全部币对汇总closing/U/total及USDT金额；不能合并Bq/Sq后跨symbol重新配对。base聚合matched/holding为各桶求和，avg_buy/avg_sell为展示汇总，不用来反推聚合PNL。base聚合摊薄成本=sum(Bv_i-matched_i×avg_sell_i)/sum(holding_i)，分母0为null；全部币对不汇总异base或异quote的原币数量。
 6. 某统计桶Sq>Bq仍按min处理，不拒绝账户实际余额足够的成交，不暗中从别的桶借成本。权重会影响交易PNL的归因；统计holding与quantity可能因费用、quote用途、归属和min配对不同，交易汇总不能作为账户净收益。资产视图不受权重影响。
-7. 修改权重或完整币对集合须新rules_version及完整rules_digest，并显式重建。分配不新增事件字段；旧输入身份/canonical哈希不变。当前M1配置与能力字段不变，v2配置、输出和状态按P08单独落地。
+7. 修改权重或完整币对集合须新rules_version及完整rules_digest，并显式重建。分配不新增事件字段；旧输入身份/canonical哈希不变。M1配置/能力字段保持；v2配置、输出、schema2状态与002规则指纹已按独立契约落地，incremental仍false。
 
 独立算例：ETH-USDT/ETH-BTC权重3:1，期初4 ETH/400 USDT分为3/300和1/100；转入2/240分为1.5/180和0.5/60；转出1/140分为0.75/105和0.25/35。两桶加入各自成交和费用后closing分别99/22，U分别135/77，total234/99；汇总closing121、U212、total333、Bv900、ROI0.37。完整输入片段、精度、过滤及不等于账户收益的反例见[D05决策](d05-multi-quote-allocation.md)与[参考JSON](examples/d05-allocation-cases.json)。
 
@@ -129,8 +129,12 @@ USDT换算价为1；其他资产使用事件发生时的有效USDT观测，不�
 
 ## P08.1阶段说明
 
-2026-12-12：D05配置校验、规范化指纹、optional字段及schema2数据形状完成，细则见[契约](m2-contract.md)；HTTP/数据库v2仍被明确拒绝；离线回放已按下述计算报告支持v2。D05守恒、跨桶汇总、真实余额、多币费用、修订和SQL发布要求保持，不能用序列化测试替代P08.2/P08.3金融验收。
+2026-12-12：D05配置校验、规范化指纹、optional字段及schema2数据形状完成，细则见[契约](m2-contract.md)；HTTP/数据库v2现已按[持久化报告](multi-quote-persistence.md)接入；本节保留早期规则契约范围。D05守恒、跨桶汇总、真实余额、多币费用、修订和SQL发布要求保持，不能用序列化测试替代P08.2/P08.3金融验收。
 
 ## 多计价币参考计算实施说明
 
-2026-12-12：固定权重数量/价值分配、quote换算、第三币/PT费用和先币对后base汇总已由完整参考计算实现，见[报告](multi-quote-reference.md)。base费用估值明确采用fee_amount×申报成交单价×quote事件USDT价格；原quote_amount按其结算精度直接换算成交价值，base市场价另为诊断。只在离线replay启用；SQL状态、v2 API/CSV和D05整体实现签收尚待持久化闭环。
+2026-12-12：固定权重数量/价值分配、quote换算、第三币/PT费用和先币对后base汇总已由完整参考计算实现，见[报告](multi-quote-reference.md)。base费用估值明确采用fee_amount×申报成交单价×quote事件USDT价格；原quote_amount按其结算精度直接换算成交价值，base市场价另为诊断。现已接入SQL状态、v2 API/CSV及显式重建，D05完整回放/SQL/API/CSV通过本地后端验收，增量与系统最终签收仍待完成。
+
+## 多计价币持久化与接口验收
+
+2026-12-12：schema2分别保存原始成交累计与分配流量，002将发布绑定到完整规则内容。缺指纹/不匹配不可读写；同版本内容变更必须新规则版本及显式重建。重建保留输入身份与data_version。HTTP/CSV/离线共用同一Engine，正常/异常、回滚、跨进程重启与M1兼容证据见[报告](multi-quote-persistence.md)。D05完整回放范围IMPLEMENTED_AND_VERIFIED，不代替M2增量或最终系统验收。

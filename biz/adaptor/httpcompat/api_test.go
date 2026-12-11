@@ -103,7 +103,8 @@ func (m *memory) Update(ctx context.Context, id string, fn func(portfolio.Snapsh
 		s.Account.DataVersion = c.TargetVersion
 		s.Account.ProjectedVersion = c.TargetVersion
 		s.Account.RulesVersion = c.RulesVersion
-		s.Projection = portfolio.ProjectionHeader{From: c.Projection.From, Through: c.Projection.Through}
+		s.Account.RulesDigest = c.Projection.RulesDigest
+		s.Projection = portfolio.ProjectionHeader{From: c.Projection.From, Through: c.Projection.Through, SchemaVersion: c.Projection.SchemaVersion}
 		m.states[id] = s
 	}
 	return portfolio.WriteResult{Added: added, Duplicates: c.Duplicates, DataVersion: s.Account.DataVersion, RulesVersion: s.Account.RulesVersion}, nil
