@@ -3,6 +3,9 @@ package pnl
 import "time"
 
 func (e *Engine) tradePNL(h history, book priceBook, start Valuation, from, to time.Time) ([]TradePNL, TradeTotals, error) {
+	if e.rules.TradeAllocation != nil {
+		return e.allocatedTradePNL(h, book, start, from, to)
+	}
 	m := new(arithmetic)
 	rows := []TradePNL{}
 	for i, asset := range e.assets {
@@ -47,47 +50,7 @@ func (e *Engine) tradePNL(h history, book priceBook, start Valuation, from, to t
 		if row.BuyQuantity.Sign() == 0 && row.SellQuantity.Sign() == 0 && row.FeeValue.Sign() == 0 {
 			continue
 		}
-		if row.BuyQuantity.Sign() > 0 && row.BuyValue != nil {
-			row.AverageBuy = amount(m.quo(*row.BuyValue, row.BuyQuantity))
-		}
-		if row.SellQuantity.Sign() > 0 {
-			row.AverageSell = amount(m.quo(row.SellValue, row.SellQuantity))
-		}
-		row.Matched = row.BuyQuantity
-		if row.SellQuantity.Cmp(row.Matched) < 0 {
-			row.Matched = row.SellQuantity
-		}
-		row.Holding = m.sub(row.BuyQuantity, row.Matched)
-		if row.Matched.Sign() == 0 {
-			row.ClosingPNL = amount(m.sub(Decimal{}, row.FeeValue))
-		} else if row.AverageBuy != nil && row.AverageSell != nil {
-			row.ClosingPNL = amount(m.sub(m.mul(row.Matched, m.sub(*row.AverageSell, *row.AverageBuy)), row.FeeValue))
-		}
-		mark, _, status := book.lookup(asset, to, e.age(true))
-		if status == "COMPLETE" {
-			row.LastPrice = mark
-		}
-		if row.Holding.Sign() == 0 {
-			row.UnrealizedPNL = amount(Decimal{})
-		} else {
-			if status != "COMPLETE" {
-				row.Issues = mergeIssues(row.Issues, []Issue{{asset, to, status}})
-			}
-			if row.AverageBuy != nil && status == "COMPLETE" {
-				row.UnrealizedPNL = amount(m.mul(m.sub(*mark, *row.AverageBuy), row.Holding))
-			}
-			if row.BuyValue != nil {
-				sellPart := Decimal{}
-				if row.Matched.Sign() > 0 {
-					sellPart = m.mul(row.Matched, *row.AverageSell)
-				}
-				row.DilutedCost = amount(m.quo(m.sub(*row.BuyValue, sellPart), row.Holding))
-			}
-		}
-		row.TotalPNL = m.nullableSum(row.ClosingPNL, row.UnrealizedPNL)
-		if row.TotalPNL != nil && row.BuyValue != nil && row.BuyValue.Sign() > 0 {
-			row.ROI = amount(m.quo(*row.TotalPNL, *row.BuyValue))
-		}
+		finishTrade(m, &row, book, to, e.age(true))
 		rows = append(rows, row)
 	}
 	if m.err != nil {
@@ -111,9 +74,57 @@ func SummarizeTrades(rows []TradePNL) (TradeTotals, []Issue, error) {
 		totals.UnrealizedPNL = m.nullableSum(totals.UnrealizedPNL, row.UnrealizedPNL)
 		totals.TotalPNL = m.nullableSum(totals.TotalPNL, row.TotalPNL)
 		issues = mergeIssues(issues, row.Issues)
+		sumMarketValues(m, &totals.BaseMarketValues, row.BaseMarketValues)
 	}
 	if totals.TotalPNL != nil && totals.BuyValue != nil && totals.BuyValue.Sign() > 0 {
 		totals.ROI = amount(m.quo(*totals.TotalPNL, *totals.BuyValue))
 	}
 	return totals, issues, m.err
+}
+
+// finishTrade is shared by both rule versions; allocation changes the inputs,
+// never the per-symbol PNL formula or fee treatment.
+func finishTrade(m *arithmetic, row *TradePNL, book priceBook, to time.Time, age time.Duration) {
+	asset := row.Asset
+	if row.BuyQuantity.Sign() > 0 && row.BuyValue != nil {
+		row.AverageBuy = amount(m.quo(*row.BuyValue, row.BuyQuantity))
+	}
+	if row.SellQuantity.Sign() > 0 {
+		row.AverageSell = amount(m.quo(row.SellValue, row.SellQuantity))
+	}
+	row.Matched = row.BuyQuantity
+	if row.SellQuantity.Cmp(row.Matched) < 0 {
+		row.Matched = row.SellQuantity
+	}
+	row.Holding = m.sub(row.BuyQuantity, row.Matched)
+	if row.Matched.Sign() == 0 {
+		row.ClosingPNL = amount(m.sub(Decimal{}, row.FeeValue))
+	} else if row.AverageBuy != nil && row.AverageSell != nil {
+		row.ClosingPNL = amount(m.sub(m.mul(row.Matched, m.sub(*row.AverageSell, *row.AverageBuy)), row.FeeValue))
+	}
+	mark, _, status := book.lookup(asset, to, age)
+	if status == "COMPLETE" {
+		row.LastPrice = mark
+	}
+	if row.Holding.Sign() == 0 {
+		row.UnrealizedPNL = amount(Decimal{})
+	} else {
+		if status != "COMPLETE" {
+			row.Issues = mergeIssues(row.Issues, []Issue{{asset, to, status}})
+		}
+		if row.AverageBuy != nil && status == "COMPLETE" {
+			row.UnrealizedPNL = amount(m.mul(m.sub(*mark, *row.AverageBuy), row.Holding))
+		}
+		if row.BuyValue != nil {
+			sellPart := Decimal{}
+			if row.Matched.Sign() > 0 {
+				sellPart = m.mul(row.Matched, *row.AverageSell)
+			}
+			row.DilutedCost = amount(m.quo(m.sub(*row.BuyValue, sellPart), row.Holding))
+		}
+	}
+	row.TotalPNL = m.nullableSum(row.ClosingPNL, row.UnrealizedPNL)
+	if row.TotalPNL != nil && row.BuyValue != nil && row.BuyValue.Sign() > 0 {
+		row.ROI = amount(m.quo(*row.TotalPNL, *row.BuyValue))
+	}
 }

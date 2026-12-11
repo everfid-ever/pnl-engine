@@ -1,6 +1,6 @@
 # pnl-engine 实现路径
 
-版本：v0.4（计划） · 日期：2026-12-11 · 状态：P00–P07后端已验；D05设计已澄清；P08–P15待实施
+版本：v0.4（计划） · 日期：2026-12-11 · 状态：M1后端与多币种完整参考计算已验；持久化闭环与后续能力待实施
 
 ## 1. 最终目标和起点
 
@@ -95,7 +95,7 @@ CSV规范：UTF-8，可选仅文件开头BOM；事件表头`event_id,revision,ty
 
 [D05](d05-multi-quote-allocation.md)采用版本化固定整数权重：先全集合分配期初/充提，后筛选、分桶计算与加总。已完成设计参考算术检查，不代表真实引擎通过。
 
-P08.1的v2规则/digest、Thrift配置与输出契约已完成，见[契约](m2-contract.md)及[报告](p081-report.md)，生产v2仍拒绝；P08.2实现完整参考分配、多quote/第三币费用；P08.3完成schema2/002迁移、SQL与HTTP/CSV闭环。单币对默认权重1保持M1，多币对缺权重拒绝；quote换算值与base市场值分别留存；不按成交量或查询筛选重分配。
+P08.1的v2规则/digest、Thrift配置与输出契约已完成，见[契约](m2-contract.md)及[报告](p081-report.md)，生产v2仍拒绝；P08.2完整参考分配、多quote/第三币费用已实现，详见[计算报告](multi-quote-reference.md)；P08.3完成schema2/002迁移、SQL与HTTP/CSV闭环。单币对默认权重1保持M1，多币对缺权重拒绝；quote换算值与base市场值分别留存；不按成交量或查询筛选重分配。
 
 **完成条件：** D05标记IMPLEMENTED_AND_VERIFIED，Z14/Z15独立预期及真实SQL通过；v1全部金样例与v2完整接口JSON均通过，才能启用multi_quote。
 

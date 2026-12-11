@@ -16,7 +16,7 @@
     "pure_reference_only_above_limit": true
   },
   "v2_frozen_cases": {
-    "status": "NOT_RUN_UNTIL_P08_2",
+    "status": "FULL_REFERENCE_VERIFIED_SQL_INCREMENTAL_PENDING",
     "history_shape": "same n/cycle/time/id pattern; even cycles ETH-BTC, odd cycles ETH-USDT; first buy revised by 1 percent; all fees BNB 0.01",
     "opening": {
       "USDT": "100000000",
@@ -31,12 +31,13 @@
       "ETH-USDT_buy_price": "100",
       "ETH-USDT_sell_price": "110"
     },
-    "prices": "at From, then each 300s from 10:00 including ceil(last_trade/300)*300 and 23:59: BTC=20000, ETH=100, BNB=100",
+    "prices": "at From and the 09:00 OPENING event, then each 300s from 10:00 including ceil(last_trade/300)*300 and 23:59: BTC=20000, ETH=100, BNB=100",
     "rules": "testdata/rules/v2.json",
     "append": "50 same-pattern round trips after last historical trade",
     "middle_event_revision": "midpoint BUY revision2, price and quote_amount reduced 1 percent",
     "quote_price_correction": "BTC price observation at floor(midpoint_trade_seconds/300)*300 since 10:00, revision2, value22000",
-    "quote_price_withdrawal": "same observation revision2 voided; candidate rejected if required event price exceeds max age; no publication/version change"
+    "quote_price_withdrawal": "same observation revision2 voided; candidate rejected if required event price exceeds max age; no publication/version change",
+    "generator": "tests/integration/multi_quote_reference_performance_test.go:referenceWorkload"
   },
   "required_measurements": [
     "actual SQL event/price rows read",
@@ -47,8 +48,8 @@
     "full replay financial comparison"
   ],
   "current_missing_measurements": [
-    "v2 timing",
-    "actual read/recompute counts"
+    "actual SQL read/recompute counts",
+    "incremental/tail recomputation timing"
   ],
   "local_p09_p10_budgets": {
     "append_100_sql_http_median_ms": {
@@ -64,5 +65,7 @@
     "untouched_prefix_event_reads": 0,
     "untouched_prefix_boundary_recomputations": 0,
     "exceptions": "explicit full replay without trustworthy checkpoint, reported separately"
-  }
+  },
+  "revision": 2,
+  "amendment": "Add valid prices at the 09:00 OPENING event; full v2 reference workloads now executable. Existing M1 budgets/caps unchanged."
 }

@@ -50,8 +50,8 @@ type Engine struct {
 var assetSyntax = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,15}$`)
 var eventSyntax = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$`)
 
-// ErrRulesNotImplemented prevents the M1 calculator from evaluating v2 policies.
-var ErrRulesNotImplemented = errors.New("trade allocation calculation is not implemented")
+// ErrRulesNotImplemented protects production workflows until v2 persistence is ready.
+var ErrRulesNotImplemented = errors.New("multi-quote persistence is not enabled")
 
 func New(r Rules) (*Engine, error) {
 	if err := ValidateRules(r); err != nil {
@@ -60,6 +60,20 @@ func New(r Rules) (*Engine, error) {
 	if r.TradeAllocation != nil {
 		return nil, ErrRulesNotImplemented
 	}
+	return newEngine(r), nil
+}
+
+// NewReference enables full offline calculation without enabling persisted v2
+// projections. Production construction keeps using New until schema2 is ready.
+func NewReference(r Rules) (*Engine, error) {
+	normalized, err := NormalizedRules(r)
+	if err != nil {
+		return nil, err
+	}
+	return newEngine(normalized), nil
+}
+
+func newEngine(r Rules) *Engine {
 	e := &Engine{rules: CloneRules(r), symbolByBase: make(map[string]string)}
 	for asset := range r.Assets {
 		e.assets = append(e.assets, asset)
@@ -68,7 +82,7 @@ func New(r Rules) (*Engine, error) {
 		e.symbolByBase[symbol.Base] = name
 	}
 	sort.Strings(e.assets)
-	return e, nil
+	return e
 }
 
 // ValidateRules validates both the executable legacy rules and the v2 contract.

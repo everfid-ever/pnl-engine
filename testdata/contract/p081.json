@@ -247,7 +247,7 @@
           "average_buy_price_usdt": "112.5",
           "average_sell_price_usdt": "147.142857142857142857",
           "closing_pnl_usdt": "121",
-          "diluted_cost_usdt": "86",
+          "diluted_cost_usdt": "85.555555555555555556",
           "fee_by_asset": {
             "BNB": "0.01",
             "USDT": "1"

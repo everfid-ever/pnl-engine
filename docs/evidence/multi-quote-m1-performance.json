@@ -1,0 +1,50 @@
+{
+  "arch": "arm64",
+  "cpu_count": 10,
+  "go": "go1.25.5",
+  "os": "darwin",
+  "results": [
+    {
+      "physical_event_records": 1000,
+      "round_trips": 499,
+      "csv_http_import_ms": 392.851,
+      "csv_retry_ms": 45.361,
+      "summary_median_ms": 8.885,
+      "trade_median_ms": 9.476,
+      "full_reference_ms": 1.947,
+      "process_peak_rss_bytes_so_far": 67813376,
+      "heap_after_gc_bytes": 2947688,
+      "total_allocated_bytes": 120409168,
+      "expected_pnl_usdt": "3993",
+      "data_version": "3"
+    },
+    {
+      "physical_event_records": 10000,
+      "round_trips": 4999,
+      "csv_http_import_ms": 4191.817,
+      "csv_retry_ms": 1211.514,
+      "summary_median_ms": 63.734,
+      "trade_median_ms": 68.116,
+      "full_reference_ms": 22.533,
+      "process_peak_rss_bytes_so_far": 77266944,
+      "heap_after_gc_bytes": 2989200,
+      "total_allocated_bytes": 2731568016,
+      "expected_pnl_usdt": "39993",
+      "data_version": "21"
+    }
+  ],
+  "scope": "one Go test process includes CSV client, HTTP server, SQL driver, fixture and reference calculator; RSS is cumulative peak; queries are median of 3",
+  "targets": {
+    "1000": {
+      "import_ms": 15000,
+      "query_ms": 3000,
+      "reference_ms": 2000
+    },
+    "10000": {
+      "import_ms": 120000,
+      "query_ms": 5000,
+      "reference_ms": 10000
+    },
+    "peak_rss_bytes": 536870912
+  }
+}

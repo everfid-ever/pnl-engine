@@ -1,0 +1,128 @@
+{
+  "rules_version": "zeng-pnl-v2",
+  "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+  "allocation_policy": "FIXED_WEIGHT_V1",
+  "value_basis": "QUOTE_CONVERTED",
+  "summary": {
+    "start_equity_usdt": "21500",
+    "end_equity_usdt": "21933",
+    "external_in_usdt": "250",
+    "external_out_usdt": "140",
+    "pnl_usdt": "323"
+  },
+  "positions": {
+    "equity_usdt": "21933",
+    "items": [
+      {
+        "asset": "BNB",
+        "quantity": "0.99",
+        "market_value_usdt": "99"
+      },
+      {
+        "asset": "BTC",
+        "quantity": "0.99725",
+        "market_value_usdt": "19945"
+      },
+      {
+        "asset": "ETH",
+        "quantity": "4.5",
+        "market_value_usdt": "720"
+      },
+      {
+        "asset": "USDT",
+        "quantity": "1169",
+        "market_value_usdt": "1169"
+      }
+    ]
+  },
+  "trades": [
+    {
+      "asset": "BTC",
+      "symbol": "BTC-USDT",
+      "total_buy_base_amount": "1",
+      "total_buy_value_usdt": "20000",
+      "total_sell_base_amount": "0",
+      "closing_pnl_usdt": "0",
+      "unrealized_pnl_usdt": "0",
+      "total_pnl_usdt": "0",
+      "raw_quote": {
+        "asset": "USDT",
+        "buy_amount": "0",
+        "sell_amount": "0"
+      }
+    },
+    {
+      "asset": "ETH",
+      "symbol": "ETH-BTC",
+      "total_buy_base_amount": "2.5",
+      "total_buy_value_usdt": "290",
+      "total_sell_base_amount": "0.75",
+      "total_sell_value_usdt": "110",
+      "closing_pnl_usdt": "22",
+      "unrealized_pnl_usdt": "77",
+      "total_pnl_usdt": "99",
+      "pt_fee_value_usdt": "1",
+      "raw_quote": {
+        "asset": "BTC",
+        "buy_amount": "0.0065",
+        "sell_amount": "0.00375"
+      },
+      "base_market_values": {
+        "buy_value_usdt": "125",
+        "sell_value_usdt": "72.5",
+        "issues": []
+      }
+    },
+    {
+      "asset": "ETH",
+      "symbol": "ETH-USDT",
+      "total_buy_base_amount": "5.5",
+      "total_buy_value_usdt": "610",
+      "total_sell_base_amount": "2.75",
+      "total_sell_value_usdt": "405",
+      "closing_pnl_usdt": "99",
+      "unrealized_pnl_usdt": "135",
+      "total_pnl_usdt": "234",
+      "raw_quote": {
+        "asset": "USDT",
+        "buy_amount": "130",
+        "sell_amount": "300"
+      },
+      "base_market_values": {
+        "buy_value_usdt": "125",
+        "sell_value_usdt": "290",
+        "issues": []
+      }
+    }
+  ],
+  "asset_trades": [
+    {
+      "asset": "BTC",
+      "symbol": "",
+      "total_pnl_usdt": "0"
+    },
+    {
+      "asset": "ETH",
+      "symbol": "",
+      "total_buy_value_usdt": "900",
+      "total_sell_value_usdt": "515",
+      "matched_base_amount": "3.5",
+      "holding_base_amount": "4.5",
+      "closing_pnl_usdt": "121",
+      "unrealized_pnl_usdt": "212",
+      "total_pnl_usdt": "333",
+      "roi": "0.37",
+      "diluted_cost_usdt": "85.555555555555555556"
+    }
+  ],
+  "trade_totals": {
+    "total_buy_value_usdt": "20900",
+    "total_sell_value_usdt": "515",
+    "total_fee_value_usdt": "2",
+    "pt_fee_value_usdt": "1",
+    "closing_pnl_usdt": "121",
+    "unrealized_pnl_usdt": "212",
+    "total_pnl_usdt": "333",
+    "roi": "0.015933014354066986"
+  }
+}

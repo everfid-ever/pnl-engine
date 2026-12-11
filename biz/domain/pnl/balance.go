@@ -12,10 +12,13 @@ type flow struct {
 	in                          bool
 }
 type valuedTrade struct {
-	at       time.Time
-	trade    Trade
-	asset    string
-	feeValue Decimal
+	at         time.Time
+	trade      Trade
+	asset      string
+	feeValue   Decimal
+	quoteValue Decimal
+	baseValue  *Decimal
+	issues     []Issue
 }
 type history struct {
 	snapshots map[time.Time]map[string]Decimal
@@ -72,11 +75,20 @@ func (e *Engine) replay(events []Event, book priceBook, cutoffs []time.Time) (hi
 				move(s.Quote, g)
 			}
 			move(t.FeeAsset, m.sub(Decimal{}, t.FeeAmount))
-			fee := t.FeeAmount
-			if t.FeeAsset == s.Base {
-				fee = m.mul(fee, t.Price)
+			v := valuedTrade{at: event.OccurredAt, trade: t, asset: s.Base}
+			if e.rules.TradeAllocation != nil {
+				var err error
+				v, err = e.valueTrade(t, event, book)
+				if err != nil {
+					return err
+				}
+			} else {
+				v.feeValue = t.FeeAmount
+				if t.FeeAsset == s.Base {
+					v.feeValue = m.mul(t.FeeAmount, t.Price)
+				}
 			}
-			h.trades = append(h.trades, valuedTrade{event.OccurredAt, t, s.Base, fee})
+			h.trades = append(h.trades, v)
 		}
 		if m.err != nil {
 			return m.err

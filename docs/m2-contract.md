@@ -1,12 +1,12 @@
 # P08.1：v2规则与接口契约
 
-日期：2026-12-12 · 契约修订：HTTP v0.5（增量定义） · 运行能力：仍为M1
+日期：2026-12-12 · 契约修订：HTTP v0.5（增量定义） · 运行能力：M1服务 + v2离线完整参考计算
 
 ## 1. 生效范围
 
 P08.1已经实现规则解析/校验、规则指纹、生成DTO、精确状态结构和契约测试。HTTP v0.5是文档修订号，不是URL前缀；路由、方法、query/body账户载体及14个REST操作保持不变。生产运行仍采用zeng-pnl-v1、HTTP v0.4响应集合、canonical-v1、schema1与001迁移，config仍输出stage=M1_P07、multi_quote=false、incremental=false。
 
-`conf.ParseRules`可解析结构合法的v2规则，但`pnl.New`返回`ErrRulesNotImplemented`；HTTP启动、CLI replay与数据库rebuild均在计算前拒绝v2。不能把testdata/rules/v2.json替换成生产规则来尝试多币种。P08.2完成参考计算，P08.3完成SQL/各入口闭环后才启用能力。D05仍为DESIGN_RESOLVED / IMPLEMENTATION_PENDING。
+`conf.ParseRules`解析v2规则，`pnl.NewReference`及CLI replay已支持完整参考计算，见[计算与验证](multi-quote-reference.md)。`pnl.New`仍返回`ErrRulesNotImplemented`，HTTP启动和数据库rebuild保留门禁；Reference Engine的Project也拒绝v2，防止写入不兼容状态。服务能力仍待SQL/各入口闭环后启用。D05保持DESIGN_RESOLVED / IMPLEMENTATION_PENDING。
 
 ## 2. 规则契约
 
@@ -22,7 +22,7 @@ P08.1已经实现规则解析/校验、规则指纹、生成DTO、精确状态�
 
 资产数量精度及symbol价格/结算精度沿用0–18，资产上限100，价格年龄为正且不溢出time.Duration。base/quote必须已配置且互不相同，symbol必须为BASE-QUOTE；USDT不可作base，BTC仍必须配置以支持基准。v2允许资产只作quote或费用币，不强制每个非USDT资产都有base币对。全局固定权重适用于全部账户，没有事件覆盖。
 
-旧规则缺省trade_allocation，既有合法自定义版本仍可用于M1；保留zeng-pnl-v1给旧规则，zeng-pnl-v2必须带新策略，旧版本不能承载新权重。权重对应D05的统计归因，数量最小单位分配及金融计算在P08.2实现，本步骤不执行分配。
+旧规则缺省trade_allocation，既有合法自定义版本仍可用于M1；保留zeng-pnl-v1给旧规则，zeng-pnl-v2必须带新策略，旧版本不能承载新权重。权重对应D05的统计归因，完整参考计算现已按该规则执行数量最小单位分配及金融计算，schema2持久化仍待接入。
 
 ## 3. 规则身份
 
@@ -54,7 +54,7 @@ raw_quote不含期初、OPENING、充提或费用，不因base过滤重分配；
 
 原total_buy_value_usdt/total_sell_value_usdt仍为该统计范围含期初/充提的Bv/Sv。新金额仍为字符串，展示用Decimal.Format(18)。v1整个可选对象缺席；v2对象存在但估值未知时内部键显式null，issues始终数组。该区别由go.tag及完整JSON/Thrift往返测试固定。
 
-[完整响应样例](../testdata/contract/p081.json)含配置、ETH-BTC行、诊断缺价及资产行。它们用于验证Controller/PostProcess、生成DTO和Thrift序列化；AnalysisService在测试中使用fixture替身，不代表v2交易已被生产计算器算出。P08.2/P08.3仍须补合法完整账户输入和独立预期、真正Service/SQL/CSV闭环。原M1的28组HTTP、5组CLI和107场景预期不改写。
+[完整响应样例](../testdata/contract/p081.json)含配置、ETH-BTC行、诊断缺价及资产行。它们用于验证Controller/PostProcess、生成DTO和Thrift序列化；AnalysisService在测试中使用fixture替身，不代表v2交易已被生产计算器算出。完整账户离线输入和独立预期已补齐，见[计算报告](multi-quote-reference.md)；真正v2 Service/SQL/CSV闭环仍待完成。原M1的28组HTTP、5组CLI和107场景预期不改写。
 
 ## 5. schema2结构
 
@@ -73,6 +73,6 @@ schema2要求正确版本/digest，TradeState还要求固定policy和完整alloc
 
 [负载清单](../testdata/performance/p081-workloads.json)冻结1k/10k物理事件、追加100条、中段事件修订及v2 quote价格更正/撤回。当前可执行M1全回放生成器在tests/integration/p081_baseline_integration_test.go，复用原性能数据生成器；生产M1仍限10000记录，10100的基线只在无仓储限额的纯计算器测量，不扩大API保护配置。
 
-本次基线及原M1预算见[P08.1报告](p081-report.md)。读取记录/重算边界暂为null：输入数组长度不是SQL读取计数，M1没有增量或尾部重算。quote价格更正/撤回要等P08.2完整v2路径才能测量，当前记NOT_RUN。
+本次基线及原M1预算见[P08.1报告](p081-report.md)。读取记录/重算边界暂为null：输入数组长度不是SQL读取计数，M1没有增量或尾部重算。quote价格更正/撤回现已完成v2纯完整回放测量，见[计算报告](multi-quote-reference.md)，实际SQL范围读取和增量边界计数仍待后续实现。
 
 优化前固定P09/P10本机单账户预算：1k/10k历史下追加100条的SQL+HTTP中位耗时分别<=1000/2000ms，中段修订<=2000/5000ms，进程峰值RSS<=512MiB；3次测量、同机同版本、非race。普通追加在可信检查点前旧事件读取数及旧边界重算数必须为0；读取/重算计数必须来自实际范围查询/计算器，不能用估算值替代。缺点/损坏时的显式全回放单独报告。原M1预算继续保持，最终M4 SLO另验。

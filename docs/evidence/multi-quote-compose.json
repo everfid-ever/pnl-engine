@@ -1,0 +1,28 @@
+{
+  "scope": "M1 compatibility of multi-quote offline reference extension; standard Dockerfile fresh build and empty Compose volume",
+  "fresh_compose": true,
+  "legacy_routes_authenticated_404": true,
+  "account_carrier_conflicts_rejected": true,
+  "config_csv": true,
+  "config_web": false,
+  "rest_operations": 14,
+  "nonroot_uid": "65532",
+  "g_pnl": "9",
+  "g_data_version": "2",
+  "duplicates": 2,
+  "correction_pnl": "14",
+  "correction_data_version": "3",
+  "gap_period_pnl": "40",
+  "gap_cumulative_rate": null,
+  "gap_daily_pnl": [
+    "10",
+    null,
+    null,
+    "10"
+  ],
+  "restart_preserves_results": true,
+  "maintenance_rebuild_preserves_version": "3",
+  "credentials_absent_from_logs": true,
+  "standard_dockerfile_build": true,
+  "temporary_build_override": false
+}

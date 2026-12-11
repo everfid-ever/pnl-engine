@@ -1,14 +1,15 @@
 # pnl-engine 文档
 
-当前金融基线v0.3、HTTP协议v0.4，M0纯计算与离线CLI已实现，M0–M1/P00–P07后端范围已完成本地自动检查，前端由用户另行实现，M2–M4及最终签收尚未完成。最终目标是与Zeng文档对齐，M0–M4只区分开发和阶段签收。
+服务端金融基线v0.3、HTTP协议v0.4；v2完整参考计算已通过离线CLI可用，M0纯计算与离线CLI已实现，M0–M1/P00–P07后端范围已完成本地自动检查，前端由用户另行实现，M2–M4及最终签收尚未完成。最终目标是与Zeng文档对齐，M0–M4只区分开发和阶段签收。
 
 | 文档 | 用途 |
 |---|---|
 | [对齐基线与决策](zeng-alignment.md) | A01–A08来源索引、D决策、最终约束和待关闭D05 |
-| [D05多计价币分配决策](d05-multi-quote-allocation.md) | 固定权重、数量/价值守恒、过滤/聚合规则及设计参考算例；计算仍待实现 |
+| [D05多计价币分配决策](d05-multi-quote-allocation.md) | 固定权重、数量/价值守恒、过滤/聚合规则及设计参考算例；完整参考计算已实现，SQL闭环待验 |
 | [M2实现计划](m2-implementation-plan.md) | P08规则/多币种、P09检查点增量、P10历史修订/稀疏查询与验证门槛 |
 | [P08.1规则与接口契约](m2-contract.md) | v2配置/digest、optional DTO、schema2形状、兼容门禁与负载冻结 |
 | [P08.1实现报告](p081-report.md) | 实际检查、M1兼容证据和未实现范围 |
+| [多计价币完整参考计算](multi-quote-reference.md) | 固定权重/币种换算/费用、完整输入输出、独立预期与运行范围 |
 | [需求](requirements.md) | R01–R13、两类PNL、收益率/ROI/摊薄/基准/占比 |
 | [统一架构重构计划](refactoring-plan.md) | psych-core-api主模板、目标目录、R01–R06及行为冻结 |
 | [统一架构重构报告](refactoring-report.md) | 当前Provider精简、业务拆分Thrift/接口及实际回归证据 |

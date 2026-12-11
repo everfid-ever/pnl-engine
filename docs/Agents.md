@@ -160,3 +160,9 @@ HTTP 的 `BindAndValidate` 对生成请求做绑定，在 HTTP 边界用反射�
 ## 10. P08.1后续实现约束（2026-12-12）
 
 [增量契约](m2-contract.md)冻结规则指纹格式和v2新增字段。改权重/资产/精度/估值年龄等必须更新rules_version并显式重建；不得自动重写现有金样例。ParseRules验证合法结构不代表可执行；P08.2/P08.3验收前保留pnl.New的v2门禁及false能力标记。schema1不得混入v2身份/分配流量，schema2/002迁移发布待P08.3，跨重启指纹绑定尚未实现。P08.1不增加包级装配或第二套计算服务，现有分层继续适用。
+
+## 多计价币参考计算约束（2026-12-12）
+
+完整参考计算已实现，使用pnl.NewReference构造同一个Engine，Wire的NewOfflineService注入该入口。pnl.New及Reference.Project仍拒绝v2，HTTP启动/数据库重建门禁和false服务能力标记保持，直到schema2/002迁移及入口闭环验收。
+
+扩展计算必须复用有效修订、资产回放及共享的逐symbol金融公式；分配在完整规则集合内进行，筛选不重归一化。base费用按申报成交单价×quote事件USDT价，成交quote_amount按原结算量估值，base市场诊断独立。按base汇总加总各桶matched/holding/PNL，摊薄成本沿用需求公式，不计入费用。完整输入、独立预期、实际输出及范围见[计算报告](multi-quote-reference.md)。

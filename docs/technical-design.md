@@ -1,6 +1,6 @@
 # pnl-engine 技术方案
 
-版本：v0.4（技术设计） · 日期：2026-12-11 · 状态：M1运行实现不变；D05设计已澄清；P08.1规则/契约完成，M2后续及M3–M4待实施
+版本：v0.4（技术设计） · 日期：2026-12-11 · 状态：M1运行实现不变；D05设计已澄清；规则/契约与完整参考计算完成，持久化/增量及M3–M4待实施
 
 ## 1. 目标与阶段
 
@@ -204,6 +204,12 @@ Dockerfile仅生成非root的三个Go命令；Compose使用独立MySQL数据卷�
 
 ## P08.1落地边界
 
-2026-12-12：[规则与接口契约](m2-contract.md)已落实。规则校验/规范化/digest在biz/domain/pnl，严格JSON在biz/conf，Service仅组装生成配置DTO；IDL仍按原业务拆分，未新增Provider、空Domain或平行计算器。pnl.New在验证后阻断未实现分配策略，HTTP启动/replay/rebuild复用这一门禁。
+2026-12-12：[规则与接口契约](m2-contract.md)已落实。规则校验/规范化/digest在biz/domain/pnl，严格JSON在biz/conf，Service仅组装生成配置DTO；IDL仍按原业务拆分，未新增Provider、空Domain或平行计算器。pnl.New在验证后阻断尚未支持持久化的v2规则，HTTP启动/rebuild复用这一门禁；replay现由NewReference支持完整参考计算。
 
 schema2只是现有精确状态类型的增量形状；SQL迁移及schema1写入不变，M1拒绝v2状态。CheckRulesIdentity目前是纯校验，跨重启规则内容绑定待P08.3的002迁移。测试结果见[P08.1报告](p081-report.md)。
+
+## 多计价币完整参考计算
+
+[计算报告](multi-quote-reference.md)记录实现与验证。NewReference与New构造同一Engine：前者供Wire装配离线服务，后者继续保护尚未支持schema2的Portfolio/SQL路径。Reference的Analyze/Positions复用有效修订、资产回放、边界估值和日收益链接；Project拒绝v2，避免用schema1发布多币对结果。
+
+allocation.go负责完整规则下的big.Int最小单位分配和Decimal80价值残差；trade_valuation.go在事件时换算quote/费用并保存base诊断；allocated_trade.go构造分symbol统计并求和为base结果。原trade.go提取共享的逐桶公式，M1走原统计输入路径。应用层不复制金融公式，HTTP DTO/SQLschema及服务能力不随离线计算提前切换。

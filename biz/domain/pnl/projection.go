@@ -82,6 +82,9 @@ func exact(d *Decimal) *string {
 // not require completed days and never applies the 366-day query limit to input.
 // maxRows is a caller-owned resource budget, checked before allocating results.
 func (e *Engine) Project(events []Event, prices []Price, now time.Time, maxRows int) (Projection, error) {
+	if e.rules.TradeAllocation != nil {
+		return Projection{}, ErrRulesNotImplemented
+	}
 	if !validTime(now, now) {
 		return Projection{}, invalid("INVALID_AT", "", "now")
 	}

@@ -6,7 +6,7 @@
 
 逐接口可重放请求、完整预期响应与实际验收结果见[M1接口验收报告](m1-api-acceptance.md)。GET按query及无正文描述，POST保存实际JSON；固定时钟与request_id规范化规则在报告中说明。
 
-M2规划见[D05分配规则](d05-multi-quote-allocation.md)及[M2实现计划](m2-implementation-plan.md)。本文当前v0.4仍只描述已运行M1契约；P08.1已冻结新增optional字段与规则校验，见[v0.5增量契约](m2-contract.md)及[报告](p081-report.md)；生产计算仍拒绝v2，multi_quote/incremental仍为false。
+M2规划见[D05分配规则](d05-multi-quote-allocation.md)及[M2实现计划](m2-implementation-plan.md)。本文当前v0.4仍只描述已运行M1契约；P08.1已冻结新增optional字段与规则校验，见[v0.5增量契约](m2-contract.md)及[报告](p081-report.md)；HTTP服务与数据库入口仍拒绝v2；[离线完整参考计算](multi-quote-reference.md)已支持v2，multi_quote/incremental仍为false。
 
 ## 1. 操作清单与阶段
 

@@ -79,3 +79,7 @@ M0已实现并完成阶段检查，证据见[m0-report.md](m0-report.md)；P04�
 ## P08.1进度（2026-12-12）
 
 已实现D05固定权重的规则校验、digest及[增量接口契约](m2-contract.md)，实际证据见[报告](p081-report.md)。尚未执行D05分配计算或多计价币SQL发布，D05仍DESIGN_RESOLVED / IMPLEMENTATION_PENDING；A05增量及M2–M4目标保持。
+
+## 多计价币参考计算进度（2026-12-12）
+
+A02/D05现已完成纯完整参考计算及离线CLI，包含固定权重守恒、多quote/第三币费用、分桶后汇总、真实资金腿与修订，证据见[计算报告](multi-quote-reference.md)。这些结果验证金融解释；D05的持久化发布/入口闭环和A05增量仍待实现，整体状态保持IMPLEMENTATION_PENDING。

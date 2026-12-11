@@ -82,7 +82,7 @@ go run ./cmd/pnl-cli replay --input testdata/cases/fees.json --expect testdata/c
 
 输入文件显式提供now、from_date、to_date和完整events/prices历史；at可选，默认now。`--at`可覆盖持仓/占比截止点，期间指标仍使用日期区间。规则默认由纯函数提供，也可使用`--rules config/rules.json`；规则文件通过CLI读取，不由计算核心加载。
 
-M0支持配置中的BASE/USDT，默认BTC/ETH；BTC用于基准。输入文件上限32MiB，单个JSON值、禁止重复/未知字段和null，嵌套最多64层。真实导入API的条数/正文限额属于M1。多计价币及第三币费用按已澄清D05在M2/P08实现并验收。
+M0支持配置中的BASE/USDT，默认BTC/ETH；BTC用于基准。输入文件上限32MiB，单个JSON值、禁止重复/未知字段和null，嵌套最多64层。真实导入API的条数/正文限额属于M1。多计价币及第三币费用的[离线完整参考计算](docs/multi-quote-reference.md)已按D05实现，服务端持久化/入口闭环仍待验。
 
 `--expect`检查独立expected文件明确列出的字段；数组长度/顺序必须一致，未列字段不算覆盖。[fixture清单](testdata/manifest.json)含G、更正、费用、买卖交错和转入转出五组样例。没有完整事件历史时，不可把离线结果视为已证明源数据齐全。
 
@@ -170,4 +170,15 @@ go test -tags=integration,performance ./tests/integration -run TestM1Performance
 
 需要专用可达MySQL和PNL_TEST_MYSQL_DSN；仅创建/清理自己新建的随机测试库，不能使用已有开发库作清理对象。M1实测10000物理记录（含修订）导入约4.28秒、查询约63–64毫秒、完整参考计算约21毫秒；同一Go测试进程累积峰值约64MiB，包含客户端/服务/驱动/生成器/参考计算，非单独服务器或MySQL内存。预算、范围、原始JSON和自动检查边界见P07报告，不是M4最终SLO。
 
-已完成P08.1[规则与契约](docs/m2-contract.md)，见[实现报告](docs/p081-report.md)。下一步按[M2实现计划](docs/m2-implementation-plan.md)推进P08.2完整参考计算；[D05分配规则](docs/d05-multi-quote-allocation.md)已完成设计澄清，采用固定整数权重、先分配后过滤，实际实现与验收尚未完成。最终Z01–Z40仍需按M2–M4逐项实际验证。
+已完成P08.1[规则与契约](docs/m2-contract.md)，见[实现报告](docs/p081-report.md)。多计价币[完整参考计算](docs/multi-quote-reference.md)已实现并接入离线replay。下一步按[M2实现计划](docs/m2-implementation-plan.md)推进持久化和各入口闭环；[D05分配规则](docs/d05-multi-quote-allocation.md)已完成设计澄清，采用固定整数权重、先分配后过滤，实际实现与验收尚未完成。最终Z01–Z40仍需按M2–M4逐项实际验证。
+
+### 多计价币离线回放
+
+```bash
+go run ./cmd/pnl-cli replay \
+  --rules testdata/rules/v2.json \
+  --input testdata/multi-quote/input.json \
+  --expect testdata/multi-quote/expected.json
+```
+
+[完整实际输出](docs/examples/multi-quote-report.json)包含逐币对与按base汇总、原币quote数量、USDT成交值、市场诊断及规则指纹。该命令使用同一Engine的完整参考计算；生产规则文件、HTTP/CSV与数据库重建继续保持M1，待持久化闭环后再启用服务端多计价币能力。

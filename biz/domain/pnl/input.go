@@ -181,7 +181,7 @@ func (e *Engine) ValidateEvent(event Event, now time.Time) error {
 			return invalid("PRECISION_EXCEEDED", event.ID, "")
 		}
 		feeAsset, ok := e.rules.Assets[t.FeeAsset]
-		if !ok || (t.FeeAsset != s.Base && t.FeeAsset != "USDT") || t.FeeAmount.Sign() < 0 || !businessNumber(t.FeeAmount, feeAsset.QuantityScale) || (t.FeeCategory != "" && t.FeeCategory != "STANDARD" && t.FeeCategory != "PT") {
+		if !ok || (e.rules.TradeAllocation == nil && t.FeeAsset != s.Base && t.FeeAsset != "USDT") || t.FeeAmount.Sign() < 0 || !businessNumber(t.FeeAmount, feeAsset.QuantityScale) || (t.FeeCategory != "" && t.FeeCategory != "STANDARD" && t.FeeCategory != "PT") {
 			return invalid("INVALID_FEE", event.ID, "")
 		}
 		product, err := t.Quantity.Mul(t.Price)

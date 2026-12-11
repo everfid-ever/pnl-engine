@@ -105,37 +105,54 @@ type Summary struct {
 	RateMethod     string   `json:"rate_method"`
 	Issues         []Issue  `json:"issues"`
 }
+
+// RawQuote contains gross executed quote quantities, never allocated flows.
+type RawQuote struct {
+	Asset      string  `json:"asset"`
+	BuyAmount  Decimal `json:"buy_amount"`
+	SellAmount Decimal `json:"sell_amount"`
+}
+
+// BaseMarketValues are diagnostics independent of quote-converted trade values.
+type BaseMarketValues struct {
+	BuyValue  *Decimal `json:"buy_value_usdt"`
+	SellValue *Decimal `json:"sell_value_usdt"`
+	Issues    []Issue  `json:"issues"`
+}
 type TradePNL struct {
-	Asset         string             `json:"asset"`
-	Symbol        string             `json:"symbol"`
-	BuyQuantity   Decimal            `json:"total_buy_base_amount"`
-	BuyValue      *Decimal           `json:"total_buy_value_usdt"`
-	SellQuantity  Decimal            `json:"total_sell_base_amount"`
-	SellValue     Decimal            `json:"total_sell_value_usdt"`
-	AverageBuy    *Decimal           `json:"average_buy_price_usdt"`
-	AverageSell   *Decimal           `json:"average_sell_price_usdt"`
-	Matched       Decimal            `json:"matched_base_amount"`
-	Holding       Decimal            `json:"holding_base_amount"`
-	Fees          map[string]Decimal `json:"fee_by_asset"`
-	FeeValue      Decimal            `json:"total_fee_value_usdt"`
-	PTFeeValue    Decimal            `json:"pt_fee_value_usdt"`
-	ClosingPNL    *Decimal           `json:"closing_pnl_usdt"`
-	UnrealizedPNL *Decimal           `json:"unrealized_pnl_usdt"`
-	TotalPNL      *Decimal           `json:"total_pnl_usdt"`
-	ROI           *Decimal           `json:"roi"`
-	DilutedCost   *Decimal           `json:"diluted_cost_usdt"`
-	LastPrice     *Decimal           `json:"last_price_usdt"`
-	Issues        []Issue            `json:"issues"`
+	RawQuote         *RawQuote          `json:"raw_quote,omitempty"`
+	BaseMarketValues *BaseMarketValues  `json:"base_market_values,omitempty"`
+	Asset            string             `json:"asset"`
+	Symbol           string             `json:"symbol"`
+	BuyQuantity      Decimal            `json:"total_buy_base_amount"`
+	BuyValue         *Decimal           `json:"total_buy_value_usdt"`
+	SellQuantity     Decimal            `json:"total_sell_base_amount"`
+	SellValue        Decimal            `json:"total_sell_value_usdt"`
+	AverageBuy       *Decimal           `json:"average_buy_price_usdt"`
+	AverageSell      *Decimal           `json:"average_sell_price_usdt"`
+	Matched          Decimal            `json:"matched_base_amount"`
+	Holding          Decimal            `json:"holding_base_amount"`
+	Fees             map[string]Decimal `json:"fee_by_asset"`
+	FeeValue         Decimal            `json:"total_fee_value_usdt"`
+	PTFeeValue       Decimal            `json:"pt_fee_value_usdt"`
+	ClosingPNL       *Decimal           `json:"closing_pnl_usdt"`
+	UnrealizedPNL    *Decimal           `json:"unrealized_pnl_usdt"`
+	TotalPNL         *Decimal           `json:"total_pnl_usdt"`
+	ROI              *Decimal           `json:"roi"`
+	DilutedCost      *Decimal           `json:"diluted_cost_usdt"`
+	LastPrice        *Decimal           `json:"last_price_usdt"`
+	Issues           []Issue            `json:"issues"`
 }
 type TradeTotals struct {
-	BuyValue      *Decimal `json:"total_buy_value_usdt"`
-	SellValue     Decimal  `json:"total_sell_value_usdt"`
-	FeeValue      Decimal  `json:"total_fee_value_usdt"`
-	PTFeeValue    Decimal  `json:"pt_fee_value_usdt"`
-	ClosingPNL    *Decimal `json:"closing_pnl_usdt"`
-	UnrealizedPNL *Decimal `json:"unrealized_pnl_usdt"`
-	TotalPNL      *Decimal `json:"total_pnl_usdt"`
-	ROI           *Decimal `json:"roi"`
+	BaseMarketValues *BaseMarketValues `json:"base_market_values,omitempty"`
+	BuyValue         *Decimal          `json:"total_buy_value_usdt"`
+	SellValue        Decimal           `json:"total_sell_value_usdt"`
+	FeeValue         Decimal           `json:"total_fee_value_usdt"`
+	PTFeeValue       Decimal           `json:"pt_fee_value_usdt"`
+	ClosingPNL       *Decimal          `json:"closing_pnl_usdt"`
+	UnrealizedPNL    *Decimal          `json:"unrealized_pnl_usdt"`
+	TotalPNL         *Decimal          `json:"total_pnl_usdt"`
+	ROI              *Decimal          `json:"roi"`
 }
 type Allocation struct {
 	Asset string   `json:"asset"`
@@ -149,15 +166,19 @@ type Benchmark struct {
 	Issues     []Issue  `json:"issues"`
 }
 type Report struct {
-	RulesVersion string                  `json:"rules_version"`
-	AssetBasis   string                  `json:"asset_metric_basis"`
-	TradeBasis   string                  `json:"trade_metric_basis"`
-	Positions    Valuation               `json:"positions"`
-	Summary      Summary                 `json:"summary"`
-	Daily        []DailyPoint            `json:"daily"`
-	AssetDaily   map[string][]DailyPoint `json:"asset_daily"`
-	Trades       []TradePNL              `json:"trades"`
-	TradeTotals  TradeTotals             `json:"trade_totals"`
-	Allocation   []Allocation            `json:"allocation"`
-	BTC          Benchmark               `json:"btc_benchmark"`
+	RulesDigest      string                  `json:"rules_digest,omitempty"`
+	AllocationPolicy string                  `json:"allocation_policy,omitempty"`
+	ValueBasis       string                  `json:"value_basis,omitempty"`
+	AssetTrades      []TradePNL              `json:"asset_trades,omitempty"`
+	RulesVersion     string                  `json:"rules_version"`
+	AssetBasis       string                  `json:"asset_metric_basis"`
+	TradeBasis       string                  `json:"trade_metric_basis"`
+	Positions        Valuation               `json:"positions"`
+	Summary          Summary                 `json:"summary"`
+	Daily            []DailyPoint            `json:"daily"`
+	AssetDaily       map[string][]DailyPoint `json:"asset_daily"`
+	Trades           []TradePNL              `json:"trades"`
+	TradeTotals      TradeTotals             `json:"trade_totals"`
+	Allocation       []Allocation            `json:"allocation"`
+	BTC              Benchmark               `json:"btc_benchmark"`
 }
