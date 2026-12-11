@@ -170,4 +170,4 @@ go test -tags=integration,performance ./tests/integration -run TestM1Performance
 
 需要专用可达MySQL和PNL_TEST_MYSQL_DSN；仅创建/清理自己新建的随机测试库，不能使用已有开发库作清理对象。M1实测10000物理记录（含修订）导入约4.28秒、查询约63–64毫秒、完整参考计算约21毫秒；同一Go测试进程累积峰值约64MiB，包含客户端/服务/驱动/生成器/参考计算，非单独服务器或MySQL内存。预算、范围、原始JSON和自动检查边界见P07报告，不是M4最终SLO。
 
-下一步按[M2实现计划](docs/m2-implementation-plan.md)的P08.1推进规则与契约；[D05分配规则](docs/d05-multi-quote-allocation.md)已完成设计澄清，采用固定整数权重、先分配后过滤，实际实现与验收尚未完成。最终Z01–Z40仍需按M2–M4逐项实际验证。
+已完成P08.1[规则与契约](docs/m2-contract.md)，见[实现报告](docs/p081-report.md)。下一步按[M2实现计划](docs/m2-implementation-plan.md)推进P08.2完整参考计算；[D05分配规则](docs/d05-multi-quote-allocation.md)已完成设计澄清，采用固定整数权重、先分配后过滤，实际实现与验收尚未完成。最终Z01–Z40仍需按M2–M4逐项实际验证。

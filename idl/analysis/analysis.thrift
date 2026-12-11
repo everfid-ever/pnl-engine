@@ -49,6 +49,20 @@ struct Summary {
     10: list<Issue> issues (go.tag = 'json:"issues"'),
 }
 
+// Raw execution quote amounts only; opening/transfers are not invented quote trades.
+struct RawQuote {
+    1: string asset (go.tag = 'json:"asset"'),
+    2: string buy_amount (go.tag = 'json:"buy_amount"'),
+    3: string sell_amount (go.tag = 'json:"sell_amount"'),
+}
+
+// Object absent in v1. In v2, nullable values preserve missing market observations.
+struct BaseMarketValues {
+    1: optional string buy_value_usdt (go.tag = 'json:"buy_value_usdt"'),
+    2: optional string sell_value_usdt (go.tag = 'json:"sell_value_usdt"'),
+    3: list<Issue> issues (go.tag = 'json:"issues"'),
+}
+
 struct TradePNL {
     1: optional string asset (go.tag = 'json:"asset"'),
     2: optional string symbol (go.tag = 'json:"symbol"'),
@@ -70,6 +84,8 @@ struct TradePNL {
     18: optional string diluted_cost_usdt (go.tag = 'json:"diluted_cost_usdt"'),
     19: optional string last_price_usdt (go.tag = 'json:"last_price_usdt"'),
     20: list<Issue> issues (go.tag = 'json:"issues"'),
+    21: optional RawQuote raw_quote (go.tag = 'json:"raw_quote,omitempty"'),
+    22: optional BaseMarketValues base_market_values (go.tag = 'json:"base_market_values,omitempty"'),
 }
 
 struct TradeTotals {
@@ -81,6 +97,7 @@ struct TradeTotals {
     6: optional string unrealized_pnl_usdt (go.tag = 'json:"unrealized_pnl_usdt"'),
     7: optional string total_pnl_usdt (go.tag = 'json:"total_pnl_usdt"'),
     8: optional string roi (go.tag = 'json:"roi"'),
+    9: optional BaseMarketValues base_market_values (go.tag = 'json:"base_market_values,omitempty"'),
 }
 
 struct Allocation {

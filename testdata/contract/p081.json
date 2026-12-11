@@ -1,0 +1,304 @@
+{
+  "scope": "P08.1 serialization contract only; no v2 engine or production response is claimed",
+  "config": {
+    "data": {
+      "assets": [
+        {
+          "asset": "BNB",
+          "quantity_scale": 8
+        },
+        {
+          "asset": "BTC",
+          "quantity_scale": 8
+        },
+        {
+          "asset": "ETH",
+          "quantity_scale": 8
+        },
+        {
+          "asset": "USDT",
+          "quantity_scale": 18
+        }
+      ],
+      "capabilities": {
+        "clickhouse": false,
+        "csv": true,
+        "incremental": false,
+        "kafka": false,
+        "multi_quote": false,
+        "redis": false,
+        "rest_operations": 14,
+        "web": false,
+        "websocket": false
+      },
+      "daily_price_max_age_seconds": 900,
+      "limits": {
+        "accounts": 100,
+        "assets": 100,
+        "body_bytes": 2097152,
+        "event_records_per_account": 10000,
+        "events_per_batch": 500,
+        "price_records_per_account": 100000,
+        "prices_per_batch": 1000,
+        "projection_rows_per_account": 100000,
+        "query_days": 366
+      },
+      "price_max_age_seconds": 300,
+      "rate_method": "ZENG_DAILY_LINKED",
+      "rules_version": "zeng-pnl-v2",
+      "stage": "M1_P07",
+      "symbols": [
+        {
+          "base": "BTC",
+          "price_scale": 8,
+          "quote": "USDT",
+          "settlement_scale": 8,
+          "symbol": "BTC-USDT"
+        },
+        {
+          "symbol": "ETH-BTC",
+          "base": "ETH",
+          "quote": "BTC",
+          "price_scale": 8,
+          "settlement_scale": 8
+        },
+        {
+          "base": "ETH",
+          "price_scale": 8,
+          "quote": "USDT",
+          "settlement_scale": 8,
+          "symbol": "ETH-USDT"
+        }
+      ],
+      "valuation_asset": "USDT",
+      "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+      "trade_allocation": {
+        "policy": "FIXED_WEIGHT_V1",
+        "weights_by_base": {
+          "BTC": {
+            "BTC-USDT": 1
+          },
+          "ETH": {
+            "ETH-BTC": 1,
+            "ETH-USDT": 3
+          }
+        }
+      }
+    },
+    "meta": {
+      "request_id": "<request_id>"
+    }
+  },
+  "symbol": {
+    "data": {
+      "from_date": "2026-12-08",
+      "issues": [],
+      "items": [
+        {
+          "asset": null,
+          "average_buy_price_usdt": "116",
+          "average_sell_price_usdt": "146.666666666666666667",
+          "closing_pnl_usdt": "22",
+          "diluted_cost_usdt": "102.857142857142857143",
+          "fee_by_asset": {
+            "BNB": "0.01"
+          },
+          "holding_base_amount": "1.75",
+          "issues": [],
+          "last_price_usdt": "160",
+          "matched_base_amount": "0.75",
+          "pt_fee_value_usdt": "1",
+          "roi": "0.341379310344827586",
+          "symbol": "ETH-BTC",
+          "total_buy_base_amount": "2.5",
+          "total_buy_value_usdt": "290",
+          "total_fee_value_usdt": "1",
+          "total_pnl_usdt": "99",
+          "total_sell_base_amount": "0.75",
+          "total_sell_value_usdt": "110",
+          "unrealized_pnl_usdt": "77",
+          "raw_quote": {
+            "asset": "BTC",
+            "buy_amount": "0.0065",
+            "sell_amount": "0.00375"
+          },
+          "base_market_values": {
+            "buy_value_usdt": "125",
+            "sell_value_usdt": "72.5",
+            "issues": []
+          }
+        }
+      ],
+      "scope": "symbol",
+      "to_date": "2026-12-09",
+      "totals": {
+        "closing_pnl_usdt": "22",
+        "pt_fee_value_usdt": "1",
+        "roi": "0.341379310344827586",
+        "total_buy_value_usdt": "290",
+        "total_fee_value_usdt": "1",
+        "total_pnl_usdt": "99",
+        "total_sell_value_usdt": "110",
+        "unrealized_pnl_usdt": "77",
+        "base_market_values": {
+          "buy_value_usdt": "125",
+          "sell_value_usdt": "72.5",
+          "issues": []
+        }
+      }
+    },
+    "meta": {
+      "data_version": "2",
+      "metric_basis": "ZENG_PERIOD_AGGREGATE",
+      "rules_version": "zeng-pnl-v2",
+      "value_basis": "QUOTE_CONVERTED",
+      "request_id": "<request_id>",
+      "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+      "allocation_policy": "FIXED_WEIGHT_V1"
+    }
+  },
+  "missing_base_market": {
+    "data": {
+      "from_date": "2026-12-08",
+      "issues": [],
+      "items": [
+        {
+          "asset": null,
+          "average_buy_price_usdt": "116",
+          "average_sell_price_usdt": "146.666666666666666667",
+          "closing_pnl_usdt": "22",
+          "diluted_cost_usdt": "102.857142857142857143",
+          "fee_by_asset": {
+            "BNB": "0.01"
+          },
+          "holding_base_amount": "1.75",
+          "issues": [],
+          "last_price_usdt": "160",
+          "matched_base_amount": "0.75",
+          "pt_fee_value_usdt": "1",
+          "roi": "0.341379310344827586",
+          "symbol": "ETH-BTC",
+          "total_buy_base_amount": "2.5",
+          "total_buy_value_usdt": "290",
+          "total_fee_value_usdt": "1",
+          "total_pnl_usdt": "99",
+          "total_sell_base_amount": "0.75",
+          "total_sell_value_usdt": "110",
+          "unrealized_pnl_usdt": "77",
+          "raw_quote": {
+            "asset": "BTC",
+            "buy_amount": "0.0065",
+            "sell_amount": "0.00375"
+          },
+          "base_market_values": {
+            "buy_value_usdt": null,
+            "sell_value_usdt": "72.5",
+            "issues": [
+              {
+                "asset": "ETH",
+                "at": "2026-12-08T10:00:00Z",
+                "reason": "MISSING_PRICE"
+              }
+            ]
+          }
+        }
+      ],
+      "scope": "symbol",
+      "to_date": "2026-12-09",
+      "totals": {
+        "closing_pnl_usdt": "22",
+        "pt_fee_value_usdt": "1",
+        "roi": "0.341379310344827586",
+        "total_buy_value_usdt": "290",
+        "total_fee_value_usdt": "1",
+        "total_pnl_usdt": "99",
+        "total_sell_value_usdt": "110",
+        "unrealized_pnl_usdt": "77",
+        "base_market_values": {
+          "buy_value_usdt": null,
+          "sell_value_usdt": "72.5",
+          "issues": [
+            {
+              "asset": "ETH",
+              "at": "2026-12-08T10:00:00Z",
+              "reason": "MISSING_PRICE"
+            }
+          ]
+        }
+      }
+    },
+    "meta": {
+      "data_version": "2",
+      "metric_basis": "ZENG_PERIOD_AGGREGATE",
+      "rules_version": "zeng-pnl-v2",
+      "value_basis": "QUOTE_CONVERTED",
+      "request_id": "<request_id>",
+      "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+      "allocation_policy": "FIXED_WEIGHT_V1"
+    }
+  },
+  "asset": {
+    "data": {
+      "from_date": "2026-12-08",
+      "issues": [],
+      "items": [
+        {
+          "asset": "ETH",
+          "average_buy_price_usdt": "112.5",
+          "average_sell_price_usdt": "147.142857142857142857",
+          "closing_pnl_usdt": "121",
+          "diluted_cost_usdt": "86",
+          "fee_by_asset": {
+            "BNB": "0.01",
+            "USDT": "1"
+          },
+          "holding_base_amount": "4.5",
+          "issues": [],
+          "last_price_usdt": "160",
+          "matched_base_amount": "3.5",
+          "pt_fee_value_usdt": "1",
+          "roi": "0.37",
+          "symbol": null,
+          "total_buy_base_amount": "8",
+          "total_buy_value_usdt": "900",
+          "total_fee_value_usdt": "2",
+          "total_pnl_usdt": "333",
+          "total_sell_base_amount": "3.5",
+          "total_sell_value_usdt": "515",
+          "unrealized_pnl_usdt": "212",
+          "base_market_values": {
+            "buy_value_usdt": "250",
+            "sell_value_usdt": "362.5",
+            "issues": []
+          }
+        }
+      ],
+      "scope": "asset",
+      "to_date": "2026-12-09",
+      "totals": {
+        "closing_pnl_usdt": "121",
+        "pt_fee_value_usdt": "1",
+        "roi": "0.37",
+        "total_buy_value_usdt": "900",
+        "total_fee_value_usdt": "2",
+        "total_pnl_usdt": "333",
+        "total_sell_value_usdt": "515",
+        "unrealized_pnl_usdt": "212",
+        "base_market_values": {
+          "buy_value_usdt": "250",
+          "sell_value_usdt": "362.5",
+          "issues": []
+        }
+      }
+    },
+    "meta": {
+      "data_version": "2",
+      "metric_basis": "ZENG_PERIOD_AGGREGATE",
+      "rules_version": "zeng-pnl-v2",
+      "value_basis": "QUOTE_CONVERTED",
+      "request_id": "<request_id>",
+      "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+      "allocation_policy": "FIXED_WEIGHT_V1"
+    }
+  }
+}

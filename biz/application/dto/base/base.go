@@ -8,11 +8,13 @@ import (
 )
 
 type Meta struct {
-	RequestID    string `thrift:"request_id,1" json:"request_id" form:"request_id" query:"request_id"`
-	DataVersion  string `thrift:"data_version,2" json:"data_version,omitempty" form:"data_version" query:"data_version"`
-	RulesVersion string `thrift:"rules_version,3" json:"rules_version,omitempty" form:"rules_version" query:"rules_version"`
-	MetricBasis  string `thrift:"metric_basis,4" json:"metric_basis,omitempty" form:"metric_basis" query:"metric_basis"`
-	ValueBasis   string `thrift:"value_basis,5" json:"value_basis,omitempty" form:"value_basis" query:"value_basis"`
+	RequestID        string  `thrift:"request_id,1" json:"request_id" form:"request_id" query:"request_id"`
+	DataVersion      string  `thrift:"data_version,2" json:"data_version,omitempty" form:"data_version" query:"data_version"`
+	RulesVersion     string  `thrift:"rules_version,3" json:"rules_version,omitempty" form:"rules_version" query:"rules_version"`
+	MetricBasis      string  `thrift:"metric_basis,4" json:"metric_basis,omitempty" form:"metric_basis" query:"metric_basis"`
+	ValueBasis       string  `thrift:"value_basis,5" json:"value_basis,omitempty" form:"value_basis" query:"value_basis"`
+	RulesDigest      *string `thrift:"rules_digest,6,optional" json:"rules_digest,omitempty" form:"rules_digest" query:"rules_digest"`
+	AllocationPolicy *string `thrift:"allocation_policy,7,optional" json:"allocation_policy,omitempty" form:"allocation_policy" query:"allocation_policy"`
 }
 
 func NewMeta() *Meta {
@@ -42,12 +44,40 @@ func (p *Meta) GetValueBasis() (v string) {
 	return p.ValueBasis
 }
 
+var Meta_RulesDigest_DEFAULT string
+
+func (p *Meta) GetRulesDigest() (v string) {
+	if !p.IsSetRulesDigest() {
+		return Meta_RulesDigest_DEFAULT
+	}
+	return *p.RulesDigest
+}
+
+var Meta_AllocationPolicy_DEFAULT string
+
+func (p *Meta) GetAllocationPolicy() (v string) {
+	if !p.IsSetAllocationPolicy() {
+		return Meta_AllocationPolicy_DEFAULT
+	}
+	return *p.AllocationPolicy
+}
+
 var fieldIDToName_Meta = map[int16]string{
 	1: "request_id",
 	2: "data_version",
 	3: "rules_version",
 	4: "metric_basis",
 	5: "value_basis",
+	6: "rules_digest",
+	7: "allocation_policy",
+}
+
+func (p *Meta) IsSetRulesDigest() bool {
+	return p.RulesDigest != nil
+}
+
+func (p *Meta) IsSetAllocationPolicy() bool {
+	return p.AllocationPolicy != nil
 }
 
 func (p *Meta) Read(iprot thrift.TProtocol) (err error) {
@@ -104,6 +134,22 @@ func (p *Meta) Read(iprot thrift.TProtocol) (err error) {
 		case 5:
 			if fieldTypeId == thrift.STRING {
 				if err = p.ReadField5(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		case 6:
+			if fieldTypeId == thrift.STRING {
+				if err = p.ReadField6(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		case 7:
+			if fieldTypeId == thrift.STRING {
+				if err = p.ReadField7(iprot); err != nil {
 					goto ReadFieldError
 				}
 			} else if err = iprot.Skip(fieldTypeId); err != nil {
@@ -193,6 +239,28 @@ func (p *Meta) ReadField5(iprot thrift.TProtocol) error {
 	p.ValueBasis = _field
 	return nil
 }
+func (p *Meta) ReadField6(iprot thrift.TProtocol) error {
+
+	var _field *string
+	if v, err := iprot.ReadString(); err != nil {
+		return err
+	} else {
+		_field = &v
+	}
+	p.RulesDigest = _field
+	return nil
+}
+func (p *Meta) ReadField7(iprot thrift.TProtocol) error {
+
+	var _field *string
+	if v, err := iprot.ReadString(); err != nil {
+		return err
+	} else {
+		_field = &v
+	}
+	p.AllocationPolicy = _field
+	return nil
+}
 
 func (p *Meta) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
@@ -218,6 +286,14 @@ func (p *Meta) Write(oprot thrift.TProtocol) (err error) {
 		}
 		if err = p.writeField5(oprot); err != nil {
 			fieldId = 5
+			goto WriteFieldError
+		}
+		if err = p.writeField6(oprot); err != nil {
+			fieldId = 6
+			goto WriteFieldError
+		}
+		if err = p.writeField7(oprot); err != nil {
+			fieldId = 7
 			goto WriteFieldError
 		}
 	}
@@ -321,6 +397,44 @@ WriteFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 5 begin error: ", p), err)
 WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 5 end error: ", p), err)
+}
+
+func (p *Meta) writeField6(oprot thrift.TProtocol) (err error) {
+	if p.IsSetRulesDigest() {
+		if err = oprot.WriteFieldBegin("rules_digest", thrift.STRING, 6); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := oprot.WriteString(*p.RulesDigest); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 6 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 6 end error: ", p), err)
+}
+
+func (p *Meta) writeField7(oprot thrift.TProtocol) (err error) {
+	if p.IsSetAllocationPolicy() {
+		if err = oprot.WriteFieldBegin("allocation_policy", thrift.STRING, 7); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := oprot.WriteString(*p.AllocationPolicy); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 7 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 7 end error: ", p), err)
 }
 
 func (p *Meta) String() string {

@@ -2173,6 +2173,514 @@ func (p *Summary) String() string {
 
 }
 
+// Raw execution quote amounts only; opening/transfers are not invented quote trades.
+type RawQuote struct {
+	Asset      string `thrift:"asset,1" json:"asset" form:"asset" query:"asset"`
+	BuyAmount  string `thrift:"buy_amount,2" json:"buy_amount" form:"buy_amount" query:"buy_amount"`
+	SellAmount string `thrift:"sell_amount,3" json:"sell_amount" form:"sell_amount" query:"sell_amount"`
+}
+
+func NewRawQuote() *RawQuote {
+	return &RawQuote{}
+}
+
+func (p *RawQuote) InitDefault() {
+}
+
+func (p *RawQuote) GetAsset() (v string) {
+	return p.Asset
+}
+
+func (p *RawQuote) GetBuyAmount() (v string) {
+	return p.BuyAmount
+}
+
+func (p *RawQuote) GetSellAmount() (v string) {
+	return p.SellAmount
+}
+
+var fieldIDToName_RawQuote = map[int16]string{
+	1: "asset",
+	2: "buy_amount",
+	3: "sell_amount",
+}
+
+func (p *RawQuote) Read(iprot thrift.TProtocol) (err error) {
+
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 1:
+			if fieldTypeId == thrift.STRING {
+				if err = p.ReadField1(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		case 2:
+			if fieldTypeId == thrift.STRING {
+				if err = p.ReadField2(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		case 3:
+			if fieldTypeId == thrift.STRING {
+				if err = p.ReadField3(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_RawQuote[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *RawQuote) ReadField1(iprot thrift.TProtocol) error {
+
+	var _field string
+	if v, err := iprot.ReadString(); err != nil {
+		return err
+	} else {
+		_field = v
+	}
+	p.Asset = _field
+	return nil
+}
+func (p *RawQuote) ReadField2(iprot thrift.TProtocol) error {
+
+	var _field string
+	if v, err := iprot.ReadString(); err != nil {
+		return err
+	} else {
+		_field = v
+	}
+	p.BuyAmount = _field
+	return nil
+}
+func (p *RawQuote) ReadField3(iprot thrift.TProtocol) error {
+
+	var _field string
+	if v, err := iprot.ReadString(); err != nil {
+		return err
+	} else {
+		_field = v
+	}
+	p.SellAmount = _field
+	return nil
+}
+
+func (p *RawQuote) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("RawQuote"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField1(oprot); err != nil {
+			fieldId = 1
+			goto WriteFieldError
+		}
+		if err = p.writeField2(oprot); err != nil {
+			fieldId = 2
+			goto WriteFieldError
+		}
+		if err = p.writeField3(oprot); err != nil {
+			fieldId = 3
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *RawQuote) writeField1(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("asset", thrift.STRING, 1); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := oprot.WriteString(p.Asset); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
+}
+
+func (p *RawQuote) writeField2(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("buy_amount", thrift.STRING, 2); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := oprot.WriteString(p.BuyAmount); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 2 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 2 end error: ", p), err)
+}
+
+func (p *RawQuote) writeField3(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("sell_amount", thrift.STRING, 3); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := oprot.WriteString(p.SellAmount); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 3 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 3 end error: ", p), err)
+}
+
+func (p *RawQuote) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("RawQuote(%+v)", *p)
+
+}
+
+// Object absent in v1. In v2, nullable values preserve missing market observations.
+type BaseMarketValues struct {
+	BuyValueUsdt  *string  `thrift:"buy_value_usdt,1,optional" json:"buy_value_usdt" form:"buy_value_usdt" query:"buy_value_usdt"`
+	SellValueUsdt *string  `thrift:"sell_value_usdt,2,optional" json:"sell_value_usdt" form:"sell_value_usdt" query:"sell_value_usdt"`
+	Issues        []*Issue `thrift:"issues,3,default,list<Issue>" json:"issues" form:"issues" query:"issues"`
+}
+
+func NewBaseMarketValues() *BaseMarketValues {
+	return &BaseMarketValues{}
+}
+
+func (p *BaseMarketValues) InitDefault() {
+}
+
+var BaseMarketValues_BuyValueUsdt_DEFAULT string
+
+func (p *BaseMarketValues) GetBuyValueUsdt() (v string) {
+	if !p.IsSetBuyValueUsdt() {
+		return BaseMarketValues_BuyValueUsdt_DEFAULT
+	}
+	return *p.BuyValueUsdt
+}
+
+var BaseMarketValues_SellValueUsdt_DEFAULT string
+
+func (p *BaseMarketValues) GetSellValueUsdt() (v string) {
+	if !p.IsSetSellValueUsdt() {
+		return BaseMarketValues_SellValueUsdt_DEFAULT
+	}
+	return *p.SellValueUsdt
+}
+
+func (p *BaseMarketValues) GetIssues() (v []*Issue) {
+	return p.Issues
+}
+
+var fieldIDToName_BaseMarketValues = map[int16]string{
+	1: "buy_value_usdt",
+	2: "sell_value_usdt",
+	3: "issues",
+}
+
+func (p *BaseMarketValues) IsSetBuyValueUsdt() bool {
+	return p.BuyValueUsdt != nil
+}
+
+func (p *BaseMarketValues) IsSetSellValueUsdt() bool {
+	return p.SellValueUsdt != nil
+}
+
+func (p *BaseMarketValues) Read(iprot thrift.TProtocol) (err error) {
+
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 1:
+			if fieldTypeId == thrift.STRING {
+				if err = p.ReadField1(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		case 2:
+			if fieldTypeId == thrift.STRING {
+				if err = p.ReadField2(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		case 3:
+			if fieldTypeId == thrift.LIST {
+				if err = p.ReadField3(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_BaseMarketValues[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *BaseMarketValues) ReadField1(iprot thrift.TProtocol) error {
+
+	var _field *string
+	if v, err := iprot.ReadString(); err != nil {
+		return err
+	} else {
+		_field = &v
+	}
+	p.BuyValueUsdt = _field
+	return nil
+}
+func (p *BaseMarketValues) ReadField2(iprot thrift.TProtocol) error {
+
+	var _field *string
+	if v, err := iprot.ReadString(); err != nil {
+		return err
+	} else {
+		_field = &v
+	}
+	p.SellValueUsdt = _field
+	return nil
+}
+func (p *BaseMarketValues) ReadField3(iprot thrift.TProtocol) error {
+	_, size, err := iprot.ReadListBegin()
+	if err != nil {
+		return err
+	}
+	_field := make([]*Issue, 0, size)
+	values := make([]Issue, size)
+	for i := 0; i < size; i++ {
+		_elem := &values[i]
+		_elem.InitDefault()
+
+		if err := _elem.Read(iprot); err != nil {
+			return err
+		}
+
+		_field = append(_field, _elem)
+	}
+	if err := iprot.ReadListEnd(); err != nil {
+		return err
+	}
+	p.Issues = _field
+	return nil
+}
+
+func (p *BaseMarketValues) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("BaseMarketValues"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField1(oprot); err != nil {
+			fieldId = 1
+			goto WriteFieldError
+		}
+		if err = p.writeField2(oprot); err != nil {
+			fieldId = 2
+			goto WriteFieldError
+		}
+		if err = p.writeField3(oprot); err != nil {
+			fieldId = 3
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *BaseMarketValues) writeField1(oprot thrift.TProtocol) (err error) {
+	if p.IsSetBuyValueUsdt() {
+		if err = oprot.WriteFieldBegin("buy_value_usdt", thrift.STRING, 1); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := oprot.WriteString(*p.BuyValueUsdt); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
+}
+
+func (p *BaseMarketValues) writeField2(oprot thrift.TProtocol) (err error) {
+	if p.IsSetSellValueUsdt() {
+		if err = oprot.WriteFieldBegin("sell_value_usdt", thrift.STRING, 2); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := oprot.WriteString(*p.SellValueUsdt); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 2 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 2 end error: ", p), err)
+}
+
+func (p *BaseMarketValues) writeField3(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("issues", thrift.LIST, 3); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := oprot.WriteListBegin(thrift.STRUCT, len(p.Issues)); err != nil {
+		return err
+	}
+	for _, v := range p.Issues {
+		if err := v.Write(oprot); err != nil {
+			return err
+		}
+	}
+	if err := oprot.WriteListEnd(); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 3 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 3 end error: ", p), err)
+}
+
+func (p *BaseMarketValues) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("BaseMarketValues(%+v)", *p)
+
+}
+
 type TradePNL struct {
 	Asset                *string           `thrift:"asset,1,optional" json:"asset" form:"asset" query:"asset"`
 	Symbol               *string           `thrift:"symbol,2,optional" json:"symbol" form:"symbol" query:"symbol"`
@@ -2194,6 +2702,8 @@ type TradePNL struct {
 	DilutedCostUsdt      *string           `thrift:"diluted_cost_usdt,18,optional" json:"diluted_cost_usdt" form:"diluted_cost_usdt" query:"diluted_cost_usdt"`
 	LastPriceUsdt        *string           `thrift:"last_price_usdt,19,optional" json:"last_price_usdt" form:"last_price_usdt" query:"last_price_usdt"`
 	Issues               []*Issue          `thrift:"issues,20,default,list<Issue>" json:"issues" form:"issues" query:"issues"`
+	RawQuote             *RawQuote         `thrift:"raw_quote,21,optional" json:"raw_quote,omitempty" form:"raw_quote" query:"raw_quote"`
+	BaseMarketValues     *BaseMarketValues `thrift:"base_market_values,22,optional" json:"base_market_values,omitempty" form:"base_market_values" query:"base_market_values"`
 }
 
 func NewTradePNL() *TradePNL {
@@ -2338,6 +2848,24 @@ func (p *TradePNL) GetIssues() (v []*Issue) {
 	return p.Issues
 }
 
+var TradePNL_RawQuote_DEFAULT *RawQuote
+
+func (p *TradePNL) GetRawQuote() (v *RawQuote) {
+	if !p.IsSetRawQuote() {
+		return TradePNL_RawQuote_DEFAULT
+	}
+	return p.RawQuote
+}
+
+var TradePNL_BaseMarketValues_DEFAULT *BaseMarketValues
+
+func (p *TradePNL) GetBaseMarketValues() (v *BaseMarketValues) {
+	if !p.IsSetBaseMarketValues() {
+		return TradePNL_BaseMarketValues_DEFAULT
+	}
+	return p.BaseMarketValues
+}
+
 var fieldIDToName_TradePNL = map[int16]string{
 	1:  "asset",
 	2:  "symbol",
@@ -2359,6 +2887,8 @@ var fieldIDToName_TradePNL = map[int16]string{
 	18: "diluted_cost_usdt",
 	19: "last_price_usdt",
 	20: "issues",
+	21: "raw_quote",
+	22: "base_market_values",
 }
 
 func (p *TradePNL) IsSetAsset() bool {
@@ -2403,6 +2933,14 @@ func (p *TradePNL) IsSetDilutedCostUsdt() bool {
 
 func (p *TradePNL) IsSetLastPriceUsdt() bool {
 	return p.LastPriceUsdt != nil
+}
+
+func (p *TradePNL) IsSetRawQuote() bool {
+	return p.RawQuote != nil
+}
+
+func (p *TradePNL) IsSetBaseMarketValues() bool {
+	return p.BaseMarketValues != nil
 }
 
 func (p *TradePNL) Read(iprot thrift.TProtocol) (err error) {
@@ -2579,6 +3117,22 @@ func (p *TradePNL) Read(iprot thrift.TProtocol) (err error) {
 		case 20:
 			if fieldTypeId == thrift.LIST {
 				if err = p.ReadField20(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		case 21:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField21(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		case 22:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField22(iprot); err != nil {
 					goto ReadFieldError
 				}
 			} else if err = iprot.Skip(fieldTypeId); err != nil {
@@ -2863,6 +3417,22 @@ func (p *TradePNL) ReadField20(iprot thrift.TProtocol) error {
 	p.Issues = _field
 	return nil
 }
+func (p *TradePNL) ReadField21(iprot thrift.TProtocol) error {
+	_field := NewRawQuote()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.RawQuote = _field
+	return nil
+}
+func (p *TradePNL) ReadField22(iprot thrift.TProtocol) error {
+	_field := NewBaseMarketValues()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.BaseMarketValues = _field
+	return nil
+}
 
 func (p *TradePNL) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
@@ -2948,6 +3518,14 @@ func (p *TradePNL) Write(oprot thrift.TProtocol) (err error) {
 		}
 		if err = p.writeField20(oprot); err != nil {
 			fieldId = 20
+			goto WriteFieldError
+		}
+		if err = p.writeField21(oprot); err != nil {
+			fieldId = 21
+			goto WriteFieldError
+		}
+		if err = p.writeField22(oprot); err != nil {
+			fieldId = 22
 			goto WriteFieldError
 		}
 	}
@@ -3349,6 +3927,44 @@ WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 20 end error: ", p), err)
 }
 
+func (p *TradePNL) writeField21(oprot thrift.TProtocol) (err error) {
+	if p.IsSetRawQuote() {
+		if err = oprot.WriteFieldBegin("raw_quote", thrift.STRUCT, 21); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.RawQuote.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 21 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 21 end error: ", p), err)
+}
+
+func (p *TradePNL) writeField22(oprot thrift.TProtocol) (err error) {
+	if p.IsSetBaseMarketValues() {
+		if err = oprot.WriteFieldBegin("base_market_values", thrift.STRUCT, 22); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.BaseMarketValues.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 22 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 22 end error: ", p), err)
+}
+
 func (p *TradePNL) String() string {
 	if p == nil {
 		return "<nil>"
@@ -3358,14 +3974,15 @@ func (p *TradePNL) String() string {
 }
 
 type TradeTotals struct {
-	TotalBuyValueUsdt  *string `thrift:"total_buy_value_usdt,1,optional" json:"total_buy_value_usdt" form:"total_buy_value_usdt" query:"total_buy_value_usdt"`
-	TotalSellValueUsdt string  `thrift:"total_sell_value_usdt,2" json:"total_sell_value_usdt" form:"total_sell_value_usdt" query:"total_sell_value_usdt"`
-	TotalFeeValueUsdt  string  `thrift:"total_fee_value_usdt,3" json:"total_fee_value_usdt" form:"total_fee_value_usdt" query:"total_fee_value_usdt"`
-	PtFeeValueUsdt     string  `thrift:"pt_fee_value_usdt,4" json:"pt_fee_value_usdt" form:"pt_fee_value_usdt" query:"pt_fee_value_usdt"`
-	ClosingPnlUsdt     *string `thrift:"closing_pnl_usdt,5,optional" json:"closing_pnl_usdt" form:"closing_pnl_usdt" query:"closing_pnl_usdt"`
-	UnrealizedPnlUsdt  *string `thrift:"unrealized_pnl_usdt,6,optional" json:"unrealized_pnl_usdt" form:"unrealized_pnl_usdt" query:"unrealized_pnl_usdt"`
-	TotalPnlUsdt       *string `thrift:"total_pnl_usdt,7,optional" json:"total_pnl_usdt" form:"total_pnl_usdt" query:"total_pnl_usdt"`
-	Roi                *string `thrift:"roi,8,optional" json:"roi" form:"roi" query:"roi"`
+	TotalBuyValueUsdt  *string           `thrift:"total_buy_value_usdt,1,optional" json:"total_buy_value_usdt" form:"total_buy_value_usdt" query:"total_buy_value_usdt"`
+	TotalSellValueUsdt string            `thrift:"total_sell_value_usdt,2" json:"total_sell_value_usdt" form:"total_sell_value_usdt" query:"total_sell_value_usdt"`
+	TotalFeeValueUsdt  string            `thrift:"total_fee_value_usdt,3" json:"total_fee_value_usdt" form:"total_fee_value_usdt" query:"total_fee_value_usdt"`
+	PtFeeValueUsdt     string            `thrift:"pt_fee_value_usdt,4" json:"pt_fee_value_usdt" form:"pt_fee_value_usdt" query:"pt_fee_value_usdt"`
+	ClosingPnlUsdt     *string           `thrift:"closing_pnl_usdt,5,optional" json:"closing_pnl_usdt" form:"closing_pnl_usdt" query:"closing_pnl_usdt"`
+	UnrealizedPnlUsdt  *string           `thrift:"unrealized_pnl_usdt,6,optional" json:"unrealized_pnl_usdt" form:"unrealized_pnl_usdt" query:"unrealized_pnl_usdt"`
+	TotalPnlUsdt       *string           `thrift:"total_pnl_usdt,7,optional" json:"total_pnl_usdt" form:"total_pnl_usdt" query:"total_pnl_usdt"`
+	Roi                *string           `thrift:"roi,8,optional" json:"roi" form:"roi" query:"roi"`
+	BaseMarketValues   *BaseMarketValues `thrift:"base_market_values,9,optional" json:"base_market_values,omitempty" form:"base_market_values" query:"base_market_values"`
 }
 
 func NewTradeTotals() *TradeTotals {
@@ -3432,6 +4049,15 @@ func (p *TradeTotals) GetRoi() (v string) {
 	return *p.Roi
 }
 
+var TradeTotals_BaseMarketValues_DEFAULT *BaseMarketValues
+
+func (p *TradeTotals) GetBaseMarketValues() (v *BaseMarketValues) {
+	if !p.IsSetBaseMarketValues() {
+		return TradeTotals_BaseMarketValues_DEFAULT
+	}
+	return p.BaseMarketValues
+}
+
 var fieldIDToName_TradeTotals = map[int16]string{
 	1: "total_buy_value_usdt",
 	2: "total_sell_value_usdt",
@@ -3441,6 +4067,7 @@ var fieldIDToName_TradeTotals = map[int16]string{
 	6: "unrealized_pnl_usdt",
 	7: "total_pnl_usdt",
 	8: "roi",
+	9: "base_market_values",
 }
 
 func (p *TradeTotals) IsSetTotalBuyValueUsdt() bool {
@@ -3461,6 +4088,10 @@ func (p *TradeTotals) IsSetTotalPnlUsdt() bool {
 
 func (p *TradeTotals) IsSetRoi() bool {
 	return p.Roi != nil
+}
+
+func (p *TradeTotals) IsSetBaseMarketValues() bool {
+	return p.BaseMarketValues != nil
 }
 
 func (p *TradeTotals) Read(iprot thrift.TProtocol) (err error) {
@@ -3541,6 +4172,14 @@ func (p *TradeTotals) Read(iprot thrift.TProtocol) (err error) {
 		case 8:
 			if fieldTypeId == thrift.STRING {
 				if err = p.ReadField8(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		case 9:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField9(iprot); err != nil {
 					goto ReadFieldError
 				}
 			} else if err = iprot.Skip(fieldTypeId); err != nil {
@@ -3663,6 +4302,14 @@ func (p *TradeTotals) ReadField8(iprot thrift.TProtocol) error {
 	p.Roi = _field
 	return nil
 }
+func (p *TradeTotals) ReadField9(iprot thrift.TProtocol) error {
+	_field := NewBaseMarketValues()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.BaseMarketValues = _field
+	return nil
+}
 
 func (p *TradeTotals) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
@@ -3700,6 +4347,10 @@ func (p *TradeTotals) Write(oprot thrift.TProtocol) (err error) {
 		}
 		if err = p.writeField8(oprot); err != nil {
 			fieldId = 8
+			goto WriteFieldError
+		}
+		if err = p.writeField9(oprot); err != nil {
+			fieldId = 9
 			goto WriteFieldError
 		}
 	}
@@ -3864,6 +4515,25 @@ WriteFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 8 begin error: ", p), err)
 WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 8 end error: ", p), err)
+}
+
+func (p *TradeTotals) writeField9(oprot thrift.TProtocol) (err error) {
+	if p.IsSetBaseMarketValues() {
+		if err = oprot.WriteFieldBegin("base_market_values", thrift.STRUCT, 9); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.BaseMarketValues.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 9 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 9 end error: ", p), err)
 }
 
 func (p *TradeTotals) String() string {

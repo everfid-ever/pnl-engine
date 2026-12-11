@@ -18,6 +18,7 @@ type AssetSnapshot struct {
 	State           AssetState
 }
 type AssetState struct {
+	RulesDigest   string     `json:"rules_digest,omitempty"`
 	SchemaVersion uint32     `json:"state_schema_version"`
 	RulesVersion  string     `json:"rules_version"`
 	AsOf          time.Time  `json:"as_of"`
@@ -36,25 +37,37 @@ type TradeSnapshot struct {
 	AsOf                time.Time
 	State               TradeState
 }
+
+// AllocatedFlowsState contains only cumulative OPENING/transfer statistics.
+// Period-opening holdings never enter these counters.
+type AllocatedFlowsState struct {
+	InQuantity  string `json:"cum_in_base_amount"`
+	InValue     string `json:"cum_in_value_usdt"`
+	OutQuantity string `json:"cum_out_base_amount"`
+	OutValue    string `json:"cum_out_value_usdt"`
+}
 type TradeState struct {
-	SchemaVersion   uint32            `json:"state_schema_version"`
-	RulesVersion    string            `json:"rules_version"`
-	AsOf            time.Time         `json:"as_of"`
-	BuyQuantity     string            `json:"cum_buy_base_amount"`
-	BuyQuoteAmount  string            `json:"cum_buy_quote_amount"`
-	BuyQuoteValue   string            `json:"cum_buy_quote_value_usdt"`
-	BuyBaseValue    *string           `json:"cum_buy_base_value_usdt"`
-	SellQuantity    string            `json:"cum_sell_base_amount"`
-	SellQuoteAmount string            `json:"cum_sell_quote_amount"`
-	SellQuoteValue  string            `json:"cum_sell_quote_value_usdt"`
-	SellBaseValue   *string           `json:"cum_sell_base_value_usdt"`
-	Fees            map[string]string `json:"fees_by_asset"`
-	FeeValue        string            `json:"cum_fee_value_usdt"`
-	PTFeeValue      string            `json:"cum_pt_fee_value_usdt"`
-	LastPrice       *string           `json:"last_price_usdt"`
-	MarkAt          *time.Time        `json:"mark_at"`
-	PriceStatus     string            `json:"price_status"`
-	BaseValueIssues []Issue           `json:"base_value_issues"`
+	RulesDigest      string               `json:"rules_digest,omitempty"`
+	AllocationPolicy string               `json:"allocation_policy,omitempty"`
+	AllocatedFlows   *AllocatedFlowsState `json:"allocated_flows,omitempty"`
+	SchemaVersion    uint32               `json:"state_schema_version"`
+	RulesVersion     string               `json:"rules_version"`
+	AsOf             time.Time            `json:"as_of"`
+	BuyQuantity      string               `json:"cum_buy_base_amount"`
+	BuyQuoteAmount   string               `json:"cum_buy_quote_amount"`
+	BuyQuoteValue    string               `json:"cum_buy_quote_value_usdt"`
+	BuyBaseValue     *string              `json:"cum_buy_base_value_usdt"`
+	SellQuantity     string               `json:"cum_sell_base_amount"`
+	SellQuoteAmount  string               `json:"cum_sell_quote_amount"`
+	SellQuoteValue   string               `json:"cum_sell_quote_value_usdt"`
+	SellBaseValue    *string              `json:"cum_sell_base_value_usdt"`
+	Fees             map[string]string    `json:"fees_by_asset"`
+	FeeValue         string               `json:"cum_fee_value_usdt"`
+	PTFeeValue       string               `json:"cum_pt_fee_value_usdt"`
+	LastPrice        *string              `json:"last_price_usdt"`
+	MarkAt           *time.Time           `json:"mark_at"`
+	PriceStatus      string               `json:"price_status"`
+	BaseValueIssues  []Issue              `json:"base_value_issues"`
 }
 
 func exact(d *Decimal) *string {

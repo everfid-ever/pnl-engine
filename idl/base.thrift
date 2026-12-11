@@ -6,6 +6,8 @@ struct Meta {
     3: string rules_version (go.tag = 'json:"rules_version,omitempty"'),
     4: string metric_basis (go.tag = 'json:"metric_basis,omitempty"'),
     5: string value_basis (go.tag = 'json:"value_basis,omitempty"'),
+    6: optional string rules_digest (go.tag = 'json:"rules_digest,omitempty"'),
+    7: optional string allocation_policy (go.tag = 'json:"allocation_policy,omitempty"'),
 }
 
 struct WriteData {

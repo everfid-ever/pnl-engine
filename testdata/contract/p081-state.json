@@ -1,0 +1,47 @@
+{
+  "asset": {
+    "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+    "state_schema_version": 2,
+    "rules_version": "zeng-pnl-v2",
+    "as_of": "2026-12-09T00:00:00Z",
+    "quantity": "4.5",
+    "value_usdt": "720",
+    "mark_price_usdt": "160",
+    "mark_at": "2026-12-08T23:59:00Z",
+    "cum_external_in_amount": "6",
+    "cum_external_out_amount": "1",
+    "cum_external_in_value_usdt": "650",
+    "cum_external_out_value_usdt": "140",
+    "issues": []
+  },
+  "trade": {
+    "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+    "allocation_policy": "FIXED_WEIGHT_V1",
+    "allocated_flows": {
+      "cum_in_base_amount": "1.5",
+      "cum_in_value_usdt": "160",
+      "cum_out_base_amount": "0.25",
+      "cum_out_value_usdt": "35"
+    },
+    "state_schema_version": 2,
+    "rules_version": "zeng-pnl-v2",
+    "as_of": "2026-12-09T00:00:00Z",
+    "cum_buy_base_amount": "1",
+    "cum_buy_quote_amount": "0.0065",
+    "cum_buy_quote_value_usdt": "130",
+    "cum_buy_base_value_usdt": "125",
+    "cum_sell_base_amount": "0.5",
+    "cum_sell_quote_amount": "0.00375",
+    "cum_sell_quote_value_usdt": "75",
+    "cum_sell_base_value_usdt": "72.5",
+    "fees_by_asset": {
+      "BNB": "0.01"
+    },
+    "cum_fee_value_usdt": "1",
+    "cum_pt_fee_value_usdt": "1",
+    "last_price_usdt": "160",
+    "mark_at": "2026-12-08T23:59:00Z",
+    "price_status": "COMPLETE",
+    "base_value_issues": []
+  }
+}

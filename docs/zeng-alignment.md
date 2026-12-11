@@ -75,3 +75,7 @@ v0.3替代v0.2/v0.2.1中与本基线冲突的活动契约：
 Go核心、服务、存储适配和HTTP分层可保持简洁。最终外部组件按技术方案逐步加入；替换原文技术组件时必须留下“原能力→替代实现→验证证据”的记录，不能默默删去其承担的能力。
 
 M0已实现并完成阶段检查，证据见[m0-report.md](m0-report.md)；P04用例、规范化和结果状态证据见[p04-report.md](p04-report.md)；P05的两类持久化结果/事务/恢复证据见[p05-report.md](p05-report.md)，只覆盖A05的M1部分；P06的14 REST和HTTP指标证据见[p06-report.md](p06-report.md)，覆盖A01–A04的接口部分；P07 CSV/Compose与M1后端证据见[p07-report.md](p07-report.md)。A05的增量及A06–A08及其后续系统能力未完成；D05设计已澄清，P08实现验收仍未完成；决策记录不等于作者确认或最终项目验收结果。
+
+## P08.1进度（2026-12-12）
+
+已实现D05固定权重的规则校验、digest及[增量接口契约](m2-contract.md)，实际证据见[报告](p081-report.md)。尚未执行D05分配计算或多计价币SQL发布，D05仍DESIGN_RESOLVED / IMPLEMENTATION_PENDING；A05增量及M2–M4目标保持。

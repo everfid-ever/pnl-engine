@@ -8,3 +8,5 @@
 - Controller及就绪检查统一使用无参数provider.Get()取得具体Service；Provider只在HTTP启动前Init一次，无请求级容器或聚合Services。Controller使用httpx.PostProcess；Service 直接使用生成 Req/Resp、字段注入和 Wire Set。不得新增镜像 DTO、手工生产装配图或空 Domain。
 - 金融v0.3、canonical-v1、SQL保持；HTTP v0.4采用业务/用例路径，无公共前缀，account_id只放GET query或POST body；D05设计规则已澄清，P08实现验收与M2–M4尚未完成；下一步按docs/m2-implementation-plan.md推进。
 - 前端独立，本仓库保留 API、CSV 与 Compose；不自动提交。
+
+P08.1规则/契约已落成，见docs/m2-contract.md与docs/p081-report.md；下一步P08.2。v2执行门禁、M1金融/API/SQL兼容保持，D05尚未签收。

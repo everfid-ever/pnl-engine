@@ -106,7 +106,7 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, 
 			rows.Close()
 			return corrupt("asset state")
 		}
-		if !validRow(snap, m, r.At, version, rules) || r.State.SchemaVersion != 1 || r.State.RulesVersion != rules || !r.State.AsOf.Equal(r.At) || r.State.Quantity != r.Amount {
+		if !validRow(snap, m, r.At, version, rules) || r.State.SchemaVersion != 1 || r.State.RulesDigest != "" || r.State.RulesVersion != rules || !r.State.AsOf.Equal(r.At) || r.State.Quantity != r.Amount {
 			rows.Close()
 			return corrupt("asset state metadata")
 		}
@@ -140,7 +140,7 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, 
 		if err := decode(state, &r.State); err != nil {
 			return corrupt("trade state")
 		}
-		if !validRow(snap, m, r.At, version, rules) || r.State.SchemaVersion != 1 || r.State.RulesVersion != rules || !r.State.AsOf.Equal(r.At) {
+		if !validRow(snap, m, r.At, version, rules) || r.State.SchemaVersion != 1 || r.State.RulesDigest != "" || r.State.AllocationPolicy != "" || r.State.AllocatedFlows != nil || r.State.RulesVersion != rules || !r.State.AsOf.Equal(r.At) {
 			return corrupt("trade state metadata")
 		}
 		if err := hashRow(h, "trade-v1", r); err != nil {

@@ -1534,17 +1534,263 @@ func (p *Limits) String() string {
 
 }
 
+type TradeAllocation struct {
+	Policy        string                      `thrift:"policy,1" json:"policy" form:"policy" query:"policy"`
+	WeightsByBase map[string]map[string]int64 `thrift:"weights_by_base,2" json:"weights_by_base" form:"weights_by_base" query:"weights_by_base"`
+}
+
+func NewTradeAllocation() *TradeAllocation {
+	return &TradeAllocation{}
+}
+
+func (p *TradeAllocation) InitDefault() {
+}
+
+func (p *TradeAllocation) GetPolicy() (v string) {
+	return p.Policy
+}
+
+func (p *TradeAllocation) GetWeightsByBase() (v map[string]map[string]int64) {
+	return p.WeightsByBase
+}
+
+var fieldIDToName_TradeAllocation = map[int16]string{
+	1: "policy",
+	2: "weights_by_base",
+}
+
+func (p *TradeAllocation) Read(iprot thrift.TProtocol) (err error) {
+
+	var fieldTypeId thrift.TType
+	var fieldId int16
+
+	if _, err = iprot.ReadStructBegin(); err != nil {
+		goto ReadStructBeginError
+	}
+
+	for {
+		_, fieldTypeId, fieldId, err = iprot.ReadFieldBegin()
+		if err != nil {
+			goto ReadFieldBeginError
+		}
+		if fieldTypeId == thrift.STOP {
+			break
+		}
+
+		switch fieldId {
+		case 1:
+			if fieldTypeId == thrift.STRING {
+				if err = p.ReadField1(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		case 2:
+			if fieldTypeId == thrift.MAP {
+				if err = p.ReadField2(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		default:
+			if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		}
+		if err = iprot.ReadFieldEnd(); err != nil {
+			goto ReadFieldEndError
+		}
+	}
+	if err = iprot.ReadStructEnd(); err != nil {
+		goto ReadStructEndError
+	}
+
+	return nil
+ReadStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct begin error: ", p), err)
+ReadFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
+ReadFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_TradeAllocation[fieldId]), err)
+SkipFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
+
+ReadFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read field end error", p), err)
+ReadStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
+}
+
+func (p *TradeAllocation) ReadField1(iprot thrift.TProtocol) error {
+
+	var _field string
+	if v, err := iprot.ReadString(); err != nil {
+		return err
+	} else {
+		_field = v
+	}
+	p.Policy = _field
+	return nil
+}
+func (p *TradeAllocation) ReadField2(iprot thrift.TProtocol) error {
+	_, _, size, err := iprot.ReadMapBegin()
+	if err != nil {
+		return err
+	}
+	_field := make(map[string]map[string]int64, size)
+	for i := 0; i < size; i++ {
+		var _key string
+		if v, err := iprot.ReadString(); err != nil {
+			return err
+		} else {
+			_key = v
+		}
+		_, _, size, err := iprot.ReadMapBegin()
+		if err != nil {
+			return err
+		}
+		_val := make(map[string]int64, size)
+		for i := 0; i < size; i++ {
+			var _key1 string
+			if v, err := iprot.ReadString(); err != nil {
+				return err
+			} else {
+				_key1 = v
+			}
+
+			var _val1 int64
+			if v, err := iprot.ReadI64(); err != nil {
+				return err
+			} else {
+				_val1 = v
+			}
+
+			_val[_key1] = _val1
+		}
+		if err := iprot.ReadMapEnd(); err != nil {
+			return err
+		}
+
+		_field[_key] = _val
+	}
+	if err := iprot.ReadMapEnd(); err != nil {
+		return err
+	}
+	p.WeightsByBase = _field
+	return nil
+}
+
+func (p *TradeAllocation) Write(oprot thrift.TProtocol) (err error) {
+	var fieldId int16
+	if err = oprot.WriteStructBegin("TradeAllocation"); err != nil {
+		goto WriteStructBeginError
+	}
+	if p != nil {
+		if err = p.writeField1(oprot); err != nil {
+			fieldId = 1
+			goto WriteFieldError
+		}
+		if err = p.writeField2(oprot); err != nil {
+			fieldId = 2
+			goto WriteFieldError
+		}
+	}
+	if err = oprot.WriteFieldStop(); err != nil {
+		goto WriteFieldStopError
+	}
+	if err = oprot.WriteStructEnd(); err != nil {
+		goto WriteStructEndError
+	}
+	return nil
+WriteStructBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct begin error: ", p), err)
+WriteFieldError:
+	return thrift.PrependError(fmt.Sprintf("%T write field %d error: ", p, fieldId), err)
+WriteFieldStopError:
+	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
+WriteStructEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
+}
+
+func (p *TradeAllocation) writeField1(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("policy", thrift.STRING, 1); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := oprot.WriteString(p.Policy); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
+}
+
+func (p *TradeAllocation) writeField2(oprot thrift.TProtocol) (err error) {
+	if err = oprot.WriteFieldBegin("weights_by_base", thrift.MAP, 2); err != nil {
+		goto WriteFieldBeginError
+	}
+	if err := oprot.WriteMapBegin(thrift.STRING, thrift.MAP, len(p.WeightsByBase)); err != nil {
+		return err
+	}
+	for k, v := range p.WeightsByBase {
+		if err := oprot.WriteString(k); err != nil {
+			return err
+		}
+		if err := oprot.WriteMapBegin(thrift.STRING, thrift.I64, len(v)); err != nil {
+			return err
+		}
+		for k, v := range v {
+			if err := oprot.WriteString(k); err != nil {
+				return err
+			}
+			if err := oprot.WriteI64(v); err != nil {
+				return err
+			}
+		}
+		if err := oprot.WriteMapEnd(); err != nil {
+			return err
+		}
+	}
+	if err := oprot.WriteMapEnd(); err != nil {
+		return err
+	}
+	if err = oprot.WriteFieldEnd(); err != nil {
+		goto WriteFieldEndError
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 2 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 2 end error: ", p), err)
+}
+
+func (p *TradeAllocation) String() string {
+	if p == nil {
+		return "<nil>"
+	}
+	return fmt.Sprintf("TradeAllocation(%+v)", *p)
+
+}
+
 type ConfigData struct {
-	Stage                   string        `thrift:"stage,1" json:"stage" form:"stage" query:"stage"`
-	Capabilities            *Capabilities `thrift:"capabilities,2" json:"capabilities" form:"capabilities" query:"capabilities"`
-	ValuationAsset          string        `thrift:"valuation_asset,3" json:"valuation_asset" form:"valuation_asset" query:"valuation_asset"`
-	RulesVersion            string        `thrift:"rules_version,4" json:"rules_version" form:"rules_version" query:"rules_version"`
-	RateMethod              string        `thrift:"rate_method,5" json:"rate_method" form:"rate_method" query:"rate_method"`
-	Assets                  []*AssetRule  `thrift:"assets,6,default,list<AssetRule>" json:"assets" form:"assets" query:"assets"`
-	Symbols                 []*SymbolRule `thrift:"symbols,7,default,list<SymbolRule>" json:"symbols" form:"symbols" query:"symbols"`
-	PriceMaxAgeSeconds      int64         `thrift:"price_max_age_seconds,8" json:"price_max_age_seconds" form:"price_max_age_seconds" query:"price_max_age_seconds"`
-	DailyPriceMaxAgeSeconds int64         `thrift:"daily_price_max_age_seconds,9" json:"daily_price_max_age_seconds" form:"daily_price_max_age_seconds" query:"daily_price_max_age_seconds"`
-	Limits                  *Limits       `thrift:"limits,10" json:"limits" form:"limits" query:"limits"`
+	Stage                   string           `thrift:"stage,1" json:"stage" form:"stage" query:"stage"`
+	Capabilities            *Capabilities    `thrift:"capabilities,2" json:"capabilities" form:"capabilities" query:"capabilities"`
+	ValuationAsset          string           `thrift:"valuation_asset,3" json:"valuation_asset" form:"valuation_asset" query:"valuation_asset"`
+	RulesVersion            string           `thrift:"rules_version,4" json:"rules_version" form:"rules_version" query:"rules_version"`
+	RateMethod              string           `thrift:"rate_method,5" json:"rate_method" form:"rate_method" query:"rate_method"`
+	Assets                  []*AssetRule     `thrift:"assets,6,default,list<AssetRule>" json:"assets" form:"assets" query:"assets"`
+	Symbols                 []*SymbolRule    `thrift:"symbols,7,default,list<SymbolRule>" json:"symbols" form:"symbols" query:"symbols"`
+	PriceMaxAgeSeconds      int64            `thrift:"price_max_age_seconds,8" json:"price_max_age_seconds" form:"price_max_age_seconds" query:"price_max_age_seconds"`
+	DailyPriceMaxAgeSeconds int64            `thrift:"daily_price_max_age_seconds,9" json:"daily_price_max_age_seconds" form:"daily_price_max_age_seconds" query:"daily_price_max_age_seconds"`
+	Limits                  *Limits          `thrift:"limits,10" json:"limits" form:"limits" query:"limits"`
+	RulesDigest             *string          `thrift:"rules_digest,11,optional" json:"rules_digest,omitempty" form:"rules_digest" query:"rules_digest"`
+	TradeAllocation         *TradeAllocation `thrift:"trade_allocation,12,optional" json:"trade_allocation,omitempty" form:"trade_allocation" query:"trade_allocation"`
 }
 
 func NewConfigData() *ConfigData {
@@ -1604,6 +1850,24 @@ func (p *ConfigData) GetLimits() (v *Limits) {
 	return p.Limits
 }
 
+var ConfigData_RulesDigest_DEFAULT string
+
+func (p *ConfigData) GetRulesDigest() (v string) {
+	if !p.IsSetRulesDigest() {
+		return ConfigData_RulesDigest_DEFAULT
+	}
+	return *p.RulesDigest
+}
+
+var ConfigData_TradeAllocation_DEFAULT *TradeAllocation
+
+func (p *ConfigData) GetTradeAllocation() (v *TradeAllocation) {
+	if !p.IsSetTradeAllocation() {
+		return ConfigData_TradeAllocation_DEFAULT
+	}
+	return p.TradeAllocation
+}
+
 var fieldIDToName_ConfigData = map[int16]string{
 	1:  "stage",
 	2:  "capabilities",
@@ -1615,6 +1879,8 @@ var fieldIDToName_ConfigData = map[int16]string{
 	8:  "price_max_age_seconds",
 	9:  "daily_price_max_age_seconds",
 	10: "limits",
+	11: "rules_digest",
+	12: "trade_allocation",
 }
 
 func (p *ConfigData) IsSetCapabilities() bool {
@@ -1623,6 +1889,14 @@ func (p *ConfigData) IsSetCapabilities() bool {
 
 func (p *ConfigData) IsSetLimits() bool {
 	return p.Limits != nil
+}
+
+func (p *ConfigData) IsSetRulesDigest() bool {
+	return p.RulesDigest != nil
+}
+
+func (p *ConfigData) IsSetTradeAllocation() bool {
+	return p.TradeAllocation != nil
 }
 
 func (p *ConfigData) Read(iprot thrift.TProtocol) (err error) {
@@ -1719,6 +1993,22 @@ func (p *ConfigData) Read(iprot thrift.TProtocol) (err error) {
 		case 10:
 			if fieldTypeId == thrift.STRUCT {
 				if err = p.ReadField10(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		case 11:
+			if fieldTypeId == thrift.STRING {
+				if err = p.ReadField11(iprot); err != nil {
+					goto ReadFieldError
+				}
+			} else if err = iprot.Skip(fieldTypeId); err != nil {
+				goto SkipFieldError
+			}
+		case 12:
+			if fieldTypeId == thrift.STRUCT {
+				if err = p.ReadField12(iprot); err != nil {
 					goto ReadFieldError
 				}
 			} else if err = iprot.Skip(fieldTypeId); err != nil {
@@ -1881,6 +2171,25 @@ func (p *ConfigData) ReadField10(iprot thrift.TProtocol) error {
 	p.Limits = _field
 	return nil
 }
+func (p *ConfigData) ReadField11(iprot thrift.TProtocol) error {
+
+	var _field *string
+	if v, err := iprot.ReadString(); err != nil {
+		return err
+	} else {
+		_field = &v
+	}
+	p.RulesDigest = _field
+	return nil
+}
+func (p *ConfigData) ReadField12(iprot thrift.TProtocol) error {
+	_field := NewTradeAllocation()
+	if err := _field.Read(iprot); err != nil {
+		return err
+	}
+	p.TradeAllocation = _field
+	return nil
+}
 
 func (p *ConfigData) Write(oprot thrift.TProtocol) (err error) {
 	var fieldId int16
@@ -1926,6 +2235,14 @@ func (p *ConfigData) Write(oprot thrift.TProtocol) (err error) {
 		}
 		if err = p.writeField10(oprot); err != nil {
 			fieldId = 10
+			goto WriteFieldError
+		}
+		if err = p.writeField11(oprot); err != nil {
+			fieldId = 11
+			goto WriteFieldError
+		}
+		if err = p.writeField12(oprot); err != nil {
+			fieldId = 12
 			goto WriteFieldError
 		}
 	}
@@ -2130,6 +2447,44 @@ WriteFieldBeginError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 10 begin error: ", p), err)
 WriteFieldEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write field 10 end error: ", p), err)
+}
+
+func (p *ConfigData) writeField11(oprot thrift.TProtocol) (err error) {
+	if p.IsSetRulesDigest() {
+		if err = oprot.WriteFieldBegin("rules_digest", thrift.STRING, 11); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := oprot.WriteString(*p.RulesDigest); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 11 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 11 end error: ", p), err)
+}
+
+func (p *ConfigData) writeField12(oprot thrift.TProtocol) (err error) {
+	if p.IsSetTradeAllocation() {
+		if err = oprot.WriteFieldBegin("trade_allocation", thrift.STRUCT, 12); err != nil {
+			goto WriteFieldBeginError
+		}
+		if err := p.TradeAllocation.Write(oprot); err != nil {
+			return err
+		}
+		if err = oprot.WriteFieldEnd(); err != nil {
+			goto WriteFieldEndError
+		}
+	}
+	return nil
+WriteFieldBeginError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 12 begin error: ", p), err)
+WriteFieldEndError:
+	return thrift.PrependError(fmt.Sprintf("%T write field 12 end error: ", p), err)
 }
 
 func (p *ConfigData) String() string {

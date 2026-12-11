@@ -39,6 +39,11 @@ struct Limits {
     9: i32 projection_rows_per_account (go.tag = 'json:"projection_rows_per_account"'),
 }
 
+struct TradeAllocation {
+    1: string policy (go.tag = 'json:"policy"'),
+    2: map<string, map<string, i64>> weights_by_base (go.tag = 'json:"weights_by_base"'),
+}
+
 struct ConfigData {
     1: string stage (go.tag = 'json:"stage"'),
     2: Capabilities capabilities (go.tag = 'json:"capabilities"'),
@@ -50,6 +55,8 @@ struct ConfigData {
     8: i64 price_max_age_seconds (go.tag = 'json:"price_max_age_seconds"'),
     9: i64 daily_price_max_age_seconds (go.tag = 'json:"daily_price_max_age_seconds"'),
     10: Limits limits (go.tag = 'json:"limits"'),
+    11: optional string rules_digest (go.tag = 'json:"rules_digest,omitempty"'),
+    12: optional TradeAllocation trade_allocation (go.tag = 'json:"trade_allocation,omitempty"'),
 }
 
 struct GetConfigReq {

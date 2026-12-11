@@ -1,0 +1,48 @@
+{
+  "rules_version": "zeng-pnl-v2",
+  "assets": {
+    "USDT": {
+      "quantity_scale": 18
+    },
+    "BTC": {
+      "quantity_scale": 8
+    },
+    "ETH": {
+      "quantity_scale": 8
+    },
+    "BNB": {
+      "quantity_scale": 8
+    }
+  },
+  "symbols": {
+    "BTC-USDT": {
+      "base": "BTC",
+      "quote": "USDT",
+      "price_scale": 8,
+      "settlement_scale": 8
+    },
+    "ETH-USDT": {
+      "base": "ETH",
+      "quote": "USDT",
+      "price_scale": 8,
+      "settlement_scale": 8
+    },
+    "ETH-BTC": {
+      "base": "ETH",
+      "quote": "BTC",
+      "price_scale": 8,
+      "settlement_scale": 8
+    }
+  },
+  "price_max_age_seconds": 300,
+  "daily_price_max_age_seconds": 900,
+  "trade_allocation": {
+    "policy": "FIXED_WEIGHT_V1",
+    "weights_by_base": {
+      "ETH": {
+        "ETH-USDT": 3,
+        "ETH-BTC": 1
+      }
+    }
+  }
+}

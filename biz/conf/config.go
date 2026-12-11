@@ -1,6 +1,7 @@
 package conf
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -60,11 +61,37 @@ func Load(getenv func(string) string) (Config, error) {
 	if err != nil || len(b) > 1<<20 {
 		return c, fmt.Errorf("rules file exceeds 1 MiB or cannot be read")
 	}
-	if err := jsonstrict.Decode(b, &c.Rules); err != nil {
-		return c, fmt.Errorf("invalid rules JSON")
+	c.Rules, err = ParseRules(b)
+	if err != nil {
+		return c, fmt.Errorf("invalid rules JSON or calculation rules")
 	}
 	if _, err := pnl.New(c.Rules); err != nil {
+		if errors.Is(err, pnl.ErrRulesNotImplemented) {
+			return c, fmt.Errorf("configured calculation rules are not enabled in this build")
+		}
 		return c, fmt.Errorf("invalid calculation rules")
 	}
 	return c, nil
+}
+
+// ParseRules validates the rules contract without enabling a calculator or I/O.
+// File-size limits remain the responsibility of the file-reading entry point.
+func ParseRules(b []byte) (pnl.Rules, error) {
+	var r pnl.Rules
+	if err := jsonstrict.Decode(b, &r); err != nil {
+		return r, err
+	}
+	fields, err := jsonstrict.Object(b, []string{"rules_version", "assets", "symbols", "price_max_age_seconds", "daily_price_max_age_seconds", "trade_allocation"}, nil)
+	if err != nil {
+		return r, err
+	}
+	if allocation, ok := fields["trade_allocation"]; ok {
+		if _, err = jsonstrict.Object(allocation, []string{"policy", "weights_by_base"}, []string{"policy", "weights_by_base"}); err != nil {
+			return r, err
+		}
+	}
+	if err = pnl.ValidateRules(r); err != nil {
+		return pnl.Rules{}, err
+	}
+	return r, nil
 }

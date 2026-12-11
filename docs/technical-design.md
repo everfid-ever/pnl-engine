@@ -1,6 +1,6 @@
 # pnl-engine 技术方案
 
-版本：v0.4（技术设计） · 日期：2026-12-11 · 状态：M1运行实现不变；D05设计已澄清；M2–M4待实施
+版本：v0.4（技术设计） · 日期：2026-12-11 · 状态：M1运行实现不变；D05设计已澄清；P08.1规则/契约完成，M2后续及M3–M4待实施
 
 ## 1. 目标与阶段
 
@@ -201,3 +201,9 @@ CSV在biz/adaptor/csvimport维护有界流式读取、物理行号和HTTP批次�
 前端按D10独立实现和部署，后端无web包、Go embed静态壳或SPA fallback。API继续提供完整财务字符串/null、版本和实际时间边界，供外部客户端一致取数。capabilities.web=false表示不托管页面；独立前端设计见[frontend-design.md](frontend-design.md)。开发代理/生产网关按/account/、/config/、/event/、/valuation_price/、/analysis/、/notification/转发到Go，当前不为拆分预先增加CORS/BFF/用户系统。
 
 Dockerfile仅生成非root的三个Go命令；Compose使用独立MySQL数据卷、数据库健康依赖、一次性migrate和应用HTTP就绪检查。scripts/init_env.py以0600且不覆盖已有.env生成本地凭据；环境文件不进入镜像。全新后端Compose和M1性能证据见[P07报告](p07-report.md)。这不是M3消息链路或M4部署方案的替代。
+
+## P08.1落地边界
+
+2026-12-12：[规则与接口契约](m2-contract.md)已落实。规则校验/规范化/digest在biz/domain/pnl，严格JSON在biz/conf，Service仅组装生成配置DTO；IDL仍按原业务拆分，未新增Provider、空Domain或平行计算器。pnl.New在验证后阻断未实现分配策略，HTTP启动/replay/rebuild复用这一门禁。
+
+schema2只是现有精确状态类型的增量形状；SQL迁移及schema1写入不变，M1拒绝v2状态。CheckRulesIdentity目前是纯校验，跨重启规则内容绑定待P08.3的002迁移。测试结果见[P08.1报告](p081-report.md)。

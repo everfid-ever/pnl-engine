@@ -15,7 +15,6 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/biz/conf"
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
-	"github.com/everfid-ever/pnl-engine/pkg/jsonstrict"
 	"github.com/everfid-ever/pnl-engine/provider"
 )
 
@@ -59,10 +58,14 @@ func run(ctx context.Context, args []string, out, stderr io.Writer, getenv func(
 		if err != nil || len(b) > 1<<20 {
 			return fmt.Errorf("rules file exceeds 1 MiB or cannot be read")
 		}
-		if err := jsonstrict.Decode(b, &rules); err != nil {
-			return fmt.Errorf("invalid rules JSON")
+		rules, err = conf.ParseRules(b)
+		if err != nil {
+			return fmt.Errorf("invalid rules JSON or calculation rules")
 		}
 		if _, err := pnl.New(rules); err != nil {
+			if errors.Is(err, pnl.ErrRulesNotImplemented) {
+				return err
+			}
 			return fmt.Errorf("invalid calculation rules")
 		}
 	}

@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"syscall"
 
+	"github.com/everfid-ever/pnl-engine/biz/conf"
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/provider"
 )
@@ -75,8 +76,9 @@ func runContext(ctx context.Context, args []string, stdout, stderr io.Writer) er
 			return err
 		}
 		rules = pnl.Rules{}
-		if err := decodeStrict(b, &rules); err != nil {
-			return err
+		rules, err = conf.ParseRules(b)
+		if err != nil {
+			return fmt.Errorf("invalid rules JSON or calculation rules")
 		}
 	}
 	engine, err := provider.NewOfflineService(rules)
