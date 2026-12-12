@@ -1,0 +1,141 @@
+{
+  "results": [
+    {
+      "execution": [
+        {
+          "affected_at": "2026-12-08T10:08:18Z",
+          "replay_from": "2026-12-08T00:00:00Z",
+          "deleted_asset_rows": 4,
+          "deleted_trade_rows": 3,
+          "deleted_checkpoints": 1,
+          "mode": "tail_replay",
+          "event_identity_rows": 2,
+          "price_identity_rows": 0,
+          "event_rows": 999,
+          "price_rows": 21,
+          "checkpoint_rows": 5,
+          "applied_events": 999,
+          "recomputed_boundaries": 1,
+          "written_asset_rows": 4,
+          "written_trade_rows": 3
+        },
+        {
+          "affected_at": "2026-12-08T10:08:18Z",
+          "replay_from": "2026-12-08T00:00:00Z",
+          "deleted_asset_rows": 4,
+          "deleted_trade_rows": 3,
+          "deleted_checkpoints": 1,
+          "mode": "tail_replay",
+          "event_identity_rows": 2,
+          "price_identity_rows": 0,
+          "event_rows": 999,
+          "price_rows": 21,
+          "checkpoint_rows": 5,
+          "applied_events": 999,
+          "recomputed_boundaries": 1,
+          "written_asset_rows": 4,
+          "written_trade_rows": 3
+        },
+        {
+          "affected_at": "2026-12-08T10:08:18Z",
+          "replay_from": "2026-12-08T00:00:00Z",
+          "deleted_asset_rows": 4,
+          "deleted_trade_rows": 3,
+          "deleted_checkpoints": 1,
+          "mode": "tail_replay",
+          "event_identity_rows": 2,
+          "price_identity_rows": 0,
+          "event_rows": 999,
+          "price_rows": 21,
+          "checkpoint_rows": 5,
+          "applied_events": 999,
+          "recomputed_boundaries": 1,
+          "written_asset_rows": 4,
+          "written_trade_rows": 3
+        }
+      ],
+      "full_state_reference_match": true,
+      "history_days": 1,
+      "history_physical_events": 1000,
+      "independent_pnl_after_third_revision": "3996",
+      "measurements": 3,
+      "median_budget_ms": 2000,
+      "median_ms": 20.881,
+      "operation_ms": [
+        20.693,
+        20.881,
+        21.22
+      ],
+      "process_peak_rss_bytes": 78708736
+    },
+    {
+      "execution": [
+        {
+          "affected_at": "2026-12-08T11:23:18Z",
+          "replay_from": "2026-12-08T00:00:00Z",
+          "deleted_asset_rows": 4,
+          "deleted_trade_rows": 3,
+          "deleted_checkpoints": 1,
+          "mode": "tail_replay",
+          "event_identity_rows": 2,
+          "price_identity_rows": 0,
+          "event_rows": 9999,
+          "price_rows": 111,
+          "checkpoint_rows": 5,
+          "applied_events": 9999,
+          "recomputed_boundaries": 1,
+          "written_asset_rows": 4,
+          "written_trade_rows": 3
+        },
+        {
+          "affected_at": "2026-12-08T11:23:18Z",
+          "replay_from": "2026-12-08T00:00:00Z",
+          "deleted_asset_rows": 4,
+          "deleted_trade_rows": 3,
+          "deleted_checkpoints": 1,
+          "mode": "tail_replay",
+          "event_identity_rows": 2,
+          "price_identity_rows": 0,
+          "event_rows": 9999,
+          "price_rows": 111,
+          "checkpoint_rows": 5,
+          "applied_events": 9999,
+          "recomputed_boundaries": 1,
+          "written_asset_rows": 4,
+          "written_trade_rows": 3
+        },
+        {
+          "affected_at": "2026-12-08T11:23:18Z",
+          "replay_from": "2026-12-08T00:00:00Z",
+          "deleted_asset_rows": 4,
+          "deleted_trade_rows": 3,
+          "deleted_checkpoints": 1,
+          "mode": "tail_replay",
+          "event_identity_rows": 2,
+          "price_identity_rows": 0,
+          "event_rows": 9999,
+          "price_rows": 111,
+          "checkpoint_rows": 5,
+          "applied_events": 9999,
+          "recomputed_boundaries": 1,
+          "written_asset_rows": 4,
+          "written_trade_rows": 3
+        }
+      ],
+      "full_state_reference_match": true,
+      "history_days": 1,
+      "history_physical_events": 10000,
+      "independent_pnl_after_third_revision": "39996",
+      "measurements": 3,
+      "median_budget_ms": 5000,
+      "median_ms": 86.491,
+      "operation_ms": [
+        86.491,
+        86.208,
+        97.394
+      ],
+      "process_peak_rss_bytes": 78839808
+    }
+  ],
+  "scope": "real TCP HTTP + MySQL; unchanged original one-day physical workload, three middle-event revisions; 20k test-only limit permits revisions above production 10k guard; ten-day retained prefix is verified separately"
+}

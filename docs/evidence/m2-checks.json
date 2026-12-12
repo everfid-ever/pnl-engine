@@ -1,0 +1,109 @@
+{
+  "base_commit": "fd0bb3a",
+  "date": "2026-12-12",
+  "timezone": "Asia/Kuala_Lumpur",
+  "source": "actual /Users/everfid/pnl-engine",
+  "native": [
+    {
+      "check": "update",
+      "exit_code": 0,
+      "seconds": 0.167
+    },
+    {
+      "check": "wire",
+      "exit_code": 0,
+      "seconds": 0.635
+    },
+    {
+      "check": "check-generated",
+      "exit_code": 0,
+      "seconds": 0.118
+    },
+    {
+      "check": "race",
+      "exit_code": 0,
+      "seconds": 8.394
+    },
+    {
+      "check": "vet",
+      "exit_code": 0,
+      "seconds": 0.553
+    },
+    {
+      "check": "build",
+      "exit_code": 0,
+      "seconds": 0.874
+    }
+  ],
+  "actual_repository": [
+    {
+      "check": "native",
+      "exit_code": 0,
+      "seconds": 10.768
+    },
+    {
+      "check": "integration",
+      "exit_code": 0,
+      "seconds": 41.949
+    },
+    {
+      "check": "performance",
+      "exit_code": 0,
+      "seconds": 43.769
+    },
+    {
+      "check": "history-sql-performance",
+      "exit_code": 0,
+      "seconds": 9.571
+    }
+  ],
+  "fresh_standard_dockerfile_compose_m1": true,
+  "compose": [
+    {
+      "check": "v2",
+      "exit_code": 0,
+      "seconds": 2.706
+    },
+    {
+      "check": "recovery",
+      "exit_code": 0,
+      "seconds": 5.692
+    },
+    {
+      "check": "append",
+      "exit_code": 0,
+      "seconds": 5.676
+    },
+    {
+      "check": "history",
+      "exit_code": 0,
+      "seconds": 6.162
+    },
+    {
+      "check": "sparse",
+      "exit_code": 0,
+      "seconds": 5.069
+    }
+  ],
+  "cleanup": {
+    "task_resources_removed": true,
+    "compose_project": "pnl-m2-audit-compose-20261212",
+    "compose_containers_remaining": 0,
+    "compose_volumes_remaining": 0,
+    "dedicated_mysql_container_removed": true,
+    "scope": "Only resources created for this audit; temporary per-test databases removed by test cleanup; user services were not modified"
+  },
+  "go": "go1.25.5",
+  "os": "darwin",
+  "arch": "arm64",
+  "mysql": "8.4.7",
+  "hertz": "0.9.7",
+  "thriftgo": "0.4.3",
+  "wire": "0.7.0",
+  "incremental_capability": {
+    "M1": false,
+    "v2_range_write_repository": true,
+    "v2_full_replay_only_repository": false
+  },
+  "scope": "local M2 backend acceptance, not frontend/M3/M4/final project or production concurrent SLO"
+}

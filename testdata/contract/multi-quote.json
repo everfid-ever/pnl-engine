@@ -57,7 +57,7 @@
             "capabilities": {
               "clickhouse": false,
               "csv": true,
-              "incremental": false,
+              "incremental": true,
               "kafka": false,
               "multi_quote": true,
               "redis": false,

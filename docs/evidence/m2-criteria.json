@@ -1,0 +1,408 @@
+{
+  "base_commit": "fd0bb3a",
+  "date": "2026-12-12",
+  "timezone": "Asia/Kuala_Lumpur",
+  "definition": "PASS is explicitly scoped to M2/local backend; NOT_RUN entries remain required for frontend/M3/M4 final acceptance and are not counted as passes",
+  "criteria": [
+    {
+      "id": "Z01",
+      "criterion": "来源追踪与文档一致性（M0–M4）",
+      "m2_status": "PASS",
+      "scope": "M2范围",
+      "conclusion": "R/A/D来源、金融版本、接口与实现映射；A06–A08继续保留后续目标",
+      "evidence_or_code": "docs/zeng-alignment.md",
+      "representative_test": "",
+      "scope_does_not_close_later_stage": true
+    },
+    {
+      "id": "Z02",
+      "criterion": "周期聚合与买卖交错（M0）",
+      "m2_status": "PASS",
+      "scope": "继承M0/M1",
+      "conclusion": "周期聚合及买卖交错独立预期保持",
+      "evidence_or_code": "biz/domain/pnl/analyze_test.go",
+      "representative_test": "TestTradeAggregateGoldenCases",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z03",
+      "criterion": "费用归属与不重复扣减（M0）",
+      "m2_status": "PASS",
+      "scope": "继承并扩展",
+      "conclusion": "费用不资本化、独立扣除一次，PT为子集",
+      "evidence_or_code": "biz/domain/pnl/multi_quote_test.go",
+      "representative_test": "TestMultiQuoteHistoricalDependencies",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z04",
+      "criterion": "转入和转出进入交易统计（M0）",
+      "m2_status": "PASS",
+      "scope": "继承并扩展",
+      "conclusion": "充提统计与市值流量独立，撤必需价拒绝",
+      "evidence_or_code": "biz/infra/mapper/mysql/tail_integration_test.go",
+      "representative_test": "TestHistoricalTailRequiredPriceAndBalanceErrorsAreAtomic",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z05",
+      "criterion": "期初成本与资产市值分开（M0）",
+      "m2_status": "PASS",
+      "scope": "继承并扩展",
+      "conclusion": "OPENING申报价值与账户外部市值不同",
+      "evidence_or_code": "biz/domain/pnl/multi_quote_test.go",
+      "representative_test": "TestMultiQuoteRevisionsAndBoundaries",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z06",
+      "criterion": "区间只有卖出时承接期初（M0）",
+      "m2_status": "PASS",
+      "scope": "继承并扩展",
+      "conclusion": "按查询期初持仓/估值分配，过滤不重分配",
+      "evidence_or_code": "biz/domain/pnl/multi_quote_test.go",
+      "representative_test": "TestD05AllocationExamples",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z07",
+      "criterion": "单资产变化与账户汇总（M0）",
+      "m2_status": "PASS",
+      "scope": "继承M1",
+      "conclusion": "单资产不扣J，账户汇总符合固定G",
+      "evidence_or_code": "tests/integration/m1_contract_test.go",
+      "representative_test": "TestM1APIContractsMySQL",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z08",
+      "criterion": "每日/期间金额与无交易日（M0）",
+      "m2_status": "PASS",
+      "scope": "M2扩展",
+      "conclusion": "无交易日完整输出，稀疏状态不省略查询日",
+      "evidence_or_code": "tests/integration/sparse_integration_test.go",
+      "representative_test": "TestSparseCSVHTTPDailyValuationAndGapLinkContract",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z09",
+      "criterion": "日收益率与复合累计（M0）",
+      "m2_status": "PASS",
+      "scope": "M2扩展",
+      "conclusion": "原日链接公式；缺价后不自动修复同窗口累计率",
+      "evidence_or_code": "biz/domain/pnl/sparse_test.go",
+      "representative_test": "TestSparseDailyFillRevaluesEveryBoundaryAndPreservesUnknownLinks",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z10",
+      "criterion": "零分母与未知的区别（M0）",
+      "m2_status": "PASS",
+      "scope": "继承并扩展",
+      "conclusion": "0与null、零分母与缺价分别保持",
+      "evidence_or_code": "biz/domain/pnl/analyze_test.go",
+      "representative_test": "TestOpeningTransfersAndZeroCost",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z11",
+      "criterion": "ROI与摊薄成本（M0）",
+      "m2_status": "PASS",
+      "scope": "继承并扩展",
+      "conclusion": "ROI/摊薄/统计holding及先币对后资产聚合",
+      "evidence_or_code": "biz/domain/pnl/multi_quote_test.go",
+      "representative_test": "TestMultiQuoteD05CompleteAccount",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z12",
+      "criterion": "BTC同期基准（M1）",
+      "m2_status": "PASS",
+      "scope": "继承并扩展",
+      "conclusion": "BTC独立基准，缺价原因完整",
+      "evidence_or_code": "tests/integration/sparse_integration_test.go",
+      "representative_test": "TestSparseCSVHTTPDailyValuationAndGapLinkContract",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z13",
+      "criterion": "资产占比（M1）",
+      "m2_status": "PASS",
+      "scope": "继承并扩展",
+      "conclusion": "实际数量/估值/占比与完整参考一致",
+      "evidence_or_code": "tests/integration/multi_quote_persistence_test.go",
+      "representative_test": "TestMultiQuoteHTTPMySQLContractsAndCSV",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z14",
+      "criterion": "多计价币与归集（本地后端自动验收PASS）",
+      "m2_status": "PASS",
+      "scope": "M2核心",
+      "conclusion": "固定权重守恒、最小单位、原币/换算/诊断、过滤与归集",
+      "evidence_or_code": "biz/domain/pnl/multi_quote_test.go",
+      "representative_test": "TestD05AllocationExamples",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z15",
+      "criterion": "多币种费用与PT子集（M1/M2）",
+      "m2_status": "PASS",
+      "scope": "M2核心",
+      "conclusion": "base/quote/第三币费用、PT、余额与独立估值",
+      "evidence_or_code": "biz/domain/pnl/multi_quote_test.go",
+      "representative_test": "TestMixedCurrencyWalletConservation",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z16",
+      "criterion": "顺序和UTC边界（M0/M1）",
+      "m2_status": "PASS",
+      "scope": "M2扩展",
+      "conclusion": "UTC微秒、半开事件、<=价格及300/900s多1us边界",
+      "evidence_or_code": "biz/domain/pnl/sparse_test.go",
+      "representative_test": "TestM2AuditSparsePriceAgesAtOneMicrosecondResolution",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z17",
+      "criterion": "缺价、零仓与期间比率（M0/M1）",
+      "m2_status": "PASS",
+      "scope": "M2核心",
+      "conclusion": "已知数量、0仓、陈旧价、缺价链接及新窗口重算",
+      "evidence_or_code": "biz/domain/pnl/sparse_test.go",
+      "representative_test": "TestSparseDailyFillRevaluesEveryBoundaryAndPreservesUnknownLinks",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z18",
+      "criterion": "修订与撤销（M1）",
+      "m2_status": "PASS",
+      "scope": "M2扩展",
+      "conclusion": "最高修订后排除VOID，移动/重新生效及价格撤销",
+      "evidence_or_code": "biz/infra/mapper/mysql/m2_audit_integration_test.go",
+      "representative_test": "TestM2AuditSparseStateRoundTripMatchesReferenceAfterMixedCorrections",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z19",
+      "criterion": "规范化与幂等（M1）",
+      "m2_status": "PASS",
+      "scope": "M2扩展",
+      "conclusion": "原canonical、幂等/版本、重复不修复不采用",
+      "evidence_or_code": "biz/infra/mapper/mysql/sparse_integration_test.go",
+      "representative_test": "TestSparseAdoptionKeepsDenseCompatibilityAndRequiresPublication",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z20",
+      "criterion": "真实事务与未知提交结果（M1）",
+      "m2_status": "PASS",
+      "scope": "M2扩展",
+      "conclusion": "事务、各写边界失败、取消、未知提交重试保持原子性",
+      "evidence_or_code": "biz/infra/mapper/mysql/tail_integration_test.go",
+      "representative_test": "TestHistoricalTailDeletionPublicationAndCancellationRollBack",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z21",
+      "criterion": "并发修订与账户隔离（M1/M4）",
+      "m2_status": "PASS",
+      "scope": "M2单进程/真实SQL",
+      "conclusion": "并发修订与账户锁/隔离；跨实例部分M4另验",
+      "evidence_or_code": "biz/infra/mapper/mysql/tail_integration_test.go",
+      "representative_test": "TestHistoricalTailSerializesWithAppendAndRetriesUnknownCommit",
+      "scope_does_not_close_later_stage": true
+    },
+    {
+      "id": "Z22",
+      "criterion": "快照、规则与分页（M1）",
+      "m2_status": "PASS",
+      "scope": "M2扩展",
+      "conclusion": "读v2暂停、历史提交v3后仍读v2，下次v3；规则/分页保留",
+      "evidence_or_code": "biz/infra/mapper/mysql/m2_audit_integration_test.go",
+      "representative_test": "TestM2AuditSparseQueryKeepsOneVersionAcrossConcurrentHistoricalCommit",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z23",
+      "criterion": "配置与保护限额（M1/M4）",
+      "m2_status": "PASS",
+      "scope": "M2保护配置",
+      "conclusion": "默认保护值/物理修订/投影/检查点预算保持；最终规模M4另验",
+      "evidence_or_code": "biz/domain/portfolio/service_test.go",
+      "representative_test": "TestRecordAndProjectionLimitsAllowPureRetries",
+      "scope_does_not_close_later_stage": true
+    },
+    {
+      "id": "Z24",
+      "criterion": "严格JSON、数值与错误（M1）",
+      "m2_status": "PASS",
+      "scope": "M2兼容",
+      "conclusion": "严格JSON、金额字符串/精度/错误、Decimal80及显示边界",
+      "evidence_or_code": "biz/domain/portfolio/canonical_test.go",
+      "representative_test": "TestCanonicalV1IndependentBytesAndHashes",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z25",
+      "criterion": "查询完整契约（M1）",
+      "m2_status": "PASS",
+      "scope": "M2兼容",
+      "conclusion": "14REST、未启用stream、默认/显式窗口与完整JSON",
+      "evidence_or_code": "tests/integration/multi_quote_persistence_test.go",
+      "representative_test": "TestMultiQuoteHTTPMySQLContractsAndCSV",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z26",
+      "criterion": "CSV重跑与物理行号（M1）",
+      "m2_status": "PASS",
+      "scope": "M2兼容",
+      "conclusion": "真实CSV经REST，行号/批次/重试/失败原子性保持",
+      "evidence_or_code": "tests/integration/csv_integration_test.go",
+      "representative_test": "TestCSVRealHTTPRetryCorrectionAndBatchFailure",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z27",
+      "criterion": "独立前端完整指标与版本契约（M1/M3，跨仓库）",
+      "m2_status": "NOT_RUN",
+      "scope": "跨仓库页面",
+      "conclusion": "后端JSON/版本契约已验；独立前端展示及联调不在M2验收内",
+      "evidence_or_code": "docs/frontend-design.md",
+      "representative_test": "",
+      "scope_does_not_close_later_stage": true
+    },
+    {
+      "id": "Z28",
+      "criterion": "启动、认证与就绪（M1/M3）",
+      "m2_status": "PASS",
+      "scope": "M2启动部分",
+      "conclusion": "全新Compose/认证/就绪/缺价与规则切换；M3依赖另验",
+      "evidence_or_code": "docs/evidence/m2-compose-m1.json",
+      "representative_test": "",
+      "scope_does_not_close_later_stage": true
+    },
+    {
+      "id": "Z29",
+      "criterion": "两类结果与精度（M1）",
+      "m2_status": "PASS",
+      "scope": "M2扩展",
+      "conclusion": "schema2、80位SQL状态、重建/重启及两类结果",
+      "evidence_or_code": "biz/infra/mapper/mysql/append_integration_test.go",
+      "representative_test": "TestExactAllocatedFlowsSurviveAppendAndHistoricalSQLContinuation",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z30",
+      "criterion": "增量与稀疏状态（M2）",
+      "m2_status": "PASS",
+      "scope": "M2核心",
+      "conclusion": "真实范围写、可信恢复、稀疏状态、最近数量与每日估值；查询全量摘要边界明确",
+      "evidence_or_code": "tests/integration/sparse_performance_test.go",
+      "representative_test": "TestSparseQuietYearPerformance",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z31",
+      "criterion": "历史更正影响尾部（M2）",
+      "m2_status": "PASS",
+      "scope": "M2核心",
+      "conclusion": "历史日期/币对/费币/VOID/行情修订撤回，原子尾部替换与参考一致",
+      "evidence_or_code": "biz/infra/mapper/mysql/tail_integration_test.go",
+      "representative_test": "TestHistoricalTailRevisionsMatchIndependentFinancialAndFullReference",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z32",
+      "criterion": "Kafka重复、顺序和恢复（M3）",
+      "m2_status": "NOT_RUN",
+      "scope": "M3",
+      "conclusion": "Kafka提交/重复/分区消费尚未实现，保持目标",
+      "evidence_or_code": "docs/m2-implementation-plan.md",
+      "representative_test": "",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z33",
+      "criterion": "WebSocket提交后通知（M3）",
+      "m2_status": "NOT_RUN",
+      "scope": "M3",
+      "conclusion": "WS提交后通知和断线恢复尚未实现，保持目标",
+      "evidence_or_code": "docs/m2-implementation-plan.md",
+      "representative_test": "",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z34",
+      "criterion": "Redis/ClickHouse一致与降级（M3）",
+      "m2_status": "NOT_RUN",
+      "scope": "M3",
+      "conclusion": "Redis/ClickHouse一致/降级未实现，保持目标",
+      "evidence_or_code": "docs/m2-implementation-plan.md",
+      "representative_test": "",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z35",
+      "criterion": "历史批处理与实时核对（M3）",
+      "m2_status": "NOT_RUN",
+      "scope": "M3",
+      "conclusion": "历史作业/调度/实时核对未实现，保持目标",
+      "evidence_or_code": "docs/m2-implementation-plan.md",
+      "representative_test": "",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z36",
+      "criterion": "多实例与负载均衡（M4）",
+      "m2_status": "NOT_RUN",
+      "scope": "M4",
+      "conclusion": "至少两个Go实例/共享发布/网关未验，保持目标",
+      "evidence_or_code": "docs/acceptance-criteria.md",
+      "representative_test": "",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z37",
+      "criterion": "多来源适配（M4）",
+      "m2_status": "NOT_RUN",
+      "scope": "M4",
+      "conclusion": "多来源映射、身份归并策略未验，保持目标",
+      "evidence_or_code": "docs/acceptance-criteria.md",
+      "representative_test": "",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z38",
+      "criterion": "可观测性与故障诊断（M4）",
+      "m2_status": "NOT_RUN",
+      "scope": "M4",
+      "conclusion": "最终运行指标和故障演练未验，保持目标",
+      "evidence_or_code": "docs/acceptance-criteria.md",
+      "representative_test": "",
+      "scope_does_not_close_later_stage": false
+    },
+    {
+      "id": "Z39",
+      "criterion": "性能和正确性（M1/M4）",
+      "m2_status": "PASS",
+      "scope": "M2本地负载",
+      "conclusion": "1k/10k、追加/历史更正、365日稀疏查询预算；最终吞吐并发M4另验",
+      "evidence_or_code": "docs/evidence/m2-performance-sparse.json",
+      "representative_test": "",
+      "scope_does_not_close_later_stage": true
+    },
+    {
+      "id": "Z40",
+      "criterion": "新环境、重启与备份恢复（M4）",
+      "m2_status": "NOT_RUN",
+      "scope": "M4完整备份恢复",
+      "conclusion": "本轮已验全新Compose/进程及MySQL重启/重建；完整冷备异库恢复等最终步骤仍待M4",
+      "evidence_or_code": "docs/acceptance-criteria.md",
+      "representative_test": "",
+      "scope_does_not_close_later_stage": true
+    }
+  ]
+}

@@ -11,7 +11,7 @@ IDL / Thrift → 生成 DTO 与 Router → Controller → Application Service
                                              → Domain（按业务需要）→ Mapper / Client
 ```
 
-业务口径以 [Zeng对齐](zeng-alignment.md)、[需求](requirements.md) 和 [API](api.md) 为准。用户已授权HTTP v0.4采用业务/用例路径及query/body账户范围；M1金融v0.3/zeng-pnl-v1、canonical-v1与001迁移校验和保持；002新增账户发布规则指纹，v2规则使用schema2。前端独立；D05完整回放/SQL/API/CSV已完成本地后端验收；增量、M3–M4和最终系统验收仍待完成。
+业务口径以 [Zeng对齐](zeng-alignment.md)、[需求](requirements.md) 和 [API](api.md) 为准。用户已授权HTTP v0.4采用业务/用例路径及query/body账户范围；M1金融v0.3/zeng-pnl-v1、canonical-v1与001迁移校验和保持；002新增账户发布规则指纹，v2规则使用schema2。前端独立；D05完整回放/SQL/API/CSV已完成本地后端验收；M2增量已验，M3–M4和最终系统验收仍待完成。
 
 ## 2. Controller：仅适配 HTTP
 
@@ -159,7 +159,7 @@ HTTP 的 `BindAndValidate` 对生成请求做绑定，在 HTTP 边界用反射�
 
 ## 10. 多计价币状态、指纹与入口规范
 
-统一使用pnl.New及现有Engine，Offline/HTTP/维护通过原Wire Set装配；不保留NewReference、临时门禁或第二套计算器。policy缺席为M1/schema1；FIXED_WEIGHT_V1为多计价币/schema2。multi_quote随实际规则能力输出，incremental仍false。业务路径、query/body账户载体、M1字段集合/金额/null保持。
+统一使用pnl.New及现有Engine，Offline/HTTP/维护通过原Wire Set装配；不保留NewReference、临时门禁或第二套计算器。policy缺席为M1/schema1；FIXED_WEIGHT_V1为多计价币/schema2。multi_quote随实际规则能力输出，incremental按v2规则及范围增量仓储能力输出（M1/完整回放后端为false）。业务路径、query/body账户载体、M1字段集合/金额/null保持。
 
 每个新账户从创建起绑定完整rules_digest；002对旧行保留NULL，由人工核对目标规则并显式rebuild完成绑定。读取、导入和重试都验证账户发布版本/digest；空账户也不能跳过。同版本不同内容拒绝重建，必须新rules_version；rebuild不改变输入和data_version。状态损坏只能显式重建修复，不借重复导入修复。
 
@@ -177,7 +177,7 @@ base费用按申报成交单价×quote事件USDT价；已结算quote_amount独�
 
 旧checkpoint schema1和新checkpoint schema2均恢复projection schema2，使用完整Decimal.String；真实余额、分配累计、费用、日链接起点和价格来源不可混用。旧格式绑定同版本完整输入集，新格式以来源链/基点及追加边界证明跨版本复用，绑定account、规则和来源版本。输入、实际更新的结果/检查点及账户清单在同一账户锁/事务内发布，重复不修复派生数据。Mapper只核对结构及摘要，不执行金融计算；CheckpointDigest是纯JSON完整性摘要，架构检查仅允许这一例外。
 
-恢复校验是只读显式维护：验证权威输入后，从最近可用点恢复并对照完整参考；无可信点明确回退。损坏/删除检查点不阻断现有HTTP完整回放路径，损坏权威输入和规则不匹配仍拒绝。旧库必须显式迁移至004；不自动回填或更改版本。incremental保持false；普通追加范围读取按下节已实现，历史尾部已单独验收，稀疏查询已局部验收，M2整体验收仍待完成。
+恢复校验是只读显式维护：验证权威输入后，从最近可用点恢复并对照完整参考；无可信点明确回退。损坏/删除检查点不阻断现有HTTP完整回放路径，损坏权威输入和规则不匹配仍拒绝。旧库必须显式迁移至004；不自动回填或更改版本。incremental按v2规则及范围增量仓储能力输出（M1/完整回放后端为false）；普通追加范围读取按下节已实现，历史尾部已单独验收，稀疏查询已局部验收，M2本地后端验收已通过。
 
 ## 12. 普通追加的边界与发布格式
 
@@ -185,13 +185,13 @@ base费用按申报成交单价×quote事件USDT价；已结算quote_amount独�
 
 004不自动回填可信元数据；首次有效导入或显式重建建立v2发布格式。checkpoint schema2的source.base_version/data_version与INPUT_CHAIN_V1在完整审计时可由不可变记录data_version和canonical哈希重建。普通追加只读所需身份、最近检查点/直接前点、边界后有效事件和价格，绝不能为旧全局SHA读取全历史。
 
-v2历史结果行保持旧版本，以逐行摘要、发布头/计数与已验证追加边界证明有效；完整重建重置摘要基点。M1的每行同版本/全局哈希约束不删。范围读取即时校验覆盖和全审计覆盖分别写清；查询/Ready/重复仍完整审计。内部ExecutionStats不进入DTO或正文，差分/性能测试记录真实返回行、处理事件、重算边界及写行数，EXPLAIN另证明索引范围。HTTP生成字段/14个操作保持，整体incremental标志仍false，历史尾部局部已验，稀疏查询局部已验，M2整体未签收。
+v2历史结果行保持旧版本，以逐行摘要、发布头/计数与已验证追加边界证明有效；完整重建重置摘要基点。M1的每行同版本/全局哈希约束不删。范围读取即时校验覆盖和全审计覆盖分别写清；查询/Ready/重复仍全量内容校验（来源链/完整金融复算另见显式维护）。内部ExecutionStats不进入DTO或正文，差分/性能测试记录真实返回行、处理事件、重算边界及写行数，EXPLAIN另证明索引范围。HTTP生成字段/14个操作保持，incremental按v2规则和范围写仓储支持声明，历史尾部局部已验，稀疏查询局部已验，M2本地后端验收已通过。
 
 ## 13. 历史更正边界
 
 复用TailPlan/UpdateAppend/AppendProjection，不建新Service、Provider、作业框架或计算器。Domain决定事件<=D、价格<D的安全约束及有效修订覆盖；Mapper选择检查点、验证候选到当前头的连续来源链，并拥有尾部删除/CAS/发布事务。旧恢复点来源版本可小于账户版本，下一发布版本必须等于账户版本+1。
 
-点前及种子日结果保持原字节/版本，种子检查点只重绑覆盖；点后删除数量必须匹配旧清单，失败和取消全部回滚。OPENING/起点变化或不可信链同锁完整回放；权威输入损坏拒绝。范围反修订查询使用PRIMARY身份索引，避免全账户重复扫描。M1、canonical、IDL及001–004保持；完整查询/Ready/重复审计保持，稀疏查询已验，总体incremental仍待M2整体签收。详见[报告](historical-tail.md)。
+点前及种子日结果保持原字节/版本，种子检查点只重绑覆盖；点后删除数量必须匹配旧清单，失败和取消全部回滚。OPENING/起点变化或不可信链同锁完整回放；权威输入损坏拒绝。范围反修订查询使用PRIMARY身份索引，避免全账户重复扫描。M1、canonical、IDL及001–004保持；完整查询/Ready/重复审计保持，稀疏查询已验，incremental已按规则/仓储能力声明。详见[报告](historical-tail.md)。
 
 ## 14. 稀疏状态和查询补齐
 
@@ -199,4 +199,12 @@ v2历史结果行保持旧版本，以逐行摘要、发布头/计数与已验�
 
 Mapper负责结构相等压缩、逐行/发布摘要、删除数量与同事务发布；不计算新金融公式。初始资产/币对完整行及逐日可信检查点保留。历史尾部删除数从验证后的旧链按同一结构相等规则推导，不再依赖日数×维度。忽略AsOf标签；仅资产边界估值issues的日期可在相等比较时忽略，成交诊断日期/费用/价格来源不可丢失。
 
-Domain核对同一Snapshot的规则与初始维度；Engine从<=T最近精确数量接续原replayFrom，每个查询日重新value/链接，不能前填market_value/daily_pnl/cumulative rate。查询仍全量核对输入/存储行摘要，不宣称SQL只读查询尾部。Source摘要链完整审计及金融恢复对照仍由显式verify-recovery负责。保持M1、原错误/空值/窗口和每日输出；incremental暂false，M2整体另验。
+Domain核对同一Snapshot的规则与初始维度；Engine从<=T最近精确数量接续原replayFrom，每个查询日重新value/链接，不能前填market_value/daily_pnl/cumulative rate。查询仍全量核对输入/存储行摘要，不宣称SQL只读查询尾部。Source摘要链完整审计及金融恢复对照仍由显式verify-recovery负责。保持M1、原错误/空值/窗口和每日输出；incremental按v2规则及范围增量仓储能力输出（M1/完整回放后端为false），M2本地后端已统一验收。
+
+## 15. M2验收后的能力与校验边界
+
+M2本地后端结论以[统一报告](m2-acceptance.md)为准。IPortfolioDomain.SupportsIncremental依据既有规则和IAppendRepository能力判断；ConfigService直接消费该方法并填写已有生成Capabilities.Incremental字段。不新增IDL字段、配置开关、Provider容器或请求级适配；默认M1和无范围写仓储保持false，v2+MySQL为true。capability描述支持，不代表当前所有账户就绪或每次均走增量；Ready/账户规则及初始化检查继续生效。
+
+普通追加/历史尾部仍按实际边界选择范围或安全完整回退，能力标志不驱动算法切换。查询/Ready/重复继续核对全部账户输入和已存结果的内容摘要、数量、版本范围及发布头；它们不等同完整金融复算、逐日检查点验证或INPUT_CHAIN_V1来源重建。canonical不含创建时间/发布版本；版本范围合法并不证明其来源分组未变。verify-recovery的verified可在完整回放成功时为true，可信恢复必须同时full_replay=false并核对rejected/recovered_from；不隐式修复输入/派生状态。
+
+v2查询只验证逐行/发布摘要，不再计算丢弃的M1全局投影SHA；M1全局哈希原流程保持。所有public字段保持，唯一当前协议变化为真实增量仓储下的v2 config.capabilities.incremental=false→true。冻结金融JSON、canonical和001–004不改；历史序列化fixture的后端不支持范围写时仍false。

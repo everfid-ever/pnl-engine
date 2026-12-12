@@ -114,9 +114,11 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap *portfolio.Snapshot,
 			rows.Close()
 			return corrupt("asset row checksum")
 		}
-		if err := hashRow(h, "asset-v1", r); err != nil {
-			rows.Close()
-			return err
+		if m.format == 1 {
+			if err := hashRow(h, "asset-v1", r); err != nil {
+				rows.Close()
+				return err
+			}
 		}
 		if m.format == 3 {
 			snap.AssetStates = append(snap.AssetStates, pnl.CheckpointAsset{Asset: r.Asset, State: r.State})
@@ -153,8 +155,10 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap *portfolio.Snapshot,
 		if m.format >= 2 && !bytes.Equal(rowHash, resultHash(snap.Account.ID, version, rules, "trade-v2", r)) {
 			return corrupt("trade row checksum")
 		}
-		if err := hashRow(h, "trade-v1", r); err != nil {
-			return err
+		if m.format == 1 {
+			if err := hashRow(h, "trade-v1", r); err != nil {
+				return err
+			}
 		}
 		trades++
 	}

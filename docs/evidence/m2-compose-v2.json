@@ -1,0 +1,82 @@
+{
+  "scope": "standard Dockerfile + runtime v2 rules bind mount + real container CLI/HTTP/MySQL",
+  "old_accounts_blocked_until_explicit_rebuild": true,
+  "old_account_versions_before": {
+    "api-g": "2",
+    "api-gap": "2",
+    "demo": "3"
+  },
+  "old_account_rebuilds": [
+    {
+      "account_id": "api-g",
+      "data_version": 2,
+      "rules_version": "zeng-pnl-v2",
+      "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+      "allocation_policy": "FIXED_WEIGHT_V1"
+    },
+    {
+      "account_id": "api-gap",
+      "data_version": 2,
+      "rules_version": "zeng-pnl-v2",
+      "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+      "allocation_policy": "FIXED_WEIGHT_V1"
+    },
+    {
+      "account_id": "demo",
+      "data_version": 3,
+      "rules_version": "zeng-pnl-v2",
+      "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+      "allocation_policy": "FIXED_WEIGHT_V1"
+    }
+  ],
+  "new_v2_csv_imports": [
+    {
+      "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+      "allocation_policy": "FIXED_WEIGHT_V1",
+      "account_id": "multi-compose",
+      "kind": "prices",
+      "records": 13,
+      "batches": 1,
+      "added": 13,
+      "duplicates": 0,
+      "data_version": "1",
+      "rules_version": "zeng-pnl-v2"
+    },
+    {
+      "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+      "allocation_policy": "FIXED_WEIGHT_V1",
+      "account_id": "multi-compose",
+      "kind": "events",
+      "records": 7,
+      "batches": 1,
+      "added": 7,
+      "duplicates": 0,
+      "data_version": "2",
+      "rules_version": "zeng-pnl-v2"
+    },
+    {
+      "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+      "allocation_policy": "FIXED_WEIGHT_V1",
+      "account_id": "multi-compose",
+      "kind": "events",
+      "records": 7,
+      "batches": 1,
+      "added": 0,
+      "duplicates": 7,
+      "data_version": "2",
+      "rules_version": "zeng-pnl-v2"
+    }
+  ],
+  "new_account_pnl": "323",
+  "ETH_BTC_pnl": "99",
+  "ETH_group_pnl": "333",
+  "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+  "v2_restart_preserves_results": true,
+  "same_rule_rebuild_preserves_version": "2",
+  "unsupported_v1_rebuild_rejected_without_changes": true,
+  "accounts_unbound_or_wrong_identity": 0,
+  "asset_rows_wrong_schema": 0,
+  "trade_rows_wrong_schema": 0,
+  "credentials_absent_from_logs": true,
+  "incremental": true
+}

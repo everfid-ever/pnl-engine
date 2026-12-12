@@ -1,0 +1,145 @@
+{
+  "source": "actual /Users/everfid/pnl-engine",
+  "date": "2026-12-12",
+  "timezone": "Asia/Kuala_Lumpur",
+  "command": "go test -race -tags=integration ./biz/infra/mapper/mysql ./tests/integration -count=1 -json -timeout=300s",
+  "passed_tests_and_subtests": 669,
+  "passed_top_level_tests": 74,
+  "packages": [
+    {
+      "Time": "2026-12-12T19:07:08.72316+08:00",
+      "Action": "pass",
+      "Package": "github.com/everfid-ever/pnl-engine/tests/integration",
+      "Elapsed": 24.471
+    },
+    {
+      "Time": "2026-12-12T19:07:25.357912+08:00",
+      "Action": "pass",
+      "Package": "github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql",
+      "Elapsed": 41.106
+    }
+  ],
+  "audit_cases": [
+    {
+      "test": "TestM2AuditQueryIntegrityScopeCountsRealDecodedRows",
+      "seconds": 0.19,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditQueriesDetectOutOfWindowDamageAndIgnoreOptionalBadCheckpoint/old_input",
+      "seconds": 0.2,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditQueriesDetectOutOfWindowDamageAndIgnoreOptionalBadCheckpoint/old_result",
+      "seconds": 0.18,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditQueriesDetectOutOfWindowDamageAndIgnoreOptionalBadCheckpoint/optional_checkpoint",
+      "seconds": 0.19,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditQueriesDetectOutOfWindowDamageAndIgnoreOptionalBadCheckpoint",
+      "seconds": 0.57,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditSparseQueryKeepsOneVersionAcrossConcurrentHistoricalCommit",
+      "seconds": 0.23,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditSourceEpochReconstructionIsExplicitMaintenance",
+      "seconds": 0.21,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditSparseStateRoundTripMatchesReferenceAfterMixedCorrections/current_prices",
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditSparseStateRoundTripMatchesReferenceAfterMixedCorrections/append_a",
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditSparseStateRoundTripMatchesReferenceAfterMixedCorrections/append_b",
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditSparseStateRoundTripMatchesReferenceAfterMixedCorrections/append_c",
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditSparseStateRoundTripMatchesReferenceAfterMixedCorrections/append_d",
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditSparseStateRoundTripMatchesReferenceAfterMixedCorrections/append_e",
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditSparseStateRoundTripMatchesReferenceAfterMixedCorrections/append_f",
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditSparseStateRoundTripMatchesReferenceAfterMixedCorrections/append_g",
+      "seconds": 0.07,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditSparseStateRoundTripMatchesReferenceAfterMixedCorrections/append_h",
+      "seconds": 0.08,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditSparseStateRoundTripMatchesReferenceAfterMixedCorrections/void_then_reactivate_1",
+      "seconds": 0.08,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditSparseStateRoundTripMatchesReferenceAfterMixedCorrections/void_then_reactivate_2",
+      "seconds": 0.1,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditSparseStateRoundTripMatchesReferenceAfterMixedCorrections/quote_revision",
+      "seconds": 0.1,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditSparseStateRoundTripMatchesReferenceAfterMixedCorrections/diagnostic_withdrawal",
+      "seconds": 0.09,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditSparseStateRoundTripMatchesReferenceAfterMixedCorrections/close_new_day",
+      "seconds": 0.11,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditSparseStateRoundTripMatchesReferenceAfterMixedCorrections/quiet_gap_then_price_recovery",
+      "seconds": 0.15,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditSparseStateRoundTripMatchesReferenceAfterMixedCorrections",
+      "seconds": 1.47,
+      "passed": true
+    },
+    {
+      "test": "TestM2AuditCapabilityMatchesRulesAndActualRepository",
+      "seconds": 0.14,
+      "passed": true
+    }
+  ],
+  "failures": []
+}

@@ -55,6 +55,7 @@ func (s *ConfigService) GetConfig(ctx context.Context, req *api.GetConfigReq) (*
 	if rules.TradeAllocation != nil {
 		resp.Data.Stage = "MULTI_QUOTE"
 		resp.Data.Capabilities.MultiQuote = true
+		resp.Data.Capabilities.Incremental = s.PortfolioDomain.SupportsIncremental()
 		normalized, err := pnl.NormalizedRules(rules)
 		if err != nil {
 			return nil, err

@@ -179,3 +179,33 @@ func TestSparseDailyAndOrdinaryPriceAgeBoundariesDiffer(t *testing.T) {
 		}
 	}
 }
+
+func TestM2AuditSparsePriceAgesAtOneMicrosecondResolution(t *testing.T) {
+	for _, v := range []struct {
+		observed, at              string
+		dailyKnown, ordinaryKnown bool
+	}{{"2026-12-06T23:59:00Z", "2026-12-07T00:04:00Z", true, true}, {"2026-12-06T23:59:00Z", "2026-12-07T00:04:00.000001Z", true, false}, {"2026-12-06T23:45:00Z", "2026-12-07T00:00:00Z", true, false}, {"2026-12-06T23:44:59.999999Z", "2026-12-07T00:00:00Z", false, false}} {
+		e, in := sparseGapInput(t)
+		in.Prices[len(in.Prices)-1].ObservedAt = stamp(v.observed)
+		in.At = stamp(v.at)
+		p, err := e.Project(in.Events, in.Prices, in.Now, 1000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		state := SparseState{From: *p.From, Through: p.Through}
+		for _, row := range p.Assets {
+			state.Assets = append(state.Assets, CheckpointAsset{row.Asset, row.State})
+		}
+		got, err := e.AnalyzeSparse(in, state)
+		if err != nil {
+			t.Fatal(err)
+		}
+		full, err := e.Analyze(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, full) || (got.Summary.Closing != nil) != v.dailyKnown || (got.Positions.Equity != nil) != v.ordinaryKnown {
+			t.Fatal("microsecond age boundary or null semantics changed", v)
+		}
+	}
+}

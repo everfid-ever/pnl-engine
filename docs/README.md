@@ -1,17 +1,18 @@
 # pnl-engine 文档
 
-服务端金融基线v0.3、HTTP协议v0.4；v2完整回放已通过离线CLI、SQL和HTTP/CSV可用，M0纯计算与离线CLI已实现，M0–M1/P00–P07后端范围已完成本地自动检查，前端由用户另行实现，M2–M4及最终签收尚未完成。最终目标是与Zeng文档对齐，M0–M4只区分开发和阶段签收。
+服务端金融基线v0.3、HTTP协议v0.4；M0–M2本地后端已完成自动验收，覆盖参考计算、SQL持久化、增量及HTTP/CSV。前端由用户另行实现，M3–M4及项目最终签收尚未完成。最终目标是与Zeng文档对齐，M0–M4只区分开发和阶段签收。
 
 | 文档 | 用途 |
 |---|---|
-| [对齐基线与决策](zeng-alignment.md) | A01–A08来源索引、D决策、最终约束和待关闭D05 |
+| [对齐基线与决策](zeng-alignment.md) | A01–A08来源索引、D决策、最终约束、已关闭D05及查询/能力边界决策 |
 | [D05多计价币分配决策](d05-multi-quote-allocation.md) | 固定权重、数量/价值守恒、过滤/聚合规则及设计参考算例；完整回放/SQL/API/CSV已验 |
+| [M2统一验收报告](m2-acceptance.md) | Z01–Z40逐项核对、查询校验边界、修复及incremental启用结论 |
 | [M2实现计划](m2-implementation-plan.md) | P08规则/多币种、P09检查点增量、P10历史修订/稀疏查询与验证门槛 |
 | [P08.1规则与接口契约](m2-contract.md) | v2配置/digest、optional DTO、schema2形状、兼容门禁与负载冻结 |
 | [P08.1实现报告](p081-report.md) | 实际检查、M1兼容证据和未实现范围 |
 | [多计价币完整参考计算](multi-quote-reference.md) | 固定权重/币种换算/费用、完整输入输出、独立预期与运行范围 |
 | [多计价币持久化与接口闭环](multi-quote-persistence.md) | schema2、002指纹迁移、重建与切换、39个完整HTTP场景及CSV/Compose证据 |
-| [检查点持久化与恢复](checkpoint-recovery.md) | 003迁移、精确恢复、完整性/规则/覆盖校验、回退与只读维护命令；incremental仍false |
+| [检查点持久化与恢复](checkpoint-recovery.md) | 003迁移、精确恢复、完整性/规则/覆盖校验、回退与只读维护命令；该报告记录当时incremental=false |
 | [稀疏状态与查询补齐](sparse-state-query.md) | 发布格式3、相同状态去重、最近状态恢复、逐日估值/缺价链接、完整JSON与性能/重启证据 |
 | [历史更正尾部重算](historical-tail.md) | 最早影响边界、安全检查点、尾部删除/重算、故障/并发、完整差分与范围证据 |
 | [普通追加范围读取与增量累计](append-incremental.md) | 004迁移、跨版本来源摘要链、真实范围读/追加、同锁回退、完整差分和读算量 |
@@ -34,6 +35,10 @@
 | [全局实现规范](Agents.md) | 职责、依赖、金融/事务边界和开发检查 |
 | [设计审查](design-review.md) | 纠正此前裁剪、保留简洁工程与最终对齐 |
 
-当前：普通追加、历史更正与稀疏状态/查询补齐已实现；查询保留全量摘要校验，M2整体验收待完成，incremental保持false。见[历史更正报告](historical-tail.md)。
+当前：M2本地后端验收PASS；v2+增量仓储的incremental能力声明启用，查询保留全量内容校验。见[M2统一验收报告](m2-acceptance.md)。
 
 旧版三表/11接口/32项不再定义最终完成。文档一致性检查不是应用测试；来源解释不等于作者确认。
+
+## 当前统一结论
+
+M2本地后端自动验收PASS，见[M2统一验收报告](m2-acceptance.md)：Z01–Z40逐项限定阶段，M2范围全部通过；独立前端/M3/M4未执行项仍保留。incremental按v2规则与仓储能力声明，M1仍false。历史报告与evidence记录当时的配置值，不用来覆盖本报告的当前结论。

@@ -6,7 +6,7 @@
 
 逐接口可重放请求、完整预期响应与实际验收结果见[M1接口验收报告](m1-api-acceptance.md)。GET按query及无正文描述，POST保存实际JSON；固定时钟与request_id规范化规则在报告中说明。
 
-M2规划见[D05分配规则](d05-multi-quote-allocation.md)及[M2实现计划](m2-implementation-plan.md)。M1的v0.4响应集合保持；v0.5新增字段见[规则与接口契约](m2-contract.md)。[持久化与接口报告](multi-quote-persistence.md)给出39个真实SQL/HTTP完整请求响应、CSV和迁移运行说明。multi_quote只在v2分配规则下为true，incremental仍false。
+M2规划见[D05分配规则](d05-multi-quote-allocation.md)及[M2实现计划](m2-implementation-plan.md)。M1的v0.4响应集合保持；v0.5新增字段见[规则与接口契约](m2-contract.md)。[持久化与接口报告](multi-quote-persistence.md)给出39个真实SQL/HTTP完整请求响应、CSV和迁移运行说明。multi_quote只在v2分配规则下为true；incremental在v2+范围增量仓储下为true，M1/完整回放后端仍false。
 
 ## 1. 操作清单与阶段
 
@@ -103,7 +103,7 @@ VALIDATION_FAILED.reason：UNSUPPORTED_ASSET、UNSUPPORTED_SYMBOL、INVALID_FEE�
 
 返回stage、capabilities、valuation_asset=USDT、rules_version、rate_method、assets、symbols、估值策略及limits。assets包含asset/quantity_scale；symbols包含symbol/base/quote/price_scale/settlement_scale。M1默认USDT18、BTC8、ETH8，BASE-USDT价格/结算8位。
 
-当前stage=M1_P07，capabilities.rest_operations=14、csv=true、web=false。web仅表示本后端是否托管内置页面，不限制独立前端调用API；multi_quote/incremental/kafka/websocket/redis/clickhouse仍为false。
+默认M1规则下stage=M1_P07，capabilities.rest_operations=14、csv=true、web=false。web仅表示本后端是否托管内置页面，不限制独立前端调用API；默认M1的multi_quote/incremental/kafka/websocket/redis/clickhouse仍为false；v2的multi_quote=true，incremental按已验证仓储能力声明。
 
 默认limits：accounts100/assets100/events_per_batch500/prices_per_batch1000/body_bytes2097152/event_records_per_account10000/price_records_per_account100000/query_days366/projection_rows_per_account100000。投影限额包含两类结果及初始UTC边界，不以366日查询上限截断输入历史；超限为422 LIMIT_EXCEEDED、reason=PROJECTION_ROWS。价格年龄普通/入账300秒、日边界900秒。配置变更影响输入兼容性时，重建/验证完成前readyz不可就绪。
 
@@ -221,7 +221,7 @@ M3启用WebSocket，query.account_id必填，URL中不得包含Token。非浏览
 
 把trade-2以revision=2改为价/金额95，其他不变：现金5、权益115、资产PNL=14；交易closing=−1、U=15、total=14、ROI=14/95、diluted_cost=95，账户版本3。旧版C=96/U=14的示例撤销。
 
-这些金额已由M0离线CLI、独立expected字段及P06 HTTP验证，G、修订、幂等和SQL失败链路已通过真实MySQL；实际服务进程也复现G。CSV及Compose由P07实际验证，见[P07报告](p07-report.md)；M2–M4尚未完成。内置页面已移除，独立前端的组织和联调要求见[前端设计](frontend-design.md)，其实现与验收尚未完成。CSV与外部客户端复用同一模型和版本。
+这些金额已由M0离线CLI、独立expected字段及P06 HTTP验证，G、修订、幂等和SQL失败链路已通过真实MySQL；实际服务进程也复现G。CSV及Compose由P07实际验证，见[P07报告](p07-report.md)；M2本地后端已通过[统一验收](m2-acceptance.md)，M3–M4尚未完成。内置页面已移除，独立前端的组织和联调要求见[前端设计](frontend-design.md)，其实现与验收尚未完成。CSV与外部客户端复用同一模型和版本。
 
 ## 多计价币运行约定
 
@@ -231,18 +231,26 @@ HTTP不迁移或自动重建。缺迁移、未绑定旧账户或配置/发布身
 
 ## 检查点部署与兼容
 
-数据库须显式迁移至003；缺迁移时现有就绪/业务接口继续按原约定拒绝。检查点只供多计价币维护恢复，未新增HTTP操作、参数或响应字段，也未手改生成DTO；M1完整JSON和v2可选字段保持。检查点损坏不影响现有HTTP/CSV完整回放，原输入/投影损坏仍按原规则拒绝。只读维护命令`pnl-db verify-recovery --account ID --rules FILE`的输出及回退说明见[检查点报告](checkpoint-recovery.md)。multi_quote仍随规则启用，incremental始终false。
+数据库须显式迁移至004；缺迁移时现有就绪/业务接口继续按原约定拒绝。检查点只供多计价币维护恢复，未新增HTTP操作、参数或响应字段，也未手改生成DTO；M1完整JSON和v2可选字段保持。检查点损坏不影响现有HTTP/CSV完整回放，原输入/投影损坏仍按原规则拒绝。只读维护命令`pnl-db verify-recovery --account ID --rules FILE`的输出及回退说明见[检查点报告](checkpoint-recovery.md)。multi_quote仍随规则启用，incremental按v2规则及范围增量仓储能力输出。
 
 ## 普通追加部署与协议兼容
 
-当前部署须显式迁移至004。合格多计价币新事件/价格经原/event/import和/valuation_price/import及CSV进入范围追加；补录、修订、撤回/不可信点同锁完整回放，重复完整审计但不写。14个REST操作、IDL/生成字段、CSV表头、写响应和所有金融/null定义保持。未初始化旧账户的首次有效导入完整初始化，普通请求不迁移。
+当前部署须显式迁移至004。合格多计价币新事件/价格经原/event/import和/valuation_price/import及CSV进入范围追加；补录、修订和撤回按历史尾部选择安全点，不可信或起点变化时同锁完整回放；重复完整校验输入/结果内容但不写。14个REST操作、IDL/生成字段、CSV表头、写响应和所有金融/null定义保持。未初始化旧账户的首次有效导入完整初始化，普通请求不迁移。
 
-内部ExecutionStats/来源链不进入响应；总体incremental标志保持false，因为M2整体验收尚未完成。普通追加即时校验范围与完整查询/就绪/维护的全量审计覆盖分别说明，见[追加设计与证据](append-incremental.md)。缺迁移/规则身份不匹配按原503处理，资金不足/限额等仍沿原错误映射且不提交部分结果。
+内部ExecutionStats/来源链不进入响应；M2本地后端整体验收通过，incremental在v2+范围增量仓储下为true。普通追加即时范围校验、查询/就绪的全量内容校验和显式维护的来源/金融校验分别说明，见[追加设计与证据](append-incremental.md)。缺迁移/规则身份不匹配按原503处理，资金不足/限额等仍沿原错误映射且不提交部分结果。
 
 ## 历史更正与协议兼容
 
-现有/event/import、/valuation_price/import及CSV修订输入不变，没有新增路由、字段或客户端开关。相同修订重复仍原响应/版本；新修订仅改变既有data_version和相应金额。内部tail_replay、恢复边界和删除计数不暴露为HTTP字段，因此本次IDL及生成产物保持原字节。必需价撤回仍返回原422错误信封且整批不提交；可选诊断缺价仍null+issues。普通追加和历史更正尾部重算已实现；查询仍完整回放、状态仍按日密集保存，稀疏查询及M2整体签收待完成，incremental保持false。详见[历史更正设计与验收](historical-tail.md)。
+现有/event/import、/valuation_price/import及CSV修订输入不变，没有新增路由、字段或客户端开关。相同修订重复仍原响应/版本；新修订仅改变既有data_version和相应金额。内部tail_replay、恢复边界和删除计数不暴露为HTTP字段，因此本次IDL及生成产物保持原字节。必需价撤回仍返回原422错误信封且整批不提交；可选诊断缺价仍null+issues。普通追加、历史尾部及稀疏查询已通过M2本地验收；查询保留全量内容摘要校验，金融回放从最近状态接续；incremental按v2/仓储能力声明。详见[历史更正设计与验收](historical-tail.md)。
 
 ## 稀疏存储与查询兼容
 
-14个REST操作、路径、query/body载体及响应字段保持；IDL/生成DTO/Router不变。多计价币格式3从最近状态恢复后按每日边界重新估值，asset_daily仍逐日完整返回，不能用稀疏行数代替天数；金额/收益率仍字符串或显式null。无交易日的价格过期、缺价及收益链接继续原口径。查询不推进data_version、不写派生行、不延长through；默认窗口、366日限制、错误信封和M1保持。内部稀疏格式不出现在JSON，incremental仍false。见[稀疏状态与查询验收](sparse-state-query.md)。
+14个REST操作、路径、query/body载体及响应字段保持；IDL/生成DTO/Router不变。多计价币格式3从最近状态恢复后按每日边界重新估值，asset_daily仍逐日完整返回，不能用稀疏行数代替天数；金额/收益率仍字符串或显式null。无交易日的价格过期、缺价及收益链接继续原口径。查询不推进data_version、不写派生行、不延长through；默认窗口、366日限制、错误信封和M1保持。内部稀疏格式不出现在JSON，incremental按v2/仓储能力声明。见[稀疏状态与查询验收](sparse-state-query.md)。
+
+## M2能力声明与查询校验范围
+
+/config/get现有capabilities.incremental为true的条件是：v2固定权重规则已配置，且当前仓储实现已验收的IAppendRepository（现为MySQL）。M1、纯参考/序列化后端和不支持范围写的内存仓储为false；不增加字段或输入开关。声明不表示账户都已重建/就绪，也不承诺每请求仅访问新记录；未初始化、OPENING/起点变化或不可信检查点仍按原规则完整回退/拒绝，Ready与503规则保持。
+
+有效分析查询仍在一个RR视图读取该账户全部事件/价格及已存资产/交易行，核对规范内容哈希、版本取值范围、计数、状态规则/schema、逐行摘要及发布头。金融回放从最近状态接续。查询不读取检查点，不重建输入来源链，也不执行完整历史金融差分；这些由只读verify-recovery专门验证。查询成本仍包含全历史内容校验，不能用366日窗口推断SQL只读366日。
+
+原始内容/结果行在窗口外损坏仍会被全量内容校验发现；仅改成合法范围的输入发布版本不改变canonical内容哈希，属于显式来源审计范围。verify-recovery须结合verified/full_replay/rejected/recovered_from解释，不能只看verified=true。完整边界、并发快照和真实驱动读取数见[统一报告](m2-acceptance.md)。

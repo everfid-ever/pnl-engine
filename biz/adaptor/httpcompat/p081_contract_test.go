@@ -21,6 +21,8 @@ type configContractDomain struct {
 	rules pnl.Rules
 }
 
+// Serialization-only fixture has no incremental repository.
+func (d configContractDomain) SupportsIncremental() bool { return false }
 func (d configContractDomain) Configuration() (pnl.Rules, portfolio.Limits) {
 	return pnl.CloneRules(d.rules), portfolio.DefaultLimits()
 }

@@ -23,6 +23,7 @@ import (
 type observedConnector struct {
 	driver.Connector
 	afterQuery                func(context.Context, string) error
+	afterNext                 func(string)
 	beforeExec                func(string) error
 	beforeCommit, afterCommit func() error
 }
@@ -58,8 +59,26 @@ func (c *observedConn) QueryContext(ctx context.Context, q string, args []driver
 			return nil, err
 		}
 	}
+	if c.owner.afterNext != nil {
+		return &observedRows{Rows: rows, query: q, after: c.owner.afterNext}, nil
+	}
 	return rows, nil
 }
+
+type observedRows struct {
+	driver.Rows
+	query string
+	after func(string)
+}
+
+func (r *observedRows) Next(values []driver.Value) error {
+	err := r.Rows.Next(values)
+	if err == nil {
+		r.after(r.query)
+	}
+	return err
+}
+
 func (c *observedConn) ExecContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
 	if c.owner.beforeExec != nil {
 		if err := c.owner.beforeExec(q); err != nil {
@@ -102,6 +121,9 @@ func (s *observedStmt) QueryContext(ctx context.Context, args []driver.NamedValu
 			rows.Close()
 			return nil, err
 		}
+	}
+	if s.owner.afterNext != nil {
+		return &observedRows{Rows: rows, query: s.query, after: s.owner.afterNext}, nil
 	}
 	return rows, nil
 }

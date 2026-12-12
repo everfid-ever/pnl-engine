@@ -1,0 +1,163 @@
+{
+  "definition": "bounded append and historical-tail write capability with safe full fallback; readiness is separate; queries retain full input/result integrity reads; M1 remains false",
+  "requests": {
+    "method": "GET",
+    "path": "/config/get"
+  },
+  "responses": {
+    "M1": {
+      "data": {
+        "assets": [
+          {
+            "asset": "BTC",
+            "quantity_scale": 8
+          },
+          {
+            "asset": "ETH",
+            "quantity_scale": 8
+          },
+          {
+            "asset": "USDT",
+            "quantity_scale": 18
+          }
+        ],
+        "capabilities": {
+          "clickhouse": false,
+          "csv": true,
+          "incremental": false,
+          "kafka": false,
+          "multi_quote": false,
+          "redis": false,
+          "rest_operations": 14,
+          "web": false,
+          "websocket": false
+        },
+        "daily_price_max_age_seconds": 900,
+        "limits": {
+          "accounts": 100,
+          "assets": 100,
+          "body_bytes": 2097152,
+          "event_records_per_account": 10000,
+          "events_per_batch": 500,
+          "price_records_per_account": 100000,
+          "prices_per_batch": 1000,
+          "projection_rows_per_account": 100000,
+          "query_days": 366
+        },
+        "price_max_age_seconds": 300,
+        "rate_method": "ZENG_DAILY_LINKED",
+        "rules_version": "zeng-pnl-v1",
+        "stage": "M1_P07",
+        "symbols": [
+          {
+            "base": "BTC",
+            "price_scale": 8,
+            "quote": "USDT",
+            "settlement_scale": 8,
+            "symbol": "BTC-USDT"
+          },
+          {
+            "base": "ETH",
+            "price_scale": 8,
+            "quote": "USDT",
+            "settlement_scale": 8,
+            "symbol": "ETH-USDT"
+          }
+        ],
+        "valuation_asset": "USDT"
+      },
+      "meta": {
+        "request_id": "<request_id>"
+      }
+    },
+    "M2": {
+      "data": {
+        "assets": [
+          {
+            "asset": "BNB",
+            "quantity_scale": 8
+          },
+          {
+            "asset": "BTC",
+            "quantity_scale": 8
+          },
+          {
+            "asset": "ETH",
+            "quantity_scale": 8
+          },
+          {
+            "asset": "USDT",
+            "quantity_scale": 18
+          }
+        ],
+        "capabilities": {
+          "clickhouse": false,
+          "csv": true,
+          "incremental": true,
+          "kafka": false,
+          "multi_quote": true,
+          "redis": false,
+          "rest_operations": 14,
+          "web": false,
+          "websocket": false
+        },
+        "daily_price_max_age_seconds": 900,
+        "limits": {
+          "accounts": 100,
+          "assets": 100,
+          "body_bytes": 2097152,
+          "event_records_per_account": 10000,
+          "events_per_batch": 500,
+          "price_records_per_account": 100000,
+          "prices_per_batch": 1000,
+          "projection_rows_per_account": 100000,
+          "query_days": 366
+        },
+        "price_max_age_seconds": 300,
+        "rate_method": "ZENG_DAILY_LINKED",
+        "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+        "rules_version": "zeng-pnl-v2",
+        "stage": "MULTI_QUOTE",
+        "symbols": [
+          {
+            "base": "BTC",
+            "price_scale": 8,
+            "quote": "USDT",
+            "settlement_scale": 8,
+            "symbol": "BTC-USDT"
+          },
+          {
+            "base": "ETH",
+            "price_scale": 8,
+            "quote": "BTC",
+            "settlement_scale": 8,
+            "symbol": "ETH-BTC"
+          },
+          {
+            "base": "ETH",
+            "price_scale": 8,
+            "quote": "USDT",
+            "settlement_scale": 8,
+            "symbol": "ETH-USDT"
+          }
+        ],
+        "trade_allocation": {
+          "policy": "FIXED_WEIGHT_V1",
+          "weights_by_base": {
+            "BTC": {
+              "BTC-USDT": 1
+            },
+            "ETH": {
+              "ETH-BTC": 1,
+              "ETH-USDT": 3
+            }
+          }
+        },
+        "valuation_asset": "USDT"
+      },
+      "meta": {
+        "request_id": "<request_id>"
+      }
+    }
+  }
+}

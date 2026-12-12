@@ -1,0 +1,133 @@
+{
+  "scope": "actual repository standard Dockerfile + real container CLI CSV/HTTP/MySQL, current UTC day append",
+  "imports": [
+    {
+      "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+      "allocation_policy": "FIXED_WEIGHT_V1",
+      "account_id": "multi-compose",
+      "kind": "prices",
+      "records": 6,
+      "batches": 1,
+      "added": 6,
+      "duplicates": 0,
+      "data_version": "3",
+      "rules_version": "zeng-pnl-v2"
+    },
+    {
+      "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+      "allocation_policy": "FIXED_WEIGHT_V1",
+      "account_id": "multi-compose",
+      "kind": "events",
+      "records": 2,
+      "batches": 1,
+      "added": 2,
+      "duplicates": 0,
+      "data_version": "4",
+      "rules_version": "zeng-pnl-v2"
+    }
+  ],
+  "source_epoch_preserved": "2",
+  "checkpoint_metadata": "2:2:4",
+  "old_result_rows_preserved_at_original_version": 27,
+  "expected_old_result_rows": 27,
+  "input_chain_extended": true,
+  "recovery": {
+    "account_id": "multi-compose",
+    "data_version": 4,
+    "rules_version": "zeng-pnl-v2",
+    "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+    "verified": true,
+    "full_replay": false,
+    "recovered_from": "2026-12-12T00:00:00Z",
+    "through": "2026-12-12T00:00:00Z",
+    "asset_rows": 0,
+    "trade_rows": 0,
+    "rejected": []
+  },
+  "balances": {
+    "data": {
+      "at": "2026-12-12T00:00:03Z",
+      "equity_usdt": "21662.8",
+      "items": [
+        {
+          "asset": "BNB",
+          "quantity": "0.988",
+          "market_value_usdt": "98.8",
+          "mark_price_usdt": "100",
+          "mark_at": "2026-12-12T00:00:02Z",
+          "valuation_status": "COMPLETE"
+        },
+        {
+          "asset": "BTC",
+          "quantity": "0.99725",
+          "market_value_usdt": "19945",
+          "mark_price_usdt": "20000",
+          "mark_at": "2026-12-12T00:00:02Z",
+          "valuation_status": "COMPLETE"
+        },
+        {
+          "asset": "ETH",
+          "quantity": "4.5",
+          "market_value_usdt": "450",
+          "mark_price_usdt": "100",
+          "mark_at": "2026-12-12T00:00:02Z",
+          "valuation_status": "COMPLETE"
+        },
+        {
+          "asset": "USDT",
+          "quantity": "1169",
+          "market_value_usdt": "1169",
+          "mark_price_usdt": "1",
+          "mark_at": null,
+          "valuation_status": "COMPLETE"
+        }
+      ],
+      "issues": []
+    },
+    "meta": {
+      "request_id": "<request_id>",
+      "data_version": "4",
+      "rules_version": "zeng-pnl-v2",
+      "metric_basis": "ZENG_ASSET_CHANGE",
+      "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+      "allocation_policy": "FIXED_WEIGHT_V1"
+    }
+  },
+  "past_period_summary": {
+    "data": {
+      "from_date": "2026-12-08",
+      "to_date": "2026-12-09",
+      "start_equity_usdt": "21500",
+      "end_equity_usdt": "21933",
+      "external_in_usdt": "250",
+      "external_out_usdt": "140",
+      "pnl_usdt": "323",
+      "cumulative_pnl_rate": "0.014850574712643678",
+      "rate_method": "ZENG_DAILY_LINKED",
+      "issues": []
+    },
+    "meta": {
+      "request_id": "<request_id>",
+      "data_version": "4",
+      "rules_version": "zeng-pnl-v2",
+      "metric_basis": "ZENG_ASSET_CHANGE",
+      "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+      "allocation_policy": "FIXED_WEIGHT_V1"
+    }
+  },
+  "duplicate_retry": {
+    "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+    "allocation_policy": "FIXED_WEIGHT_V1",
+    "account_id": "multi-compose",
+    "kind": "events",
+    "records": 2,
+    "batches": 1,
+    "added": 0,
+    "duplicates": 2,
+    "data_version": "4",
+    "rules_version": "zeng-pnl-v2"
+  },
+  "mysql_and_app_restart_preserve_publication": true,
+  "credentials_absent_from_logs": true,
+  "incremental_capability_flag": true
+}
