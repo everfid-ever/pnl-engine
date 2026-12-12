@@ -31,16 +31,11 @@ type errorEnvelope struct {
 	RequestID string       `json:"request_id"`
 }
 
-type classified interface{ Classification() *errorx.Error }
-
 func ErrorResponse(err error, id string) (int, any, string, string) {
 	e := errorx.New("INTERNAL_ERROR", "", "", "")
 	var own *errorx.Error
-	var typed classified
 	if errors.As(err, &own) {
 		e = own
-	} else if errors.As(err, &typed) {
-		e = typed.Classification()
 	} else if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		e = errorx.New("UNAVAILABLE", "REQUEST_CANCELLED", "", "")
 	}

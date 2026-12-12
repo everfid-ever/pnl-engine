@@ -24,11 +24,9 @@ type API struct {
 	engine    *server.Hertz
 }
 
-func ValidateToken(s string) bool { return authn.ValidateToken(s) }
-
 // New uses the process Provider initialized by the entry point.
 func New(token string, logger *slog.Logger) (*API, error) {
-	if !ValidateToken(token) {
+	if !authn.ValidateToken(token) {
 		return nil, errors.New("a 32–256 character operator token is required")
 	}
 	if logger == nil {
@@ -64,7 +62,7 @@ func New(token string, logger *slog.Logger) (*API, error) {
 
 func (a *API) dispatch(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "HEAD" {
-		a.failure(w, &apiError{"NOT_FOUND", "ROUTE", "", ""})
+		a.failure(w, errorx.New("NOT_FOUND", "ROUTE", "", ""))
 		return
 	}
 	c := a.engine.NewContext()

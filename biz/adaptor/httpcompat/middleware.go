@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/everfid-ever/pnl-engine/pkg/errorx"
+	"github.com/everfid-ever/pnl-engine/pkg/httpx"
 	"github.com/everfid-ever/pnl-engine/provider"
 )
 
@@ -25,7 +27,7 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	writer := &observedWriter{ResponseWriter: w}
 	defer func() {
 		if recover() != nil {
-			a.failure(writer, &apiError{"INTERNAL_ERROR", "", "", ""})
+			a.failure(writer, errorx.New("INTERNAL_ERROR", "", "", ""))
 		}
 		account := writer.account
 		if !regexpAccount.MatchString(account) {
@@ -37,7 +39,7 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet && (r.URL.Path == "/healthz" || r.URL.Path == "/readyz") {
 		r.Pattern = "GET " + r.URL.Path
 		if _, err := url.ParseQuery(r.URL.RawQuery); err != nil || r.URL.RawQuery != "" {
-			a.failure(writer, &apiError{"INVALID_REQUEST", "INVALID_FORMAT", "query", ""})
+			a.failure(writer, errorx.New("INVALID_REQUEST", "INVALID_FORMAT", "query", ""))
 			return
 		}
 		status, value := 200, "ok"
@@ -49,7 +51,7 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				status, value = 503, "not_ready"
 			}
 		}
-		a.write(writer, status, map[string]string{"status": value})
+		httpx.Write(writer, status, map[string]string{"status": value})
 		return
 	}
 	headers := r.Header.Values("Authorization")
@@ -63,11 +65,11 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if !authenticated {
 		writer.Header().Set("WWW-Authenticate", "Bearer")
-		a.failure(writer, &apiError{"UNAUTHORIZED", "", "", ""})
+		a.failure(writer, errorx.New("UNAUTHORIZED", "", "", ""))
 		return
 	}
 	if path.Clean(r.URL.Path) != r.URL.Path || (r.URL.Path != "/" && strings.HasSuffix(r.URL.Path, "/")) {
-		a.failure(writer, &apiError{"NOT_FOUND", "ROUTE", "", ""})
+		a.failure(writer, errorx.New("NOT_FOUND", "ROUTE", "", ""))
 		return
 	}
 	a.dispatch(writer, r)

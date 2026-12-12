@@ -22,11 +22,7 @@ type MaintenanceService struct {
 var _ IMaintenanceService = (*MaintenanceService)(nil)
 
 func (s *MaintenanceService) RebuildProjection(ctx context.Context, id string) (portfolio.WriteResult, error) {
-	v, err := s.Domain.RebuildProjection(ctx, id)
-	if err != nil {
-		return portfolio.WriteResult{}, err
-	}
-	return v, nil
+	return s.Domain.RebuildProjection(ctx, id)
 }
 
 type IMaintenanceMapper interface{ Migrate(context.Context) error }

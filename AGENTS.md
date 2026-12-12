@@ -8,6 +8,7 @@
 - Controller及就绪检查统一使用无参数provider.Get()取得具体Service；Provider只在HTTP启动前Init一次，无请求级容器或聚合Services。Controller使用httpx.PostProcess；Service 直接使用生成 Req/Resp、字段注入和 Wire Set。不得新增镜像 DTO、手工生产装配图或空 Domain。
 - M1金融v0.3、canonical-v1和001原DDL保持；部署新增002规则指纹迁移；HTTP v0.4采用业务/用例路径，无公共前缀，account_id只放GET query或POST body；D05完整回放/SQL/API/CSV已验，M2增量已验，M3–M4仍待完成；M2当前签收以docs/m2-acceptance.md为准，后续按总实现计划推进。
 - DTO在所属Service直接组装，列表循环内填字段；不为一次性字段映射新增单项/列表转发方法。共享格式化规则保留，详见docs/Agents.md。
+- 错误统一使用pkg/errorx，不保留同字段错误包装和Classification适配；查询直接读取生成请求字段或原始参数，禁止JSON/map/query往返，保留严格校验和参数来源优先级。
 - 前端独立，本仓库保留 API、CSV 与 Compose；不自动提交。
 
 多计价币持久化与接口闭环已完成，见docs/multi-quote-persistence.md。统一使用pnl.New，按规则生成schema1或schema2；新旧数据库均须显式migrate至004，旧账户空指纹须显式rebuild。指纹不匹配拒绝读取和导入，同版本不同内容拒绝重建；重建保留输入与data_version。multi_quote按规则启用，incremental按v2规则及范围增量仓储能力输出（M1/完整回放后端为false）。

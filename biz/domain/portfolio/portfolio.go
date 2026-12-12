@@ -90,7 +90,7 @@ func New(storage IPortfolioRepository, rules pnl.Rules, limits Limits, now func(
 	if err != nil {
 		return nil, err
 	}
-	return &PortfolioDomain{storage: storage, engine: engine, limits: limits, rulesVersion: rules.Version, rulesDigest: digest, rules: cloneRules(rules), now: now}, nil
+	return &PortfolioDomain{storage: storage, engine: engine, limits: limits, rulesVersion: rules.Version, rulesDigest: digest, rules: pnl.CloneRules(rules), now: now}, nil
 }
 
 var accountSyntax = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)

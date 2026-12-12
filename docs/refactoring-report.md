@@ -67,3 +67,14 @@ go test -tags=integration,performance ./tests/integration -run TestM1Performance
 没有引入泛型/反射映射器或新包。nil与空集合、字符串金额/显式null、可选字段省略、18位显示与错误处理保持；IDL/生成DTO/Router、金融Domain、canonical、规则、SQL迁移和全部testdata逐字节不变。[全局规范](Agents.md)新增DTO组装/函数拆分规则。
 
 最终实际仓库make update、make wire、make check-generated、go test -race ./...、vet、build通过；真实MySQL两包669测试/子测试通过。M1内存/SQL各107例、v2共39例完整请求/响应摘要与本轮前一致，未修改任何golden。全部原1k/10k、追加/历史/365日查询性能预算及标准Dockerfile全新Compose的M1/v2/恢复/追加/历史/稀疏与重启闭环通过；只清理本次独立资源，未自动commit。[本轮完整证据](evidence/dto-readability.json)。历史M2验收结论不因本次结构整理改变。
+
+
+## 请求适配与错误处理精简（2026-12-12）
+
+基线5ead47a。删除Service/requestError、httpcompat/apiError、httpx/apiError三个重复结构，HTTP响应只分类共享errorx.Error和取消/超时，不再需要Classification接口。业务错误的code/reason/field/event_id及首个校验错误顺序保持，金融内核pnl.Error的领域分类仍保留。
+
+移除cloneRules、httpcompat.ValidateToken、API.write薄包装，调用已有公共实现；维护Service重建直接返回Domain结果，保留Service/Provider/Wire边界。filter直接接收对应正则，去掉asset/symbol/event字符串分派。
+
+查询有原始query时只解析该来源；直接Service调用在一个显式类型分支中读取生成请求字段，保留optional的缺席/空字符串/false/0和有符号分页、无符号版本边界。删除DTO→JSON→map→query编解码往返；POST有原始body时保持原文，无原文则直接序列化生成请求一次，运输字段由既有json:"-"排除，再复用严格正文/业务校验。HTTP绑定及原始输入的重复/未知键、金额字符串、JSON null和账户载体限制保持；没有新增镜像DTO、反射/泛型转换器、包、IDL字段或路由。
+
+新增23组HTTP与直接Service完整响应对照，先在原实现通过，再随最终仓库竞态回归通过；覆盖七类查询、有效和非法日期/筛选/mode、分页边界、原始参数优先、重复/未知参数、创建、空与null批次。既有M1内存/MySQL各107例、v2共39例完整请求/响应摘要与本轮前逐项一致，不改golden。最终生成一致性、竞态/vet/build、真实MySQL两包669测试/子测试、全部原性能预算及标准Dockerfile全新Compose（M1/v2/恢复/追加/历史/稀疏/重启）通过。[完整证据](evidence/request-error-simplification.json)。仅清理本次独立资源，未自动提交；M2金融/验收结论保持。

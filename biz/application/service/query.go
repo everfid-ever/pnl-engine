@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -13,7 +14,7 @@ import (
 )
 
 func parameters(req requestSource, names string) (url.Values, error) {
-	v, err := url.ParseQuery(requestQuery(req))
+	v, err := requestValues(req)
 	if err != nil {
 		return nil, invalid("query")
 	}
@@ -63,21 +64,12 @@ func cutoff(v url.Values) (*time.Time, error) {
 	}
 	return nil, nil
 }
-func filter(v url.Values, name string, pattern string) (string, error) {
+func filter(v url.Values, name string, pattern *regexp.Regexp) (string, error) {
 	s, ok := v[name]
 	if !ok {
 		return "", nil
 	}
-	valid := false
-	switch pattern {
-	case "asset":
-		valid = assetSyntax.MatchString(s[0])
-	case "symbol":
-		valid = symbolSyntax.MatchString(s[0])
-	case "event":
-		valid = eventSyntax.MatchString(s[0])
-	}
-	if !valid {
+	if !pattern.MatchString(s[0]) {
 		return "", invalid(name)
 	}
 	return s[0], nil
@@ -95,5 +87,5 @@ func inputFailure(err error, kind string, events []pnl.Event) error {
 			break
 		}
 	}
-	return &requestError{e.Code, e.Reason, field, e.EventID}
+	return errorx.New(e.Code, e.Reason, field, e.EventID)
 }

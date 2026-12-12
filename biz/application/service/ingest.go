@@ -57,7 +57,7 @@ func (s *IngestService) GetEvents(ctx context.Context, req *api.GetEventsReq) (*
 		return nil, err
 	}
 	q := portfolio.EventQuery{Page: 1, PageSize: 100}
-	q.ID, err = filter(v, "event_id", "event")
+	q.ID, err = filter(v, "event_id", eventSyntax)
 	if err != nil {
 		return nil, err
 	}

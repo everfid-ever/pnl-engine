@@ -108,7 +108,7 @@ func (s *AnalysisService) GetDaily(ctx context.Context, req *api.GetDailyReq) (*
 	if err != nil {
 		return nil, err
 	}
-	asset, err := filter(v, "asset", "asset")
+	asset, err := filter(v, "asset", assetSyntax)
 	if err != nil {
 		return nil, err
 	}
@@ -158,11 +158,11 @@ func (s *AnalysisService) GetTradePNL(ctx context.Context, req *api.GetTradePNLR
 			return nil, invalid("mode")
 		}
 	}
-	asset, err := filter(v, "asset", "asset")
+	asset, err := filter(v, "asset", assetSyntax)
 	if err != nil {
 		return nil, err
 	}
-	symbol, err := filter(v, "symbol", "symbol")
+	symbol, err := filter(v, "symbol", symbolSyntax)
 	if err != nil {
 		return nil, err
 	}

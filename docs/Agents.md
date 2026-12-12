@@ -52,6 +52,7 @@ httpx.PostProcess(ctx, c, &req, resp, err)
 ### DTO组装与函数拆分
 
 - 一次性响应对象在所属Service用例内直接构造；列表在循环内填充生成DTO字段，不再拆成“列表转换→单项转换→返回字面量”的调用链。
+- 不增加仅转调同名公共函数的包装，直接调用已有实现；Service边界需要的转发直接return结果。筛选校验显式传正则，不用字符串选择策略。
 - 提取方法须有真实复用、独立规则或足够复杂的职责。字段一一对应、只被调用一次的映射不单独建方法；不为每个DTO机械配转换函数。
 - 共享的金额舍入/错误收集、UTC、费用/问题列表和可选诊断处理可以保留。跨用例统一的元数据直接组装，不再套基础元数据或临时领域对象转发。
 - 字段较多时展开结构体字面量，采用具体业务变量名；不以压成一行或引入通用泛型/反射转换器减少代码。保留原nil/空集合、optional字段、省略规则、首个显示错误及全部金融口径。
@@ -128,13 +129,13 @@ make check
 
 `make check-generated` 只做核验：复制当前 `.hz`、IDL、Controller/Router/DTO 到临时目录，再执行完全相同的 make update，比较集合与字节；不写回工作树。生成说明只在本节维护，idl 中不再放 README。
 
-HTTP 的 `BindAndValidate` 对生成请求做绑定，在 HTTP 边界用反射填写 RawQuery/RawBody 两个运输元字段；AccountID按Thrift query/body注解绑定，但实际用例以严格解析的原始query/body为准；反射不进入 Domain 或金融结果转换。Service 的原始 query/body 严格校验继续负责未知/重复字段、字符串/数字类型及错误 reason/field。直接 Service 调用通过生成结构的 JSON tags 进入同一解析规则，去除 ProtoReflect/protojson/Struct 适配。
+HTTP 的 `BindAndValidate` 对生成请求做绑定，在 HTTP 边界用反射填写 RawQuery/RawBody 两个运输元字段；AccountID按Thrift query/body注解绑定，但实际用例以严格解析的原始query/body为准；反射不进入 Domain 或金融结果转换。Service 的原始 query/body 严格校验继续负责未知/重复字段、字符串/数字类型及错误 reason/field。直接 Service 查询通过显式类型分支读取生成字段，保留optional字段的nil/空值/false/0差异，不再做DTO→JSON→map→query往返。POST直接序列化生成请求一次（运输字段json:"-"），再进入同一严格正文校验；原始query/body存在时优先使用，不混合两套来源。去除ProtoReflect/protojson/Struct适配。
 
 每次修改接口前先阅读本文，并按 IDL → Router/DTO → Controller → Service → Domain（如适用）→ Infra → Provider/Wire → Tests 顺序核验。生成工具版本见本节，运行依赖以 [go.mod](../go.mod) 为准。
 
 ## 7. 错误、测试与全局维护
 
-- Service/Domain 返回结构化 Go error，固定状态码与错误信封集中在 httpx；禁止按中文错误文本分类。
+- Service/Domain及HTTP适配直接使用共享pkg/errorx.Error（纯金融内核的pnl.Error由领域分类）。禁止再定义同字段requestError/apiError及Classification转接接口；固定状态码与错误信封集中在httpx，禁止按中文错误文本分类。
 - 保留全部现有金融、故障和事务断言，不为重构修改金样例或删除测试。开发不要求机械增加单测，但原有检查必须通过。
 - M1逐接口请求、setup和完整预期响应在 `testdata/contract/m1`；内存及MySQL HTTP复用tests/testutil执行器。接口行为修改时逐项核对预期来源，禁止用实际输出自动覆盖金样例；完整JSON比对只规范化已校验的request_id。报告见[M1接口验收](m1-api-acceptance.md)。
 - 仓库级分层与构造约束集中在 `tests/architecture_test.go`，使用tests测试包，随 `go test ./...` 执行；不单独设置根目录architecture目录。

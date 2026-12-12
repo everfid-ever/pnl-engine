@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
+	"github.com/everfid-ever/pnl-engine/pkg/errorx"
 	"github.com/everfid-ever/pnl-engine/pkg/jsonstrict"
 )
 
@@ -22,10 +23,10 @@ var symbolSyntax = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,15}-[A-Z][A-Z0-9]{0,15}$
 var timestamp = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?Z$`)
 
 func invalid(field string) error {
-	return &requestError{"INVALID_REQUEST", "INVALID_FORMAT", field, ""}
+	return errorx.New("INVALID_REQUEST", "INVALID_FORMAT", field, "")
 }
 func business(reason, field string) error {
-	return &requestError{"VALIDATION_FAILED", reason, field, ""}
+	return errorx.New("VALIDATION_FAILED", reason, field, "")
 }
 func object(b []byte, allowed, required string, field string) (map[string]json.RawMessage, error) {
 	m, err := jsonstrict.Object(b, strings.Fields(allowed), strings.Fields(required))
@@ -293,7 +294,7 @@ func batch(b []byte, name string, limit int) (string, []json.RawMessage, error) 
 		return "", nil, invalid("/" + name)
 	}
 	if len(rows) > limit {
-		return "", nil, &requestError{"BATCH_TOO_LARGE", strings.ToUpper(name), "/" + name, ""}
+		return "", nil, errorx.New("BATCH_TOO_LARGE", strings.ToUpper(name), "/"+name, "")
 	}
 	return id, rows, nil
 }

@@ -17,12 +17,6 @@ const BodyBytes int64 = 2 << 20
 
 func invalid(field string) error { return errorx.New("INVALID_REQUEST", "INVALID_FORMAT", field, "") }
 
-type apiError struct{ Code, Reason, Field, EventID string }
-
-func (e *apiError) Error() string { return e.Code + ": " + e.Reason }
-func (e *apiError) Classification() *errorx.Error {
-	return errorx.New(e.Code, e.Reason, e.Field, e.EventID)
-}
 func readBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 	if len(r.Header.Values("Content-Type")) != 1 || (r.Header.Get("Content-Encoding") != "" && r.Header.Get("Content-Encoding") != "identity") {
 		return nil, invalid("Content-Type/Content-Encoding")
@@ -37,14 +31,14 @@ func readBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 		}
 	}
 	if r.ContentLength > BodyBytes {
-		return nil, &apiError{"BATCH_TOO_LARGE", "BODY_BYTES", "body", ""}
+		return nil, errorx.New("BATCH_TOO_LARGE", "BODY_BYTES", "body", "")
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, BodyBytes)
 	defer r.Body.Close()
 	b, err := io.ReadAll(r.Body)
 	if err != nil {
 		if _, ok := err.(*http.MaxBytesError); ok {
-			return nil, &apiError{"BATCH_TOO_LARGE", "BODY_BYTES", "body", ""}
+			return nil, errorx.New("BATCH_TOO_LARGE", "BODY_BYTES", "body", "")
 		}
 		return nil, invalid("body")
 	}
