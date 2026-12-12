@@ -8,7 +8,7 @@
 
 ## 验收依据与关闭条件
 
-依据[需求R01–R13](requirements.md)、[Z01–Z40标准](acceptance-criteria.md)、[M2计划](m2-implementation-plan.md)及[来源A01–A08/D05决策](zeng-alignment.md)。D05的比例是本项目已冻结的统计归因工程决策，不声称为作者唯一指定。统一Engine仍负责全部入口，不新建计算器/Provider/镜像DTO。
+依据[需求R01–R13](requirements.md)、[Z01–Z40标准](acceptance-criteria.md)、[实施计划](implementation-plan.md)及[来源A01–A08/D05决策](zeng-alignment.md)。D05的比例是本项目已冻结的统计归因工程决策，不声称为作者唯一指定。统一Engine仍负责全部入口，不新建计算器/Provider/镜像DTO。
 
 | M2门槛 | 审计结果 | 核对要点 |
 |---|---|---|
@@ -56,7 +56,7 @@
 | F02 | incremental一直默认false，缺少规则/实际后端能力的明确判定 | 增加共享Domain能力方法，Service填写已有生成布尔字段；仅v2+范围写仓储为true，M1/内存参考/序列化后端false |
 | F03 | “全量审计”“恢复验证”容易被解释为查询已验证来源链及全部金融状态 | 以真实读取、窗口外损坏和来源版本故障测试明确两种边界；细分verified/full_replay/rejected解释 |
 | F04 | 独立局部报告缺少同一账户跨追加、作废、重新生效、跨日及行情缺口的组合证据 | 新增完整生命周期差分：混合quote及四种费币、PT、VOID/重激活/移日、改quote价/撤诊断价、新日、无交易日后恢复报价；每步验证持久状态/可信恢复及多个查询起点 |
-| F05 | 活动文档同时存在“未实现/仍false”和“局部已实现”，无法直接判断当前阶段 | 统一当前R/A/Z状态与能力定义；历史报告保留原数据/当时flag，不自动改写历史证据 |
+| F05 | 活动文档同时存在“未实现/仍false”和“局部已实现”，无法直接判断当前阶段 | 统一当前R/A/Z状态与能力定义；历史记录保留原数据/当时flag，可从Git历史查询，不改写原始证据 |
 
 特别地，verify-recovery返回verified=true且full_replay=true时，只能说明原始内容可完整回放，不能当作可信检查点续算通过。对发布版本分组的故障注入，本次查询仍得到正确期间PNL323；维护输出明确拒绝INPUT_COVERAGE并完整回退。可信恢复需同时核对full_replay=false、recovered_from及rejected；正常M1本来就走参考回放。
 
@@ -70,7 +70,7 @@
 
 ## 逐项核对与运行证据
 
-Z01–Z40逐项核对：31项在明确列出的M2/继承后端范围PASS，9项NOT_RUN。该计数不表示31项的M3/M4子范围全部关闭，更不以通过率替代必验项。Z01/Z21/Z23/Z28/Z39的后续子目标继续保留。机器可核对清单见[m2-criteria.json](evidence/m2-criteria.json)。
+Z01–Z40逐项核对：31项在明确列出的M2/继承后端范围PASS，9项NOT_RUN。该计数不表示31项的M3/M4子范围全部关闭，更不以通过率替代必验项。Z01/Z21/Z23/Z28/Z39的后续子目标继续保留。机器可核对清单。
 
 | 标准 | 结果及范围 | 核对结论 | 代表性依据/测试 |
 |---|---|---|---|
@@ -101,18 +101,18 @@ Z01–Z40逐项核对：31项在明确列出的M2/继承后端范围PASS，9项N
 | Z25 | PASS（M2兼容） | 14REST、未启用stream、默认/显式窗口与完整JSON | [依据](../tests/integration/multi_quote_persistence_test.go)；`TestMultiQuoteHTTPMySQLContractsAndCSV` |
 | Z26 | PASS（M2兼容） | 真实CSV经REST，行号/批次/重试/失败原子性保持 | [依据](../tests/integration/csv_integration_test.go)；`TestCSVRealHTTPRetryCorrectionAndBatchFailure` |
 | Z27 | NOT_RUN（跨仓库页面） | 后端JSON/版本契约已验；独立前端展示及联调不在M2验收内 | [依据](frontend-design.md) |
-| Z28 | PASS（M2启动部分） | 全新Compose/认证/就绪/缺价与规则切换；M3依赖另验 | [依据](evidence/m2-compose-m1.json) |
+| Z28 | PASS（M2启动部分） | 全新Compose/认证/就绪/缺价与规则切换；M3依赖另验 | [启动与就绪测试](../biz/adaptor/httpcompat/api_test.go) |
 | Z29 | PASS（M2扩展） | schema2、80位SQL状态、重建/重启及两类结果 | [依据](../biz/infra/mapper/mysql/append_integration_test.go)；`TestExactAllocatedFlowsSurviveAppendAndHistoricalSQLContinuation` |
 | Z30 | PASS（M2核心） | 真实范围写、可信恢复、稀疏状态、最近数量与每日估值；查询全量摘要边界明确 | [依据](../tests/integration/sparse_performance_test.go)；`TestSparseQuietYearPerformance` |
 | Z31 | PASS（M2核心） | 历史日期/币对/费币/VOID/行情修订撤回，原子尾部替换与参考一致 | [依据](../biz/infra/mapper/mysql/tail_integration_test.go)；`TestHistoricalTailRevisionsMatchIndependentFinancialAndFullReference` |
-| Z32 | NOT_RUN（M3） | Kafka提交/重复/分区消费尚未实现，保持目标 | [依据](m2-implementation-plan.md) |
-| Z33 | NOT_RUN（M3） | WS提交后通知和断线恢复尚未实现，保持目标 | [依据](m2-implementation-plan.md) |
-| Z34 | NOT_RUN（M3） | Redis/ClickHouse一致/降级未实现，保持目标 | [依据](m2-implementation-plan.md) |
-| Z35 | NOT_RUN（M3） | 历史作业/调度/实时核对未实现，保持目标 | [依据](m2-implementation-plan.md) |
+| Z32 | NOT_RUN（M3） | Kafka提交/重复/分区消费尚未实现，保持目标 | [实施计划](implementation-plan.md) |
+| Z33 | NOT_RUN（M3） | WS提交后通知和断线恢复尚未实现，保持目标 | [实施计划](implementation-plan.md) |
+| Z34 | NOT_RUN（M3） | Redis/ClickHouse一致/降级未实现，保持目标 | [实施计划](implementation-plan.md) |
+| Z35 | NOT_RUN（M3） | 历史作业/调度/实时核对未实现，保持目标 | [实施计划](implementation-plan.md) |
 | Z36 | NOT_RUN（M4） | 至少两个Go实例/共享发布/网关未验，保持目标 | [依据](acceptance-criteria.md) |
 | Z37 | NOT_RUN（M4） | 多来源映射、身份归并策略未验，保持目标 | [依据](acceptance-criteria.md) |
 | Z38 | NOT_RUN（M4） | 最终运行指标和故障演练未验，保持目标 | [依据](acceptance-criteria.md) |
-| Z39 | PASS（M2本地负载） | 1k/10k、追加/历史更正、365日稀疏查询预算；最终吞吐并发M4另验 | [依据](evidence/m2-performance-sparse.json) |
+| Z39 | PASS（M2本地负载） | 1k/10k、追加/历史更正、365日稀疏查询预算；最终吞吐并发M4另验 | [稀疏规模测试](../tests/integration/sparse_performance_test.go) |
 | Z40 | NOT_RUN（M4完整备份恢复） | 本轮已验全新Compose/进程及MySQL重启/重建；完整冷备异库恢复等最终步骤仍待M4 | [依据](acceptance-criteria.md) |
 
 ### 需求与来源追踪
@@ -135,22 +135,11 @@ Z01–Z40逐项核对：31项在明确列出的M2/继承后端范围PASS，9项N
 
 A01–A04对应后端金融及指标输出通过；A05的M2累计/最近状态/增量及历史尾部通过。A06–A08不因本次后端验收被删除或标记完成。D05已冻结的工程解释继续保留，D12/D13分别记录查询校验与能力声明，均不改变作者金融公式。
 
-### 最终实际仓库运行记录
+### 实际验收范围
 
-基线fd0bb3a，本轮未自动提交，实际源码位于`/Users/everfid/pnl-engine`；[兼容证据](evidence/m2-compatibility.json)记录变更Go源码SHA256及冻结文件，避免将基线commit误认作本轮未提交实现。工具链Go1.25.5/darwin-arm64、MySQL8.4.7、Hertz0.9.7、thriftgo0.4.3、Wire0.7.0。最终检查在实际仓库运行；中间候选树结果不代替最终结果。
+2026-12-12在基线fd0bb3a及该轮变更上完成生成、竞态、vet/build、真实MySQL两包669测试/子测试（74个顶层）、M1内存/MySQL各107例及v2共39例完整JSON比对、全部既有性能预算与标准Dockerfile全新Compose闭环。后续工程重构另由[23组入口对照](../biz/adaptor/httpcompat/generated_request_test.go)覆盖HTTP与直接Service的完整响应兼容。
 
-| 检查 | 实际结果 | 证据 |
-|---|---|---|
-| make update / make wire / make check-generated | 全部PASS；真实工具生成后无DTO/Router/Wire变化 | [检查记录](evidence/m2-checks.json) |
-| go test -race ./... / go vet ./... / go build ./cmd/... | 全部PASS；包含分层架构与新微秒边界/后端能力测试 | [检查记录](evidence/m2-checks.json) |
-| 两包真实MySQL竞态集成 | 669测试/子测试、74顶层测试，0失败 | [命令/包结果/新增测试清单](evidence/m2-integration.json) |
-| M1完整HTTP JSON | 内存、真实MySQL各107例；两次均与本轮前固定完整请求/响应摘要一致 | [兼容记录](evidence/m2-compatibility.json)、[M1完整JSON来源](m1-api-acceptance.md) |
-| v2真实SQL/HTTP/CSV | 39例完整响应与预期一致；仅config.incremental允许差异 | [兼容记录](evidence/m2-compatibility.json)、[完整请求/响应](../testdata/contract/multi-quote.json) |
-| 全部原性能门槛 | M1/参考/v2持久化/追加/历史HTTP/历史SQL/365日稀疏全部PASS | 下表及对应原始JSON |
-| 全新实际Dockerfile Compose | M1、v2规则切换/旧账户503→显式重建、恢复、追加、历史、稀疏、重启/重建全部PASS | [检查记录](evidence/m2-checks.json)、下述运行证据 |
-| 资源清理 | 专用MySQL与本轮Compose容器/卷已移除且核查剩余0；未操作用户开发数据库 | [清理记录](evidence/m2-checks.json) |
-
-77个冻结文件逐字节保持：IDL/生成DTO/Router、原testdata（唯一批准的现有能力布尔值除外）、001–004、canonical-v1、依赖与生成配置等。金融golden未由实际输出重写；M1两套完整JSON与本轮前摘要再次一致。v2 fixture的结构化差异严格仅`/cases/2/response/body/data/capabilities/incremental: false→true`。无新增迁移/路由/DTO字段。能力的完整请求/响应见[能力JSON](examples/m2-capability.json)。
+当时77个冻结文件逐字节保持；金融golden未由实际输出重写，v2契约唯一允许的差异为config.capabilities.incremental从false变true。当前完整请求和独立预期分别保存在[M1契约](../testdata/contract/m1)与[v2契约](../testdata/contract/multi-quote.json)。复现步骤及历史原始产物查询方法见[验证与复现](verification.md)。
 
 ### 规模与性能复核
 
@@ -159,21 +148,21 @@ A01–A04对应后端金融及指标输出通过；A05的M2累计/最近状态/�
 | 1,000 | 20 / 2569 | 367 | 365 | 34.927 | 73.31 |
 | 10,000 | 20 / 2569 | 367 | 365 | 86.259 | 75.06 |
 
-[原始测量及预算](evidence/m2-performance-sparse.json)：每次查询≤5000ms、累计峰值≤512MiB。20行是结果状态，367个每日检查点另计；不能把省结果行描述成检查点也稀疏。金融恢复点后有效事件为0，不代表原始SQL读取为0。查询全量内容校验仍O(历史)，本地10k表现不代替最终大规模/并发SLO。
+预算：每次查询≤5000ms、累计峰值≤512MiB。20行是结果状态，367个每日检查点另计；不能把省结果行描述成检查点也稀疏。金融恢复点后有效事件为0，不代表原始SQL读取为0。查询全量内容校验仍O(历史)，本地10k表现不代替最终大规模/并发SLO。
 
-| 负载 | 本轮核对 | 原始证据 |
-|---|---|---|
-| M1 1k/10k CSV→HTTP→MySQL | 导入/重试、查询、完整参考与RSS均在冻结预算内 | [M1](evidence/m2-performance-m1.json) |
-| v2独立参考/真实持久化 | 1k/10k完整、追加参考、更正/撤价，独立金额与完整JSON保持 | [参考](evidence/m2-performance-reference.json)、[SQL/HTTP](evidence/m2-performance-multi-quote.json) |
-| 普通追加100条/新日 | 不重读旧事件前缀；最多2个检查点、新日100事件/1边界/3资产+3交易行，≤3s/512MiB；每步精确参考一致 | [追加计数/EXPLAIN/时延](evidence/m2-performance-append.json) |
-| 1日历史更正HTTP | 1k/10k三次修订，中位20.881/86.491ms，在2s/5s预算内 | [HTTP](evidence/m2-performance-tail-http.json) |
-| 10日历史后半更正 | 只重算受影响5日、保留前缀字节；500/5000事件，20资产+15交易行；事件价/quote价/VOID及必需价撤回原子拒绝通过 | [真实SQL范围/计划](evidence/m2-performance-tail-sql.json) |
+| 负载 | 本轮核对 |
+|---|---|
+| M1 1k/10k CSV→HTTP→MySQL | 导入/重试、查询、完整参考与RSS均在冻结预算内 |
+| v2独立参考/真实持久化 | 1k/10k完整、追加参考、更正/撤价，独立金额与完整JSON保持 |
+| 普通追加100条/新日 | 不重读旧事件前缀；最多2个检查点、新日100事件/1边界/3资产+3交易行，≤3s/512MiB；每步精确参考一致 |
+| 1日历史更正HTTP | 1k/10k三次修订，中位20.881/86.491ms，在2s/5s预算内 |
+| 10日历史后半更正 | 只重算受影响5日、保留前缀字节；500/5000事件，20资产+15交易行；事件价/quote价/VOID及必需价撤回原子拒绝通过 |
 
 追加/尾部使用测试2万条限额以容纳10k+后续修订，生产默认1万不变。返回/解码计数与EXPLAIN ANALYZE分别保留，不以估算或内部计数冒充ROWS_EXAMINED。RSS为整个测试进程累计峰值，包含驱动/HTTP/fixture/参考；上述单机负载不代表生产容量承诺。
 
 ### 标准镜像部署闭环
 
-[M1](evidence/m2-compose-m1.json)验证14个操作、认证、CSV及版本/修订；[v2](evidence/m2-compose-v2.json)验证旧账户阻断、同版本显式重建、CSV重复与PNL323/ETH-BTC99/ETH归集333；[恢复](evidence/m2-compose-recovery.json)验证跨重启可信续算；[追加](evidence/m2-compose-append.json)验证版本4及旧结果不重写；[历史更正](evidence/m2-compose-history.json)验证版本5、PNL324及安全前缀；[稀疏](evidence/m2-compose-sparse.json)验证实际UTC日下26/84行、五天完整输出、PNL50、日PNL[10,null,null,null,10]、同窗口累计率null和独立后续窗口0.04。查询只读、重复版本不变，MySQL/应用重启与显式重建保持金融结果及版本，日志无凭据。
+M1验证14个操作、认证、CSV及版本/修订；v2验证旧账户阻断、同版本显式重建、CSV重复与PNL323/ETH-BTC99/ETH归集333；恢复验证跨重启可信续算；追加验证版本4及旧结果不重写；历史更正验证版本5、PNL324及安全前缀；稀疏查询验证实际UTC日下26/84行、五天完整输出、PNL50、日PNL[10,null,null,null,10]、同窗口累计率null和独立后续窗口0.04。查询只读、重复版本不变，MySQL/应用重启与显式重建保持金融结果及版本，日志无凭据。
 
 Compose只覆盖部署/运行闭环，不代替固定时钟下的全部金融契约和故障测试；全部并行证据共同支持M2签收。测试容器/卷已经清理，报告不依赖保留运行中的演示服务。
 

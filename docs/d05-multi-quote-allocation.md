@@ -1,6 +1,6 @@
 # D05：多计价币下期初与充提的分配规则
 
-日期：2026-12-11 · 状态：完整回放/SQL/API/CSV已通过本地后端验收 · 目标规则：zeng-pnl-v2
+日期：2026-12-12 · 状态：正式分配决策，已纳入M2本地后端验收 · 规则：zeng-pnl-v2
 
 ## 1. 来源边界与决策
 
@@ -14,7 +14,7 @@
 
 ## 2. 规则配置与默认值
 
-以下为P08目标配置片段，**P08.1解析器及离线参考计算已支持v2，HTTP与数据库已支持v2，但旧账户须先002迁移及显式重建，默认config/rules.json仍保留M1**：
+以下为v2配置片段。默认config/rules.json保持M1；切换前须显式迁移至004并核对旧账户规则后重建：
 
 ```json
 {
@@ -40,7 +40,7 @@
 | symbol配置变化 | 新增/移除会改变完整集合，必须提供新版本规则并重建，不在旧规则下静默重分配 |
 | 权重相同但JSON键顺序不同 | 语义相同；按ASCII symbol排序规范化，不受map遍历顺序影响 |
 
-权重的比例是w/W，不要求整数之和为100。0权重只表示不分配期初/流量，不禁止该symbol存在真实成交。不得用过滤结果计算W。更改权重、资产/币对或估值策略须新rules_version；P08必须落实含全部内容的rules_digest校验，同版本不同内容拒绝使用。
+权重的比例是w/W，不要求整数之和为100。0权重只表示不分配期初/流量，不禁止该symbol存在真实成交。不得用过滤结果计算W。更改权重、资产/币对或估值策略须新rules_version；必须核对包含完整配置的rules_digest，同版本不同内容拒绝使用。
 
 ## 3. 哪些量要分配
 
@@ -119,18 +119,18 @@ ETH-BTC买入的原始quote可为0.0065 BTC、事件BTC价20000，换算值130�
 
 另一个必须保留的口径反例：1 ETH期初100按1:1分配，仅ETH-BTC卖出1 ETH得120、期末ETH价110，无费用。两个桶closing分别0、10，U分别5、0，交易汇总15；账户资产PNL为20。总成交未超真实余额，不能拒绝；也不能把未归属于卖出桶的0.5 ETH成本暗中移过去。这个差异由选定的统计归因规则产生，不是实际持仓或资产收益计算错误；对外不得将交易汇总标成账户净收益。
 
-机器可读的[设计参考算例](examples/d05-allocation-cases.json)给出守恒、精度、筛选和聚合反例。这些设计片段现已转为Go分配/聚合测试；合法完整账户回放与独立预期见[计算报告](multi-quote-reference.md)。SQL/入口验收现已通过，见[持久化报告](multi-quote-persistence.md)。
+机器可读的[设计参考算例](../testdata/multi-quote/d05-allocation-cases.json)给出守恒、精度、筛选和聚合反例。这些设计片段现已转为Go分配/聚合测试；合法完整账户回放与独立预期见[需求与金融口径](requirements.md)。SQL/入口验收现已通过，见[技术方案](technical-design.md)。
 
 ## 7. 版本、兼容与关闭条件
 
 | 项目 | M1兼容基线 | 已实现多计价币范围 |
 |---|---|---|
 | 计算规则 | zeng-pnl-v1，BASE/USDT | zeng-pnl-v2，含固定分配及多币种换算 |
-| HTTP | v0.4，现有路径/账户载体 | 路径和载体不变，[v0.5增量契约](m2-contract.md)已冻结，v2离线/HTTP/CSV/SQL已闭环，M1响应保持 |
+| HTTP | v0.4，现有路径/账户载体 | 路径和载体不变，[规则与数据契约](rules.md)已冻结，v2离线/HTTP/CSV/SQL已闭环，M1响应保持 |
 | 输入canonical | pnl-input-v1 | 输入结构不新增归属字段，目标继续v1；必须证明旧输入字节/哈希不变 |
 | 精确状态 | schema_version=1 | 已实现state_schema_version=2，携带规则内容指纹/分币对流量及累计字段 |
-| 能力 | multi_quote=false、incremental=false | v2规则multi_quote=true；incremental仍false |
+| 能力 | multi_quote=false、incremental=false | v2规则multi_quote=true；incremental按范围写仓储支持输出 |
 
 权重是派生规则，不写进事件内容哈希。规则变化必须显式重建所有受影响账户的派生结果，保留输入和data_version，不允许把旧结果只换rules_version标签。IDL/可选DTO、完整参考计算和SQL/HTTP/CSV现已接线；默认config/rules.json保持M1，v2服务能力按目标规则与显式重建启用。001原DDL保持，002增加发布指纹。
 
-D05当前为 **IMPLEMENTED_AND_VERIFIED**（完整回放/SQL/API/CSV的本地后端范围）：规则校验、守恒、过滤不变、各桶求和、真实资金腿、原子发布/回滚、跨重启规则绑定、完整HTTP及CSV和M1兼容均已验证，见[持久化报告](multi-quote-persistence.md)。这不使M2的检查点、增量、稀疏状态或历史尾部重算完成，也不代替项目最终/独立人工签收。权重解释变化仍须先修订本决策、需求、规则版本与参考算例。
+D05为 **IMPLEMENTED_AND_VERIFIED**：固定权重的规则、守恒、过滤/聚合、真实资金腿、持久化与重建、HTTP/CSV及M1兼容已验，并纳入[M2统一验收](m2-acceptance.md)。权重解释变化须同步本决策、需求、规则版本和独立算例；M3/M4及整体产品验收仍按原目标完成。

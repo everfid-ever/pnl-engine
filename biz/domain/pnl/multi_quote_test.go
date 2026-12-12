@@ -192,7 +192,7 @@ func TestMultiQuoteD05CompleteAccount(t *testing.T) {
 }
 
 func TestD05AllocationExamples(t *testing.T) {
-	bytes, err := os.ReadFile("../../../docs/examples/d05-allocation-cases.json")
+	bytes, err := os.ReadFile("../../../testdata/multi-quote/d05-allocation-cases.json")
 	if err != nil {
 		t.Fatal(err)
 	}

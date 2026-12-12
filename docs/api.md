@@ -2,11 +2,7 @@
 
 版本：v0.5 · 日期：2026-12-12 · 状态：M1兼容；多计价币REST/CSV/SQL已实现并本地验证；独立前端另行实现；M3 WebSocket待实现；M1金融v0.3/zeng-pnl-v1保持，v2规则为zeng-pnl-v2
 
-业务定义见[需求](requirements.md)，来源决策见[对齐基线](zeng-alignment.md)。当前已提供本地可运行HTTP服务，命令和证据见[P06报告](p06-report.md)，未部署为公共服务。接口名和JSON结构是本项目补充，指标含义受对齐基线约束。
-
-逐接口可重放请求、完整预期响应与实际验收结果见[M1接口验收报告](m1-api-acceptance.md)。GET按query及无正文描述，POST保存实际JSON；固定时钟与request_id规范化规则在报告中说明。
-
-M2规划见[D05分配规则](d05-multi-quote-allocation.md)及[M2实现计划](m2-implementation-plan.md)。M1的v0.4响应集合保持；v0.5新增字段见[规则与接口契约](m2-contract.md)。[持久化与接口报告](multi-quote-persistence.md)给出39个真实SQL/HTTP完整请求响应、CSV和迁移运行说明。multi_quote只在v2分配规则下为true；incremental在v2+范围增量仓储下为true，M1/完整回放后端仍false。
+业务定义见[需求](requirements.md)，规则/状态见[数据契约](rules.md)，来源解释见[决策](zeng-alignment.md)。本文件定义HTTP协议；启动与CLI见[README](../README.md)，完整请求及预期响应见[M1验收](m1-api-acceptance.md)和[v2契约](../testdata/contract/multi-quote.json)。
 
 ## 1. 操作清单与阶段
 
@@ -221,7 +217,7 @@ M3启用WebSocket，query.account_id必填，URL中不得包含Token。非浏览
 
 把trade-2以revision=2改为价/金额95，其他不变：现金5、权益115、资产PNL=14；交易closing=−1、U=15、total=14、ROI=14/95、diluted_cost=95，账户版本3。旧版C=96/U=14的示例撤销。
 
-这些金额已由M0离线CLI、独立expected字段及P06 HTTP验证，G、修订、幂等和SQL失败链路已通过真实MySQL；实际服务进程也复现G。CSV及Compose由P07实际验证，见[P07报告](p07-report.md)；M2本地后端已通过[统一验收](m2-acceptance.md)，M3–M4尚未完成。内置页面已移除，独立前端的组织和联调要求见[前端设计](frontend-design.md)，其实现与验收尚未完成。CSV与外部客户端复用同一模型和版本。
+这些金额已由M0离线CLI、独立expected字段及P06 HTTP验证，G、修订、幂等和SQL失败链路已通过真实MySQL；实际服务进程也复现G。CSV及Compose由P07实际验证，见[验证与复现](verification.md)；M2本地后端已通过[统一验收](m2-acceptance.md)，M3–M4尚未完成。内置页面已移除，独立前端的组织和联调要求见[前端设计](frontend-design.md)，其实现与验收尚未完成。CSV与外部客户端复用同一模型和版本。
 
 ## 多计价币运行约定
 
@@ -231,21 +227,7 @@ HTTP不迁移或自动重建。缺迁移、未绑定旧账户或配置/发布身
 
 ## 检查点部署与兼容
 
-数据库须显式迁移至004；缺迁移时现有就绪/业务接口继续按原约定拒绝。检查点只供多计价币维护恢复，未新增HTTP操作、参数或响应字段，也未手改生成DTO；M1完整JSON和v2可选字段保持。检查点损坏不影响现有HTTP/CSV完整回放，原输入/投影损坏仍按原规则拒绝。只读维护命令`pnl-db verify-recovery --account ID --rules FILE`的输出及回退说明见[检查点报告](checkpoint-recovery.md)。multi_quote仍随规则启用，incremental按v2规则及范围增量仓储能力输出。
-
-## 普通追加部署与协议兼容
-
-当前部署须显式迁移至004。合格多计价币新事件/价格经原/event/import和/valuation_price/import及CSV进入范围追加；补录、修订和撤回按历史尾部选择安全点，不可信或起点变化时同锁完整回放；重复完整校验输入/结果内容但不写。14个REST操作、IDL/生成字段、CSV表头、写响应和所有金融/null定义保持。未初始化旧账户的首次有效导入完整初始化，普通请求不迁移。
-
-内部ExecutionStats/来源链不进入响应；M2本地后端整体验收通过，incremental在v2+范围增量仓储下为true。普通追加即时范围校验、查询/就绪的全量内容校验和显式维护的来源/金融校验分别说明，见[追加设计与证据](append-incremental.md)。缺迁移/规则身份不匹配按原503处理，资金不足/限额等仍沿原错误映射且不提交部分结果。
-
-## 历史更正与协议兼容
-
-现有/event/import、/valuation_price/import及CSV修订输入不变，没有新增路由、字段或客户端开关。相同修订重复仍原响应/版本；新修订仅改变既有data_version和相应金额。内部tail_replay、恢复边界和删除计数不暴露为HTTP字段，因此本次IDL及生成产物保持原字节。必需价撤回仍返回原422错误信封且整批不提交；可选诊断缺价仍null+issues。普通追加、历史尾部及稀疏查询已通过M2本地验收；查询保留全量内容摘要校验，金融回放从最近状态接续；incremental按v2/仓储能力声明。详见[历史更正设计与验收](historical-tail.md)。
-
-## 稀疏存储与查询兼容
-
-14个REST操作、路径、query/body载体及响应字段保持；IDL/生成DTO/Router不变。多计价币格式3从最近状态恢复后按每日边界重新估值，asset_daily仍逐日完整返回，不能用稀疏行数代替天数；金额/收益率仍字符串或显式null。无交易日的价格过期、缺价及收益链接继续原口径。查询不推进data_version、不写派生行、不延长through；默认窗口、366日限制、错误信封和M1保持。内部稀疏格式不出现在JSON，incremental按v2/仓储能力声明。见[稀疏状态与查询验收](sparse-state-query.md)。
+数据库须显式迁移至004；缺迁移时现有就绪/业务接口继续按原约定拒绝。检查点只供多计价币维护恢复，未新增HTTP操作、参数或响应字段，也未手改生成DTO；M1完整JSON和v2可选字段保持。检查点损坏不影响现有HTTP/CSV完整回放，原输入/投影损坏仍按原规则拒绝。只读维护命令`pnl-db verify-recovery --account ID --rules FILE`的输出及回退说明见[恢复与发布设计](technical-design.md)。multi_quote仍随规则启用，incremental按v2规则及范围增量仓储能力输出。
 
 ## M2能力声明与查询校验范围
 
@@ -254,3 +236,21 @@ HTTP不迁移或自动重建。缺迁移、未绑定旧账户或配置/发布身
 有效分析查询仍在一个RR视图读取该账户全部事件/价格及已存资产/交易行，核对规范内容哈希、版本取值范围、计数、状态规则/schema、逐行摘要及发布头。金融回放从最近状态接续。查询不读取检查点，不重建输入来源链，也不执行完整历史金融差分；这些由只读verify-recovery专门验证。查询成本仍包含全历史内容校验，不能用366日窗口推断SQL只读366日。
 
 原始内容/结果行在窗口外损坏仍会被全量内容校验发现；仅改成合法范围的输入发布版本不改变canonical内容哈希，属于显式来源审计范围。verify-recovery须结合verified/full_replay/rejected/recovered_from解释，不能只看verified=true。完整边界、并发快照和真实驱动读取数见[统一报告](m2-acceptance.md)。
+
+## 多计价币字段契约
+
+以下为业务Thrift定义的optional字段，原field id及类型不变；使用原生hz/thriftgo生成，没有手写DTO。没有新增接口或更改请求/CSV格式。
+
+| 位置 | 新字段 | v1行为 | v2含义 |
+|---|---|---|---|
+| /config/get的data | rules_digest | 省略 | 完整规范规则SHA-256 |
+| 同上 | trade_allocation | 省略 | policy及补齐唯一币对默认1的完整weights_by_base |
+| 账户分析响应meta | rules_digest、allocation_policy | 省略 | 已发布规则内容与分配策略；与账户一致快照的发布身份绑定 |
+| TradePNL的symbol行 | raw_quote | 省略 | asset、buy_amount、sell_amount，仅该symbol的实际成交原币quote数量 |
+| TradePNL | base_market_values | 省略 | buy_value_usdt、sell_value_usdt、issues，纯成交gross base量按事件市场价估值 |
+
+raw_quote不含期初、OPENING、充提或费用，不因base过滤重分配；asset行及totals省略，不能跨不同quote相加。base_market_values在symbol、同base资产汇总和totals可输出；含未知值的相关方向为null并汇集issues，0笔该方向成交为字符串0。它是市场诊断，不替换quote换算的成交USDT值，也不含分配流量；相关缺价不把已知的成交quote价值变成未知。
+
+原total_buy_value_usdt/total_sell_value_usdt仍为该统计范围含期初/充提的Bv/Sv。新金额仍为字符串，展示用Decimal.Format(18)。v1整个可选对象缺席；v2对象存在但估值未知时内部键显式null，issues始终数组。该区别由go.tag及完整JSON/Thrift往返测试固定。
+
+完整请求与响应预期见[v2契约](../testdata/contract/multi-quote.json)。

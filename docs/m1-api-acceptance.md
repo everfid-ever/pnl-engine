@@ -6,7 +6,7 @@
 
 M1的14个REST操作均有正常及异常场景，合计104个用例；另有3个M3通知占位用例，合计107个。每个用例均在内存存储+真实TCP HTTP、MySQL8.4.7+真实TCP HTTP两套环境执行，通过107/107；两套环境共214次目标场景验证。每套还执行40次写入后查询，共417次HTTP请求（含前置步骤、目标及后置检查）。完整响应JSON、状态码和固定协议头符合预期。
 
-生产实现、IDL、路由、DTO、数据库迁移、规则、CSV、依赖及既有测试未修改；旧28组HTTP响应和5组CLI报告未重采。本次新增验收用例与测试执行器，不改变API行为或金融口径。M1后端本地自动验收通过；独立人工审计、前端、D05、多计价币/增量、实时链路和M4最终签收不在此次结论内。
+本报告签收M1的BASE/USDT后端接口契约，固定预期未由运行输出重采。多计价币与增量范围见[M2统一验收](m2-acceptance.md)；独立前端、实时链路和M4最终运行目标另行验收。
 
 ## 2. 请求与完整响应在哪里
 
@@ -194,30 +194,8 @@ M1的14个REST操作均有正常及异常场景，合计104个用例；另有3�
 | API-15/unknown_query | 占位接口也拒绝未知query | 400 | PASS | PASS |
 | API-15/unauthorized | 缺少Bearer返回401且不泄露业务数据 | 401 | PASS | PASS |
 
-## 7. 执行与原始证据
+## 7. 验证范围与复现
 
-新增入口为[内存HTTP测试](../biz/adaptor/httpcompat/m1_contract_test.go)、[MySQL HTTP测试](../tests/integration/m1_contract_test.go)，共享[只读执行器](../tests/testutil/m1_contract.go)。执行器只读取预期，不提供捕获/覆盖金样例模式。测试Provider隔离只用于fixture，不进入生产路径。
+[内存HTTP测试](../biz/adaptor/httpcompat/m1_contract_test.go)和[MySQL HTTP测试](../tests/integration/m1_contract_test.go)使用同一[只读执行器](../tests/testutil/m1_contract.go)，逐例比较固定请求、完整JSON、状态码及后置查询。每套107场景（104个M1、3个M3占位）、417次HTTP请求已通过；只规范化经校验的request_id，不重采金融预期。
 
-```bash
-go test -race ./...
-go vet ./...
-go vet -tags=integration,performance ./biz/infra/mapper/mysql ./tests/integration
-go build ./cmd/...
-make check-generated
-
-# 专用MySQL测试实例，账户需有创建/删除随机测试库的权限
-export PNL_TEST_MYSQL_DSN='test_admin:YOUR_TEST_PASSWORD@tcp(127.0.0.1:3307)/'
-go test -race -tags=integration ./biz/infra/mapper/mysql ./tests/integration -count=1 -timeout=240s
-
-# 单独复验逐接口JSON；可用PNL_M1_API_REPORT指定结果清单输出文件
-go test -race ./biz/adaptor/httpcompat -run '^TestM1APIContracts$' -count=1 -v
-go test -race -tags=integration ./tests/integration -run '^TestM1APIContractsMySQL$' -count=1 -v -timeout=240s
-```
-
-上述实际检查通过。Go1.25.5/darwin/arm64，MySQL8.4.7；本轮独立容器及随机库与已有项目数据隔离。源HEAD为 `69c834ac9113` 加既有未提交工作和本轮新增测试/文档，未自动commit。
-
-- [内存HTTP逐场景证据](evidence/m1-api-memory.json)：请求哈希、完整预期/实际body哈希、状态码及后置查询数量。
-- [MySQL HTTP逐场景证据](evidence/m1-api-mysql.json)：同一组场景在真实SQL下的结果。
-- [独立核对及保留清单](evidence/m1-api-review.json)：金融推导、环境、样例文件哈希、原始非Markdown文件保留哈希及执行范围。
-
-本次只增加测试与文档，未重复运行Compose和性能测量；此前相关结果仍见[P07报告](p07-report.md)与[Provider精简报告](refactoring-report.md)，不冒用为本次重新测量。
+真实SQL与本机TCP、固定时钟和独立测试库共同构成该验收范围；前端、实时链路及M4最终运行目标不在本报告中签收。命令及产物管理见[验证与复现](verification.md)，M2扩展结论见[统一验收](m2-acceptance.md)。
