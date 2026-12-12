@@ -5,9 +5,11 @@ import (
 	"time"
 )
 
-// Projection is a full replacement of derived rows through the current UTC day.
+// Project returns a full replacement; AppendProjection returns new daily rows
+// plus the rebound seed checkpoint and successors through the current UTC day.
 // State strings preserve internal precision; Decimal's JSON output is display-only.
 type Projection struct {
+	InputRoot     string
 	Checkpoints   []Checkpoint
 	SchemaVersion uint32
 	RulesDigest   string
@@ -96,10 +98,10 @@ func exact(d *Decimal) *string {
 // not require completed days and never applies the 366-day query limit to input.
 // maxRows is a caller-owned resource budget, checked before allocating results.
 func (e *Engine) Project(events []Event, prices []Price, now time.Time, maxRows int) (Projection, error) {
-	return e.project(events, prices, now, maxRows, nil)
+	return e.project(events, prices, now, maxRows, nil, nil)
 }
 
-func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows int, seed *Checkpoint) (Projection, error) {
+func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows int, seed *Checkpoint, tail *AppendInput) (Projection, error) {
 	if !validTime(now, now) {
 		return Projection{}, invalid("INVALID_AT", "", "now")
 	}
@@ -112,25 +114,43 @@ func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows 
 	if multi {
 		version = 2
 	}
-	ordered, raw, err := e.effective(Input{Now: now, Events: events, Prices: prices})
+	var ordered []Event
+	var raw map[string][]Price
+	if tail == nil {
+		ordered, raw, err = e.effective(Input{Now: now, Events: events, Prices: prices})
+	} else {
+		ordered, raw, err = e.effectiveTail(*tail)
+	}
 	if err != nil {
 		return Projection{}, err
 	}
 	p := Projection{SchemaVersion: version, RulesDigest: digest, Through: day(now), Assets: []AssetSnapshot{}, Trades: []TradeSnapshot{}}
-	if len(ordered) == 0 {
+	if len(ordered) == 0 && tail == nil {
 		if seed != nil {
 			return Projection{}, invalid("INVALID_CHECKPOINT", "", "coverage")
 		}
 		return p, nil
 	}
-	from := day(ordered[0].OccurredAt)
+	var from time.Time
+	if tail == nil {
+		from = day(ordered[0].OccurredAt)
+	} else {
+		from = seed.From
+	}
 	p.From = &from
 	width := len(e.assets) + len(e.rules.Symbols)
 	if maxRows <= 0 {
 		return Projection{}, invalid("PROJECTION_ROWS", "", "")
 	}
 	cutoffs := []time.Time{}
-	for d := from; !d.After(p.Through); d = d.AddDate(0, 0, 1) {
+	first := from
+	if tail != nil {
+		if int(p.Through.Sub(from)/(24*time.Hour))+1 > maxRows/width {
+			return Projection{}, invalid("PROJECTION_ROWS", "", "")
+		}
+		first = seed.AsOf.AddDate(0, 0, 1)
+	}
+	for d := first; !d.After(p.Through); d = d.AddDate(0, 0, 1) {
 		if len(cutoffs) >= maxRows/width {
 			return Projection{}, invalid("PROJECTION_ROWS", "", "")
 		}
@@ -140,7 +160,13 @@ func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows 
 	fullOrdered := ordered
 	var balances map[string]Decimal
 	if seed != nil {
-		if err := e.validateCheckpoint(*seed, events, prices, ordered, book, now); err != nil {
+		var err error
+		if tail == nil {
+			err = e.validateCheckpoint(*seed, events, prices, ordered, book, now)
+		} else {
+			err = e.validateCheckpointState(*seed, book, now)
+		}
+		if err != nil {
 			return Projection{}, err
 		}
 		balances = make(map[string]Decimal)
@@ -177,11 +203,29 @@ func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows 
 		previousHash = seed.Digest
 	}
 	coverage := ""
-	if multi {
+	if multi && tail == nil {
 		coverage, err = inputDigest(events, prices)
 		if err != nil {
 			return Projection{}, err
 		}
+	}
+	if tail != nil {
+		coverage = tail.InputDigest
+		p.InputRoot = coverage
+		rebound := *seed
+		rebound.SchemaVersion = AppendCheckpointSchema
+		baseVersion := tail.Version
+		if seed.Source != nil {
+			baseVersion = seed.Source.BaseVersion
+		}
+		rebound.Source = &CheckpointSource{Version: tail.Version, BaseVersion: baseVersion, Format: AppendCoverageFormat}
+		rebound.InputDigest, rebound.EventRecords, rebound.PriceRecords = coverage, tail.EventRecords, tail.PriceRecords
+		rebound.Digest, _, err = CheckpointDigest(rebound)
+		if err != nil {
+			return Projection{}, err
+		}
+		p.Checkpoints = []Checkpoint{rebound}
+		previousHash = rebound.Digest
 	}
 	checkpointBytes := 0
 	for _, at := range cutoffs {
@@ -302,6 +346,21 @@ func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows 
 			cp, size, err := e.makeCheckpoint(p, at, fullOrdered, len(events), len(prices), book, coverage, previousHash, links)
 			if err != nil {
 				return Projection{}, err
+			}
+			if tail != nil {
+				n, cursor := checkpointCursor(fullOrdered, at)
+				cp.EffectiveEvents = seed.EffectiveEvents + n
+				if cursor == nil {
+					cursor = seed.Cursor
+				}
+				cp.Cursor = cursor
+				cp.SchemaVersion = AppendCheckpointSchema
+				cp.Source = &CheckpointSource{Version: tail.Version, BaseVersion: p.Checkpoints[0].Source.BaseVersion, Format: AppendCoverageFormat}
+				cp.EventRecords, cp.PriceRecords = tail.EventRecords, tail.PriceRecords
+				cp.Digest, size, err = CheckpointDigest(cp)
+				if err != nil || size > MaxCheckpointBytes {
+					return Projection{}, invalid("CHECKPOINT_SIZE", "", "")
+				}
 			}
 			checkpointBytes += size
 			if checkpointBytes > MaxCheckpointTotalBytes {

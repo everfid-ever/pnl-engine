@@ -12,18 +12,22 @@ type manifest struct {
 	events, prices, assets, trades int
 	from, through                  sql.NullTime
 	hash                           []byte
+	format                         int
+	inputRoot, checkpointHead      []byte
+	accepted                       sql.NullTime
+	checkpoints, checkpointBytes   int
 }
 
-func loadSnapshot(ctx context.Context, tx *sql.Tx, id string, lock, verify bool) (portfolio.Snapshot, error) {
+func loadHeader(ctx context.Context, tx *sql.Tx, id string, lock bool) (portfolio.Snapshot, manifest, error) {
 	var snap portfolio.Snapshot
 	var m manifest
-	query := "SELECT " + accountColumns + ",event_records,price_records,projection_from,projection_through,projection_asset_rows,projection_trade_rows,projection_hash FROM accounts WHERE account_id=?"
+	query := "SELECT " + accountColumns + ",event_records,price_records,projection_from,projection_through,projection_asset_rows,projection_trade_rows,projection_hash,projection_format,input_chain_hash,input_accepted_at,checkpoint_count,checkpoint_head_hash,checkpoint_bytes FROM accounts WHERE account_id=?"
 	if lock {
 		query += " FOR UPDATE"
 	}
-	err := tx.QueryRowContext(ctx, query, id).Scan(&snap.Account.ID, &snap.Account.Name, &snap.Account.DataVersion, &snap.Account.ProjectedVersion, &snap.Account.RulesVersion, &snap.Account.CreatedAt, &snap.Account.RulesDigest, &m.events, &m.prices, &m.from, &m.through, &m.assets, &m.trades, &m.hash)
+	err := tx.QueryRowContext(ctx, query, id).Scan(&snap.Account.ID, &snap.Account.Name, &snap.Account.DataVersion, &snap.Account.ProjectedVersion, &snap.Account.RulesVersion, &snap.Account.CreatedAt, &snap.Account.RulesDigest, &m.events, &m.prices, &m.from, &m.through, &m.assets, &m.trades, &m.hash, &m.format, &m.inputRoot, &m.accepted, &m.checkpoints, &m.checkpointHead, &m.checkpointBytes)
 	if err != nil {
-		return snap, notFound(err)
+		return snap, m, notFound(err)
 	}
 	if m.from.Valid {
 		t := m.from.Time
@@ -31,6 +35,14 @@ func loadSnapshot(ctx context.Context, tx *sql.Tx, id string, lock, verify bool)
 	}
 	if m.through.Valid {
 		snap.Projection.Through = m.through.Time
+	}
+	return snap, m, nil
+}
+
+func loadSnapshot(ctx context.Context, tx *sql.Tx, id string, lock, verify bool) (portfolio.Snapshot, error) {
+	snap, m, err := loadHeader(ctx, tx, id, lock)
+	if err != nil {
+		return snap, err
 	}
 	if err := loadInputs(ctx, tx, &snap); err != nil {
 		return snap, err

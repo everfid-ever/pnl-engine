@@ -78,10 +78,11 @@ func (s *PortfolioDomain) VerifyRecovery(ctx context.Context, id string) (Recove
 		}
 		var tail pnl.Projection
 		var err error
-		if !matchesCheckpoint(full, cp) {
+		reference, found := referenceCheckpoint(full, cp)
+		if !found || !matchesCheckpoint(full, reference) {
 			err = &pnl.Error{Reason: "INVALID_CHECKPOINT", Field: "reference_mismatch"}
 		} else {
-			tail, err = s.engine.ResumeProjection(events, prices, now, s.limits.ProjectionRowsPerAccount, cp)
+			tail, err = s.engine.ResumeProjection(events, prices, now, s.limits.ProjectionRowsPerAccount, reference)
 		}
 		if err == nil && !reflect.DeepEqual(tail, projectionTail(full, cp.AsOf)) {
 			err = &pnl.Error{Reason: "INVALID_CHECKPOINT", Field: "reference_mismatch"}
@@ -138,4 +139,24 @@ func matchesCheckpoint(full pnl.Projection, candidate pnl.Checkpoint) bool {
 		}
 	}
 	return false
+}
+
+func referenceCheckpoint(full pnl.Projection, cp pnl.Checkpoint) (pnl.Checkpoint, bool) {
+	if cp.SchemaVersion == pnl.CheckpointSchema {
+		return cp, true
+	}
+	for _, expected := range full.Checkpoints {
+		if expected.AsOf.Equal(cp.AsOf) {
+			cp.SchemaVersion = pnl.CheckpointSchema
+			cp.Source = nil
+			cp.InputDigest = expected.InputDigest
+			cp.EventRecords = expected.EventRecords
+			cp.PriceRecords = expected.PriceRecords
+			cp.PreviousDigest = expected.PreviousDigest
+			var err error
+			cp.Digest, _, err = pnl.CheckpointDigest(cp)
+			return cp, err == nil
+		}
+	}
+	return cp, false
 }

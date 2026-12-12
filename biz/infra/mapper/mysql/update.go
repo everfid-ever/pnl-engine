@@ -59,7 +59,7 @@ func (s *Store) Update(ctx context.Context, id string, fn func(portfolio.Snapsho
 	if err := appendInputs(ctx, tx, id, c); err != nil {
 		return portfolio.WriteResult{}, err
 	}
-	if err := writeProjection(ctx, tx, id, c.Projection, c.TargetVersion, c.RulesVersion, len(snap.Events)+len(c.Events), len(snap.Prices)+len(c.Prices)); err != nil {
+	if err := fullPublication(ctx, tx, snap, c); err != nil {
 		return portfolio.WriteResult{}, err
 	}
 	if err := ctx.Err(); err != nil {
@@ -97,7 +97,7 @@ func (s *Store) RebuildProjection(ctx context.Context, id, rules string, fn func
 	if rules == snap.Account.RulesVersion && snap.Account.RulesDigest != "" && p.RulesDigest != snap.Account.RulesDigest {
 		return portfolio.WriteResult{}, corrupt("rules version reused")
 	}
-	if err := writeProjection(ctx, tx, id, p, snap.Account.DataVersion, rules, len(snap.Events), len(snap.Prices)); err != nil {
+	if err := fullPublication(ctx, tx, snap, portfolio.Change{Projection: p, TargetVersion: snap.Account.DataVersion, RulesVersion: rules}); err != nil {
 		return portfolio.WriteResult{}, err
 	}
 	if err := tx.Commit(); err != nil {

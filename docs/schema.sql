@@ -1,6 +1,6 @@
--- pnl-engine / MySQL 8.4 / deployed schema 001 + 002 + 003 (five original business tables plus checkpoints).
+-- pnl-engine / MySQL 8.4 / deployed schema 001 + 002 + 003 + 004 (five original business tables plus checkpoints).
 -- M1 has account metadata, two immutable-input tables and two result tables.
--- Canonical executable migrations: biz/infra/mapper/mysql/migrations/001_init.sql, 002_rules_identity.sql and 003_checkpoints.sql.
+-- Canonical executable migrations: biz/infra/mapper/mysql/migrations/001_init.sql, 002_rules_identity.sql, 003_checkpoints.sql and 004_append.sql.
 -- All DATETIME is UTC. schema_migrations is operational metadata.
 
 CREATE TABLE accounts (
@@ -131,3 +131,15 @@ CREATE TABLE projection_checkpoints (
  FOREIGN KEY (account_id) REFERENCES accounts(account_id),
  CHECK (data_version > 0 AND checkpoint_schema > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Migration 004; explicit initialization, no trusted-state backfill.
+-- No automatic trust/backfill. A full validated publication initializes v2 roots.
+ALTER TABLE accounts
+ ADD COLUMN projection_format TINYINT UNSIGNED NOT NULL DEFAULT 1,
+ ADD COLUMN input_chain_hash BINARY(32) NULL,
+ ADD COLUMN input_accepted_at DATETIME(6) NULL,
+ ADD COLUMN checkpoint_bytes INT UNSIGNED NOT NULL DEFAULT 0;
+ALTER TABLE asset_pnl ADD COLUMN state_hash BINARY(32) NULL;
+ALTER TABLE trade_pnl ADD COLUMN state_hash BINARY(32) NULL;
+CREATE INDEX idx_event_boundary ON events(account_id,occurred_at,event_order);
+CREATE INDEX idx_price_boundary ON prices(account_id,observed_at,asset);

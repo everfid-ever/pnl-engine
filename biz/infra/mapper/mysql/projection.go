@@ -86,17 +86,17 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, 
 	}
 	h := projectionHash(from, through)
 	assets, trades := 0, 0
-	rows, err := tx.QueryContext(ctx, `SELECT asset,as_of,asset_amount,asset_value,daily_pnl,state,data_version,rules_version FROM asset_pnl WHERE account_id=? ORDER BY asset,as_of`, snap.Account.ID)
+	rows, err := tx.QueryContext(ctx, `SELECT asset,as_of,asset_amount,asset_value,daily_pnl,state,data_version,rules_version,state_hash FROM asset_pnl WHERE account_id=? ORDER BY asset,as_of`, snap.Account.ID)
 	if err != nil {
 		return err
 	}
 	for rows.Next() {
 		var r assetRow
 		var value, daily sql.NullString
-		var state []byte
+		var state, rowHash []byte
 		var version uint64
 		var rules string
-		if err := rows.Scan(&r.Asset, &r.At, &r.Amount, &value, &daily, &state, &version, &rules); err != nil {
+		if err := rows.Scan(&r.Asset, &r.At, &r.Amount, &value, &daily, &state, &version, &rules, &rowHash); err != nil {
 			rows.Close()
 			return err
 		}
@@ -109,6 +109,10 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, 
 		if !validRow(snap, *m, r.At, version, rules) || !validAssetState(r.State, snap.Account.RulesDigest, m) || r.State.RulesVersion != rules || !r.State.AsOf.Equal(r.At) || r.State.Quantity != r.Amount {
 			rows.Close()
 			return corrupt("asset state metadata")
+		}
+		if m.format == 2 && !bytes.Equal(rowHash, resultHash(snap.Account.ID, version, rules, "asset-v2", r)) {
+			rows.Close()
+			return corrupt("asset row checksum")
 		}
 		if err := hashRow(h, "asset-v1", r); err != nil {
 			rows.Close()
@@ -124,17 +128,17 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, 
 	if closeErr != nil {
 		return closeErr
 	}
-	rows, err = tx.QueryContext(ctx, `SELECT symbol,base_asset,quote_asset,as_of,state,data_version,rules_version FROM trade_pnl WHERE account_id=? ORDER BY symbol,as_of`, snap.Account.ID)
+	rows, err = tx.QueryContext(ctx, `SELECT symbol,base_asset,quote_asset,as_of,state,data_version,rules_version,state_hash FROM trade_pnl WHERE account_id=? ORDER BY symbol,as_of`, snap.Account.ID)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var r tradeRow
-		var state []byte
+		var state, rowHash []byte
 		var version uint64
 		var rules string
-		if err := rows.Scan(&r.Symbol, &r.Base, &r.Quote, &r.At, &state, &version, &rules); err != nil {
+		if err := rows.Scan(&r.Symbol, &r.Base, &r.Quote, &r.At, &state, &version, &rules, &rowHash); err != nil {
 			return err
 		}
 		if err := decode(state, &r.State); err != nil {
@@ -142,6 +146,9 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, 
 		}
 		if !validRow(snap, *m, r.At, version, rules) || !validTradeState(r.State, snap.Account.RulesDigest, m) || r.State.RulesVersion != rules || !r.State.AsOf.Equal(r.At) {
 			return corrupt("trade state metadata")
+		}
+		if m.format == 2 && !bytes.Equal(rowHash, resultHash(snap.Account.ID, version, rules, "trade-v2", r)) {
+			return corrupt("trade row checksum")
 		}
 		if err := hashRow(h, "trade-v1", r); err != nil {
 			return err
@@ -151,13 +158,13 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, 
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	if assets != m.assets || trades != m.trades || !bytes.Equal(h.Sum(nil), m.hash) {
+	if assets != m.assets || trades != m.trades || (m.format == 1 && !bytes.Equal(h.Sum(nil), m.hash)) || (m.format == 2 && !bytes.Equal(publicationHash(snap.Account, *m), m.hash)) || (m.format != 1 && m.format != 2) {
 		return corrupt("projection checksum/counts")
 	}
 	return nil
 }
 func validRow(s portfolio.Snapshot, m manifest, at time.Time, v uint64, rules string) bool {
-	return m.from.Valid && m.through.Valid && !at.Before(m.from.Time) && !at.After(m.through.Time) && v == s.Account.DataVersion && rules == s.Account.RulesVersion
+	return m.from.Valid && m.through.Valid && !at.Before(m.from.Time) && !at.After(m.through.Time) && ((m.format == 1 && v == s.Account.DataVersion) || (m.format == 2 && v > 0 && v <= s.Account.DataVersion)) && rules == s.Account.RulesVersion
 }
 
 func writeProjection(ctx context.Context, tx *sql.Tx, id string, p pnl.Projection, v uint64, rules string, eventCount, priceCount int) error {
@@ -211,7 +218,7 @@ func writeProjection(ctx context.Context, tx *sql.Tx, id string, p pnl.Projectio
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO asset_pnl(account_id,asset,as_of,asset_amount,asset_value,daily_pnl,state,data_version,rules_version) VALUES(?,?,?,?,?,?,?,?,?)`, id, r.Asset, r.At, r.Amount, r.Value, r.Daily, state, v, rules)
+		_, err = tx.ExecContext(ctx, `INSERT INTO asset_pnl(account_id,asset,as_of,asset_amount,asset_value,daily_pnl,state,data_version,rules_version,state_hash) VALUES(?,?,?,?,?,?,?,?,?,?)`, id, r.Asset, r.At, r.Amount, r.Value, r.Daily, state, v, rules, resultHash(id, v, rules, "asset-v2", r))
 		if err != nil {
 			return err
 		}
@@ -224,7 +231,7 @@ func writeProjection(ctx context.Context, tx *sql.Tx, id string, p pnl.Projectio
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO trade_pnl(account_id,symbol,base_asset,quote_asset,as_of,state,data_version,rules_version) VALUES(?,?,?,?,?,?,?,?)`, id, r.Symbol, r.Base, r.Quote, r.At, state, v, rules)
+		_, err = tx.ExecContext(ctx, `INSERT INTO trade_pnl(account_id,symbol,base_asset,quote_asset,as_of,state,data_version,rules_version,state_hash) VALUES(?,?,?,?,?,?,?,?,?)`, id, r.Symbol, r.Base, r.Quote, r.At, state, v, rules, resultHash(id, v, rules, "trade-v2", r))
 		if err != nil {
 			return err
 		}

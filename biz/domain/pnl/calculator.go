@@ -3,6 +3,7 @@ package pnl
 import "time"
 
 type ICalculator interface {
+	AppendProjection(AppendInput) (Projection, error)
 	Analyze(Input) (Report, error)
 	Project([]Event, []Price, time.Time, int) (Projection, error)
 	ResumeProjection([]Event, []Price, time.Time, int, Checkpoint) (Projection, error)

@@ -240,11 +240,12 @@ func TestCheckpointMigrationUpgradeEmptyAndDirty(t *testing.T) {
 		a := seedCheckpoints(t, d.s)
 		before, err := d.s.Snapshot(ctx, "demo")
 		must(t, err)
+		dropAppendMigration(t, d)
 		_, err = d.s.db.Exec("DROP TABLE projection_checkpoints")
 		must(t, err)
 		_, err = d.s.db.Exec("ALTER TABLE accounts DROP COLUMN checkpoint_count,DROP COLUMN checkpoint_head_hash")
 		must(t, err)
-		_, err = d.s.db.Exec("DELETE FROM schema_migrations WHERE version=3")
+		_, err = d.s.db.Exec("DELETE FROM schema_migrations WHERE version>=3")
 		must(t, err)
 		if d.s.Check(ctx) == nil {
 			t.Fatal("unmigrated storage accepted")
@@ -263,7 +264,7 @@ func TestCheckpointMigrationUpgradeEmptyAndDirty(t *testing.T) {
 	})
 	t.Run("failed_ddl", func(t *testing.T) {
 		d := newDatabase(t, true)
-		_, err := d.s.db.Exec("DELETE FROM schema_migrations WHERE version=3")
+		_, err := d.s.db.Exec("DELETE FROM schema_migrations WHERE version>=3")
 		must(t, err)
 		if d.s.Migrate(ctx) == nil {
 			t.Fatal("preexisting unversioned checkpoint schema adopted")

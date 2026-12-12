@@ -149,7 +149,7 @@ func stagePrices(snapshot Snapshot, rows []PriceRecord) ([]PriceRecord, int, err
 }
 
 func (s *PortfolioDomain) update(ctx context.Context, id string, now time.Time, events []EventRecord, prices []PriceRecord) (WriteResult, error) {
-	result, err := s.storage.Update(ctx, id, func(snapshot Snapshot) (Change, error) {
+	full := func(snapshot Snapshot) (Change, error) {
 		if err := ctx.Err(); err != nil {
 			return Change{}, err
 		}
@@ -191,7 +191,11 @@ func (s *PortfolioDomain) update(ctx context.Context, id string, now time.Time, 
 		// records were checked against this request's captured clock already;
 		// accepted snapshot records must not become "future input" merely because
 		// the waiting request captured an earlier time. No new clock read in fn.
-		change.Projection, err = s.engine.Project(allEvents, allPrices, acceptedTime(now, snapshot), s.limits.ProjectionRowsPerAccount)
+		calculationAt := acceptedTime(now, snapshot)
+		if s.rules.TradeAllocation != nil && snapshot.Projection.Through.After(calculationAt) {
+			calculationAt = snapshot.Projection.Through
+		}
+		change.Projection, err = s.engine.Project(allEvents, allPrices, calculationAt, s.limits.ProjectionRowsPerAccount)
 		if err != nil {
 			return Change{}, classify(err)
 		}
@@ -200,7 +204,19 @@ func (s *PortfolioDomain) update(ctx context.Context, id string, now time.Time, 
 		}
 		change.ReplaceProjection = true
 		return change, nil
-	})
+	}
+	var result WriteResult
+	var err error
+	if storage, ok := s.storage.(IAppendRepository); ok && s.rules.TradeAllocation != nil {
+		result, err = storage.UpdateAppend(ctx, id, events, prices, func(snap AppendSnapshot) (Change, error) {
+			if snap.Account.ID != id {
+				return Change{}, problem("INTERNAL_ERROR", "INVALID_SNAPSHOT", "account_id", "")
+			}
+			return s.appendChange(ctx, snap, now, events, prices)
+		}, full)
+	} else {
+		result, err = s.storage.Update(ctx, id, full)
+	}
 	if err != nil {
 		return WriteResult{}, classify(err)
 	}

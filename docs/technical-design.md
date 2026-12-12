@@ -225,3 +225,15 @@ allocation.go负责完整规则下的big.Int最小单位分配和Decimal80价值
 MySQL新增projection_checkpoints与accounts.checkpoint_count/checkpoint_head_hash；checkpoint JSON使用字符串金额，账户/版本外壳摘要避免跨账户挪用。writeProjection在原账户事务内写入结果、检查点与清单；任一步失败连同追加输入回滚。001/002迁移字节不改，003失败保留dirty并要求人工修复；普通请求不执行DDL。
 
 RecoverySnapshot在一个只读RR事务读取账户、校验原始输入并读取检查点，允许已有派生结果损坏。VerifyRecovery先计算完整参考，再逐点验证同版本检查点及其续算结果，按时间倒序回退；原始输入哈希损坏或账户规则不符直接拒绝。恢复校验不发布、不修复，重建负责原子修复。现有Snapshot对全部输入/结果的校验覆盖保持，HTTP/CSV尚未改用检查点。
+
+## 普通追加范围读取与累计（当前实现）
+
+[追加设计与验收](append-incremental.md)冻结边界、发布格式和覆盖。004新增events.idx_event_boundary、prices.idx_price_boundary、两类结果state_hash及accounts的projection_format/input_chain_hash/input_accepted_at/checkpoint_bytes。只有迁移不会采用旧行；显式重建或有效导入完成完整初始化。原六张业务/派生表不新增权威副本，001–003迁移不改。
+
+UpdateAppend在元数据就绪检查后开始RR并首先锁账户，再读取相关身份、可信最近头和边界后有效记录；最新修订选择发生在VOID排除之前。检查点已保存<=T的最近有效价格，范围查询只读>T价格，跨资产使用新增时间索引。输入和累计由既有Engine处理；修订等不符合追加条件时，在同一锁内转原完整候选/发布，回退不丢失等待期间已提交的新版本。
+
+v2发布头摘要覆盖账户/规则/输入版本、输入摘要链、边界及结果计数；每个结果行摘要绑定账户、该行版本、规则与完整精确行。正常追加保留<=T行的原版本/摘要，只插入新边界，检查点头CAS重绑后追加新点。输入、结果、检查点/字节预算、来源链及版本一次事务提交。旧全局SHA只用于M1/旧格式，v2普通追加不重新扫描维护它。
+
+来源链以source.base_version为完整重建基点，此后的每个输入版本按新增canonical哈希延长。完整审计按不可变记录data_version分组重建根/数量；没有按巨大用户版本值循环的路径。verify-recovery验证来源链后，只规范化覆盖元数据以对照参考，保留并实际恢复已存金融值。显式重建可重置来源基点，金额、输入与数据版本保持；不要求不同基点的检查点摘要字节相同。
+
+当前仍每日密集状态、完整查询；多次同日追加会重复读取检查点后的当前日尾部，不能宣称只处理最后一批。范围写校验与完整审计覆盖见报告；历史尾部优化、稀疏查询及总体incremental启用留后续验收。

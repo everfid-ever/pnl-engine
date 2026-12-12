@@ -9,6 +9,8 @@
 - M1金融v0.3、canonical-v1和001原DDL保持；部署新增002规则指纹迁移；HTTP v0.4采用业务/用例路径，无公共前缀，account_id只放GET query或POST body；D05完整回放/SQL/API/CSV已验，增量与M3–M4仍待完成；下一步按docs/m2-implementation-plan.md推进。
 - 前端独立，本仓库保留 API、CSV 与 Compose；不自动提交。
 
-多计价币持久化与接口闭环已完成，见docs/multi-quote-persistence.md。统一使用pnl.New，按规则生成schema1或schema2；新旧数据库均须显式migrate至003，旧账户空指纹须显式rebuild。指纹不匹配拒绝读取和导入，同版本不同内容拒绝重建；重建保留输入与data_version。multi_quote按规则启用，incremental仍false。
+多计价币持久化与接口闭环已完成，见docs/multi-quote-persistence.md。统一使用pnl.New，按规则生成schema1或schema2；新旧数据库均须显式migrate至004，旧账户空指纹须显式rebuild。指纹不匹配拒绝读取和导入，同版本不同内容拒绝重建；重建保留输入与data_version。multi_quote按规则启用，incremental仍false。
 
-多计价币检查点已实现，见docs/checkpoint-recovery.md：003派生表、同版本可信恢复与只读verify-recovery。HTTP/CSV继续完整回放，incremental=false；M1不生成检查点。检查点schema1与projection schema2独立；坏点回退更早完整前缀/完整回放，原始输入损坏不得回退掩盖。
+多计价币检查点已实现，见docs/checkpoint-recovery.md：003派生表、同版本可信恢复与只读verify-recovery。HTTP查询继续完整回放；多计价币普通追加写入已按docs/append-incremental.md范围读取和累计，incremental能力标志仍false；M1不生成检查点。检查点schema1与projection schema2独立；坏点回退更早完整前缀/完整回放，原始输入损坏不得回退掩盖。
+
+普通追加已接入现有portfolio/pnl/Mapper：004增加范围索引、发布格式与逐行摘要，checkpoint schema2保存可审计来源版本/重建基点。普通追加不全读旧输入或改写旧结果；修订/补录/坏点同锁回退完整回放；重复仍完整审计且不写入。M1原全局哈希及完整响应保持。

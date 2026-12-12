@@ -42,7 +42,7 @@ func writeCheckpoints(ctx context.Context, tx *sql.Tx, id string, p pnl.Projecti
 	for _, cp := range p.Checkpoints {
 		digest, size, err := pnl.CheckpointDigest(cp)
 		total += size
-		if err != nil || size > pnl.MaxCheckpointBytes || total > pnl.MaxCheckpointTotalBytes || cp.Digest != digest || cp.EventRecords != events || cp.PriceRecords != prices || cp.PreviousDigest != previousDigest || cp.SchemaVersion != pnl.CheckpointSchema || cp.ProjectionSchema != p.SchemaVersion || p.SchemaVersion != 2 || cp.RulesVersion != rules || cp.RulesDigest != p.RulesDigest || p.From == nil || !cp.From.Equal(*p.From) || !cp.AsOf.After(previousAt) || cp.AsOf.Before(*p.From) || cp.AsOf.After(p.Through) || !cp.AsOf.Equal(time.Date(cp.AsOf.Year(), cp.AsOf.Month(), cp.AsOf.Day(), 0, 0, 0, 0, time.UTC)) {
+		if err != nil || size > pnl.MaxCheckpointBytes || total > pnl.MaxCheckpointTotalBytes || cp.Digest != digest || cp.EventRecords != events || cp.PriceRecords != prices || cp.PreviousDigest != previousDigest || (cp.SchemaVersion != pnl.CheckpointSchema && cp.SchemaVersion != pnl.AppendCheckpointSchema) || cp.ProjectionSchema != p.SchemaVersion || p.SchemaVersion != 2 || cp.RulesVersion != rules || cp.RulesDigest != p.RulesDigest || p.From == nil || !cp.From.Equal(*p.From) || !cp.AsOf.After(previousAt) || cp.AsOf.Before(*p.From) || cp.AsOf.After(p.Through) || !cp.AsOf.Equal(time.Date(cp.AsOf.Year(), cp.AsOf.Month(), cp.AsOf.Day(), 0, 0, 0, 0, time.UTC)) {
 			return corrupt("checkpoint publication")
 		}
 		state, err := json.Marshal(cp)
@@ -56,7 +56,7 @@ func writeCheckpoints(ctx context.Context, tx *sql.Tx, id string, p pnl.Projecti
 		}
 		previous, previousDigest, previousAt = hash, digest, cp.AsOf
 	}
-	_, err := tx.ExecContext(ctx, "UPDATE accounts SET checkpoint_count=?,checkpoint_head_hash=? WHERE account_id=?", len(p.Checkpoints), previous, id)
+	_, err := tx.ExecContext(ctx, "UPDATE accounts SET checkpoint_count=?,checkpoint_head_hash=?,checkpoint_bytes=? WHERE account_id=?", len(p.Checkpoints), previous, total, id)
 	return err
 }
 
@@ -88,6 +88,7 @@ func (s *Store) RecoverySnapshot(ctx context.Context, id string) (_ portfolio.Ch
 	}
 	var previous []byte
 	previousDigest := ""
+	coverage := map[uint64]map[uint64]portfolio.InputCoverage{}
 	broken := false
 	actual, total := 0, 0
 	for rows.Next() {
@@ -112,7 +113,7 @@ func (s *Store) RecoverySnapshot(ctx context.Context, id string) (_ portfolio.Ch
 			reason = "SIZE"
 		case decode(state, &cp) != nil:
 			reason = "JSON"
-		case version != snap.Account.DataVersion || rules != snap.Account.RulesVersion || digest != snap.Account.RulesDigest || schema != pnl.CheckpointSchema || cp.SchemaVersion != schema || cp.RulesVersion != rules || cp.RulesDigest != digest || !cp.AsOf.Equal(at):
+		case version > snap.Account.DataVersion || version == 0 || rules != snap.Account.RulesVersion || digest != snap.Account.RulesDigest || (schema != pnl.CheckpointSchema && schema != pnl.AppendCheckpointSchema) || cp.SchemaVersion != schema || (schema == pnl.AppendCheckpointSchema && (cp.Source == nil || cp.Source.Version != version || cp.Source.Format != pnl.AppendCoverageFormat)) || cp.RulesVersion != rules || cp.RulesDigest != digest || !cp.AsOf.Equal(at):
 			reason = "IDENTITY"
 		default:
 			want, n, err := pnl.CheckpointDigest(cp)
@@ -120,6 +121,15 @@ func (s *Store) RecoverySnapshot(ctx context.Context, id string) (_ portfolio.Ch
 				reason = "CHECKSUM"
 			} else if !bytes.Equal(prev, previous) || cp.PreviousDigest != previousDigest {
 				reason = "CHAIN"
+			}
+		}
+		if reason == "" && cp.SchemaVersion == pnl.AppendCheckpointSchema {
+			if _, ok := coverage[cp.Source.BaseVersion]; !ok {
+				coverage[cp.Source.BaseVersion] = portfolio.InputCoverageAudit(snap, cp.Source.BaseVersion)
+			}
+			expected, ok := coverage[cp.Source.BaseVersion][cp.Source.Version]
+			if !ok || expected.Digest != cp.InputDigest || expected.Events != cp.EventRecords || expected.Prices != cp.PriceRecords {
+				reason = "INPUT_COVERAGE"
 			}
 		}
 		if reason != "" {

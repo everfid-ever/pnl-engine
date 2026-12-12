@@ -1,0 +1,205 @@
+{
+  "source": "actual /Users/everfid/pnl-engine",
+  "date": "2026-12-12",
+  "timezone": "Asia/Kuala_Lumpur",
+  "command": "go test -race -tags=integration ./biz/infra/mapper/mysql ./tests/integration -count=1 -json -timeout=240s",
+  "passed_tests_and_subtests": 587,
+  "package_results": [
+    {
+      "Time": "2026-12-12T13:36:46.919683+08:00",
+      "Action": "pass",
+      "Package": "github.com/everfid-ever/pnl-engine/tests/integration",
+      "Elapsed": 31.926
+    },
+    {
+      "Time": "2026-12-12T13:36:49.700781+08:00",
+      "Action": "pass",
+      "Package": "github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql",
+      "Elapsed": 34.707
+    }
+  ],
+  "append_tests_and_subtests": [
+    {
+      "test": "TestOrdinaryAppendCSVHTTPFinancialContract",
+      "passed": true,
+      "elapsed_seconds": 0.84
+    },
+    {
+      "test": "TestOrdinaryAppendUsesRangesAndPreservesPrefix",
+      "passed": true,
+      "elapsed_seconds": 1.32
+    },
+    {
+      "test": "TestOrdinaryAppendFallsBackForCorrectionsAndUntrustedPoints/historical_event",
+      "passed": true,
+      "elapsed_seconds": 0.33
+    },
+    {
+      "test": "TestOrdinaryAppendFallsBackForCorrectionsAndUntrustedPoints/event_revision",
+      "passed": true,
+      "elapsed_seconds": 0.26
+    },
+    {
+      "test": "TestOrdinaryAppendFallsBackForCorrectionsAndUntrustedPoints/void",
+      "passed": true,
+      "elapsed_seconds": 0.29
+    },
+    {
+      "test": "TestOrdinaryAppendFallsBackForCorrectionsAndUntrustedPoints/historical_price",
+      "passed": true,
+      "elapsed_seconds": 0.32
+    },
+    {
+      "test": "TestOrdinaryAppendFallsBackForCorrectionsAndUntrustedPoints/price_revision",
+      "passed": true,
+      "elapsed_seconds": 0.42
+    },
+    {
+      "test": "TestOrdinaryAppendFallsBackForCorrectionsAndUntrustedPoints/price_void",
+      "passed": true,
+      "elapsed_seconds": 0.3
+    },
+    {
+      "test": "TestOrdinaryAppendFallsBackForCorrectionsAndUntrustedPoints/bad_checkpoint",
+      "passed": true,
+      "elapsed_seconds": 0.26
+    },
+    {
+      "test": "TestOrdinaryAppendFallsBackForCorrectionsAndUntrustedPoints/missing_checkpoint",
+      "passed": true,
+      "elapsed_seconds": 0.26
+    },
+    {
+      "test": "TestOrdinaryAppendFallsBackForCorrectionsAndUntrustedPoints",
+      "passed": true,
+      "elapsed_seconds": 2.43
+    },
+    {
+      "test": "TestOrdinaryAppendFailureIsAtomicAndBalanceChecked/append-input",
+      "passed": true,
+      "elapsed_seconds": 0.32
+    },
+    {
+      "test": "TestOrdinaryAppendFailureIsAtomicAndBalanceChecked/checkpoint-update",
+      "passed": true,
+      "elapsed_seconds": 0.25
+    },
+    {
+      "test": "TestOrdinaryAppendFailureIsAtomicAndBalanceChecked/checkpoint-insert",
+      "passed": true,
+      "elapsed_seconds": 0.3
+    },
+    {
+      "test": "TestOrdinaryAppendFailureIsAtomicAndBalanceChecked/asset-insert",
+      "passed": true,
+      "elapsed_seconds": 0.21
+    },
+    {
+      "test": "TestOrdinaryAppendFailureIsAtomicAndBalanceChecked/account-update",
+      "passed": true,
+      "elapsed_seconds": 0.43
+    },
+    {
+      "test": "TestOrdinaryAppendFailureIsAtomicAndBalanceChecked/cancel",
+      "passed": true,
+      "elapsed_seconds": 0.63
+    },
+    {
+      "test": "TestOrdinaryAppendFailureIsAtomicAndBalanceChecked/commit",
+      "passed": true,
+      "elapsed_seconds": 0.47
+    },
+    {
+      "test": "TestOrdinaryAppendFailureIsAtomicAndBalanceChecked/insufficient",
+      "passed": true,
+      "elapsed_seconds": 0.91
+    },
+    {
+      "test": "TestOrdinaryAppendFailureIsAtomicAndBalanceChecked",
+      "passed": true,
+      "elapsed_seconds": 3.52
+    },
+    {
+      "test": "TestOrdinaryAppendSerializesAccountAndRetriesLostCommit",
+      "passed": true,
+      "elapsed_seconds": 0.51
+    },
+    {
+      "test": "TestOrdinaryAppendBoundaryOrderingAndCoverage/same_timestamp_later_sequence",
+      "passed": true,
+      "elapsed_seconds": 0.62
+    },
+    {
+      "test": "TestOrdinaryAppendBoundaryOrderingAndCoverage/same_timestamp_conflict",
+      "passed": true,
+      "elapsed_seconds": 0.37
+    },
+    {
+      "test": "TestOrdinaryAppendBoundaryOrderingAndCoverage/older_clock",
+      "passed": true,
+      "elapsed_seconds": 0.49
+    },
+    {
+      "test": "TestOrdinaryAppendBoundaryOrderingAndCoverage/missing_diagnostic",
+      "passed": true,
+      "elapsed_seconds": 0.94
+    },
+    {
+      "test": "TestOrdinaryAppendBoundaryOrderingAndCoverage/same_boundary_price",
+      "passed": true,
+      "elapsed_seconds": 1.48
+    },
+    {
+      "test": "TestOrdinaryAppendBoundaryOrderingAndCoverage",
+      "passed": true,
+      "elapsed_seconds": 3.91
+    },
+    {
+      "test": "TestAppendAuditRejectsReSignedCoverageMetadata/root",
+      "passed": true,
+      "elapsed_seconds": 0.47
+    },
+    {
+      "test": "TestAppendAuditRejectsReSignedCoverageMetadata/event_count",
+      "passed": true,
+      "elapsed_seconds": 0.47
+    },
+    {
+      "test": "TestAppendAuditRejectsReSignedCoverageMetadata/price_count",
+      "passed": true,
+      "elapsed_seconds": 0.36
+    },
+    {
+      "test": "TestAppendAuditRejectsReSignedCoverageMetadata/epoch",
+      "passed": true,
+      "elapsed_seconds": 0.33
+    },
+    {
+      "test": "TestAppendAuditRejectsReSignedCoverageMetadata",
+      "passed": true,
+      "elapsed_seconds": 1.63
+    },
+    {
+      "test": "TestAppendCanContinueAfterExplicitRebuildResetsCoverageEpoch",
+      "passed": true,
+      "elapsed_seconds": 0.57
+    },
+    {
+      "test": "TestAppendExactAllocatedFlowsSurviveSQLContinuation",
+      "passed": true,
+      "elapsed_seconds": 0.49
+    },
+    {
+      "test": "TestAppendDoesNotRegressBoundaryAfterLaterRebuild",
+      "passed": true,
+      "elapsed_seconds": 0.42
+    },
+    {
+      "test": "TestAppendMigrationRequiresExplicitInitialization",
+      "passed": true,
+      "elapsed_seconds": 0.54
+    }
+  ],
+  "failures": [],
+  "scope": "ordinary append, read ranges, exact state and full-reference differential; M1 unchanged; historical changes use full fallback; sparse reads/history-tail optimization not accepted"
+}

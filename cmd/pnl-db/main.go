@@ -86,7 +86,7 @@ func run(ctx context.Context, args []string, out, stderr io.Writer, getenv func(
 		}
 		return json.NewEncoder(out).Encode(struct {
 			SchemaVersion int `json:"schema_version"`
-		}{3})
+		}{4})
 	}
 	if args[0] == "verify-recovery" {
 		r, err := p.MaintenanceService.VerifyRecovery(ctx, account)

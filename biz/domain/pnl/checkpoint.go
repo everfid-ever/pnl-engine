@@ -17,9 +17,10 @@ const (
 	MaxCheckpointTotalBytes = 16 << 20
 )
 
-// Checkpoint is a derived, exact continuation state, never an API DTO. Its
-// coverage deliberately binds the complete input set and one published version.
+// Checkpoint is a derived, exact continuation state, never an API DTO.
+// Schema1 binds a full input set; schema2 binds an auditable publication epoch.
 type Checkpoint struct {
+	Source           *CheckpointSource `json:"source,omitempty"`
 	SchemaVersion    uint32            `json:"checkpoint_schema"`
 	ProjectionSchema uint32            `json:"projection_schema"`
 	RulesVersion     string            `json:"rules_version"`

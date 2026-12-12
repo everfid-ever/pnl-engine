@@ -48,6 +48,8 @@ type Snapshot struct {
 	Projection ProjectionHeader
 }
 type Change struct {
+	FallbackReason    string
+	AcceptedAt        time.Time
 	Events            []EventRecord
 	Prices            []PriceRecord
 	Duplicates        int
@@ -57,6 +59,7 @@ type Change struct {
 	Projection        pnl.Projection
 }
 type WriteResult struct {
+	Execution                     *ExecutionStats
 	RulesDigest, AllocationPolicy string
 	Added, Duplicates             int
 	DataVersion                   uint64

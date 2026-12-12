@@ -10,7 +10,7 @@ import (
 // rows strictly after that boundary and validates current-day solvency too.
 // It still validates the full input set: no range-read/incremental claim is made.
 func (e *Engine) ResumeProjection(events []Event, prices []Price, now time.Time, maxRows int, cp Checkpoint) (Projection, error) {
-	return e.project(events, prices, now, maxRows, &cp)
+	return e.project(events, prices, now, maxRows, &cp, nil)
 }
 
 func (e *Engine) validateCheckpoint(cp Checkpoint, events []Event, prices []Price, ordered []Event, book priceBook, now time.Time) error {
@@ -42,6 +42,39 @@ func (e *Engine) validateCheckpoint(cp Checkpoint, events []Event, prices []Pric
 	}
 	if len(cp.Assets) != len(e.assets) || len(cp.Trades) != len(e.rules.Symbols) || len(cp.Links.Assets) != len(e.assets) {
 		return bad("dimensions")
+	}
+	return e.validateCheckpointState(cp, book, now)
+}
+func (e *Engine) validateCheckpointState(cp Checkpoint, book priceBook, now time.Time) error {
+	bad := func(field string) error { return invalid("INVALID_CHECKPOINT", "", field) }
+	digest, size, err := CheckpointDigest(cp)
+	if err != nil || size > MaxCheckpointBytes || digest != cp.Digest {
+		return bad("checksum")
+	}
+	rules, err := RulesDigest(e.rules)
+	if err != nil {
+		return err
+	}
+	if e.rules.TradeAllocation == nil || (cp.SchemaVersion != CheckpointSchema && cp.SchemaVersion != AppendCheckpointSchema) || cp.ProjectionSchema != 2 || cp.RulesDigest != rules || cp.RulesVersion != e.rules.Version {
+		return bad("identity")
+	}
+	if cp.SchemaVersion == AppendCheckpointSchema && (cp.Source == nil || cp.Source.Version == 0 || cp.Source.BaseVersion == 0 || cp.Source.BaseVersion > cp.Source.Version || cp.Source.Format != AppendCoverageFormat) {
+		return bad("coverage")
+	}
+	if !validTime(cp.From, now) || !cp.From.Equal(day(cp.From)) || !cp.AsOf.Equal(day(cp.AsOf)) || cp.AsOf.Before(cp.From) || cp.AsOf.After(day(now)) {
+		return bad("boundary")
+	}
+	if !reflect.DeepEqual(cp.Prices, checkpointPrices(book, e.assets, cp.AsOf)) {
+		return bad("prices")
+	}
+	if len(cp.Assets) != len(e.assets) || len(cp.Trades) != len(e.rules.Symbols) || len(cp.Links.Assets) != len(e.assets) {
+		return bad("dimensions")
+	}
+	if cp.EventRecords < 0 || cp.PriceRecords < len(cp.Prices) || cp.EffectiveEvents < 0 || cp.EffectiveEvents > cp.EventRecords || (cp.EffectiveEvents == 0) != (cp.Cursor == nil) {
+		return bad("cursor")
+	}
+	if cp.Cursor != nil && (!eventSyntax.MatchString(cp.Cursor.ID) || cp.Cursor.Revision == 0 || cp.Cursor.Sequence == 0 || !validTime(cp.Cursor.At, now) || !cp.Cursor.At.Before(cp.AsOf) || cp.Cursor.At.Before(cp.From)) {
+		return bad("cursor")
 	}
 	d := new(checkpointDecoder)
 	d.optional(cp.Links.Account)

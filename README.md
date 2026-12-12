@@ -96,7 +96,7 @@ go run ./cmd/pnl-db migrate
 go run ./cmd/pnl-db rebuild --account demo --rules config/rules.json
 ```
 
-迁移至003，建立原五张业务表、projection_checkpoints派生表和schema_migrations运维表；重复迁移校验版本/checksum，部分DDL失败保留dirty并拒绝继续。重建仅替换现有账户的派生结果/规则，保持输入和data_version；规则改变必须使用新版本。迁移、重建及恢复校验命令均支持--timeout，默认2分钟。
+迁移至004，建立原五张业务表、projection_checkpoints派生表和schema_migrations运维表；重复迁移校验版本/checksum，部分DDL失败保留dirty并拒绝继续。重建仅替换现有账户的派生结果/规则，保持输入和data_version；规则改变必须使用新版本。迁移、重建及恢复校验命令均支持--timeout，默认2分钟。
 
 账户创建/输入通过HTTP或CSV适配器进入同一Service；rebuild要求账户已存在。迁移恢复、锁/快照、测试和限制见[P05报告](docs/p05-report.md)。
 
@@ -170,7 +170,7 @@ go test -tags=integration,performance ./tests/integration -run TestM1Performance
 
 需要专用可达MySQL和PNL_TEST_MYSQL_DSN；仅创建/清理自己新建的随机测试库，不能使用已有开发库作清理对象。M1实测10000物理记录（含修订）导入约4.28秒、查询约63–64毫秒、完整参考计算约21毫秒；同一Go测试进程累积峰值约64MiB，包含客户端/服务/驱动/生成器/参考计算，非单独服务器或MySQL内存。预算、范围、原始JSON和自动检查边界见P07报告，不是M4最终SLO。
 
-已完成P08.1[规则与契约](docs/m2-contract.md)，见[实现报告](docs/p081-report.md)。多计价币[完整参考计算](docs/multi-quote-reference.md)已实现并接入离线replay。[持久化与接口闭环](docs/multi-quote-persistence.md)也已完成；[检查点持久化与恢复](docs/checkpoint-recovery.md)已实现；下一步按[M2实现计划](docs/m2-implementation-plan.md)推进真正的范围读取和追加增量；[D05分配规则](docs/d05-multi-quote-allocation.md)已完成设计澄清，采用固定整数权重、先分配后过滤，完整回放/SQL/API/CSV实现与验收已完成，增量仍待实现。最终Z01–Z40仍需按M2–M4逐项实际验证。
+已完成P08.1[规则与契约](docs/m2-contract.md)，见[实现报告](docs/p081-report.md)。多计价币[完整参考计算](docs/multi-quote-reference.md)已实现并接入离线replay。[持久化与接口闭环](docs/multi-quote-persistence.md)也已完成；[检查点持久化与恢复](docs/checkpoint-recovery.md)已实现；[普通追加范围读取与累计](docs/append-incremental.md)已实现；下一步按[M2实现计划](docs/m2-implementation-plan.md)推进历史修订尾部和稀疏查询；[D05分配规则](docs/d05-multi-quote-allocation.md)已完成设计澄清，采用固定整数权重、先分配后过滤，完整回放/SQL/API/CSV实现与验收已完成，增量仍待实现。最终Z01–Z40仍需按M2–M4逐项实际验证。
 
 ### 多计价币离线回放
 
@@ -181,7 +181,7 @@ go run ./cmd/pnl-cli replay \
   --expect testdata/multi-quote/expected.json
 ```
 
-[完整实际输出](docs/examples/multi-quote-report.json)包含逐币对与按base汇总、原币quote数量、USDT成交值、市场诊断及规则指纹。该命令使用同一Engine的完整参考计算；默认生产规则文件仍保持M1；HTTP/CSV与数据库重建按规则支持v1/v2，部署须显式迁移至003、核对规则并重建旧账户，详见持久化报告。
+[完整实际输出](docs/examples/multi-quote-report.json)包含逐币对与按base汇总、原币quote数量、USDT成交值、市场诊断及规则指纹。该命令使用同一Engine的完整参考计算；默认生产规则文件仍保持M1；HTTP/CSV与数据库重建按规则支持v1/v2，部署须显式迁移至004、核对规则并重建旧账户，详见持久化报告。
 
 ## 检查点恢复校验
 
@@ -189,4 +189,10 @@ go run ./cmd/pnl-cli replay \
 go run ./cmd/pnl-db verify-recovery --account demo --rules testdata/rules/v2.json
 ```
 
-这是只读校验：从同版本最近可信检查点续算，并与完整参考逐项核对，返回恢复边界和坏点/回退原因；不发布或修复结果。003升级不自动生成检查点，显式rebuild或下一次有效导入生成；M1继续完整回放。HTTP/CSV接口和金融口径保持，`incremental=false`。状态、可信性、迁移与实际证据见[检查点报告](docs/checkpoint-recovery.md)。
+这是只读校验：从最近可信检查点续算，并与完整参考逐项核对，返回恢复边界和坏点/回退原因；不发布或修复结果。003升级不自动生成检查点，显式rebuild或下一次有效导入生成；M1继续完整回放。HTTP/CSV接口和金融口径保持，`incremental=false`。状态、可信性、迁移与实际证据见[检查点报告](docs/checkpoint-recovery.md)。
+
+## 普通追加增量
+
+多计价币的新事件/新价格满足追加边界时，HTTP和CSV已走真实范围读取及检查点累计；只写新完成日，不改写历史前缀。修订/撤回/补录和不可信点同事务完整回放，重复仍完整审计且不写入。M1完整路径、接口字段、金额/null/收益率口径保持；总体incremental标志暂为false，历史尾部/稀疏查询继续待验。
+
+部署先执行`go run ./cmd/pnl-db migrate`至004，旧v2账户可显式`rebuild`初始化可信发布，或由下一次有效导入完成完整初始化；普通请求不执行DDL。来源摘要链、覆盖变化、实际1k/10k差分/读算量、运行与限制见[追加设计和验收](docs/append-incremental.md)。

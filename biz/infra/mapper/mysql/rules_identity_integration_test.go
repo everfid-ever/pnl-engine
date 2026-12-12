@@ -38,6 +38,7 @@ func TestMigrationFrom001RequiresExplicitBinding(t *testing.T) {
 	seed(t, d.s)
 	before, err := d.s.Snapshot(ctx, "demo")
 	must(t, err)
+	dropAppendMigration(t, d)
 	// Recreate the exact 001-era shape around real immutable input/schema1 rows.
 	_, err = d.s.db.Exec("ALTER TABLE accounts DROP COLUMN projection_rules_digest")
 	must(t, err)
