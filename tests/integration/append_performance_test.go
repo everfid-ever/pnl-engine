@@ -21,7 +21,7 @@ import (
 
 func TestOrdinaryAppendPerformance(t *testing.T) {
 	// Frozen before measurement: 100 appended events, <=2 checkpoint rows,
-	// no old event rows, one new day, 4 asset + 3 trade writes; <=3s per append
+	// no old event rows, one new day, 3 asset + 3 trade writes (unchanged USDT omitted); <=3s per append
 	// operation and <=512MiB cumulative process peak at both history sizes.
 	results := []map[string]any{}
 	for _, n := range []int{1000, 10000} {
@@ -85,7 +85,7 @@ func TestOrdinaryAppendPerformance(t *testing.T) {
 		if len(runs) != 3 {
 			t.Fatal(runs)
 		}
-		if runs[0].Mode != "append" || runs[0].EventRows != 0 || runs[1].Mode != "append" || runs[1].EventRows != 0 || runs[1].AppliedEvents != 100 || runs[2].Mode != "append" || runs[2].EventRows != 100 || runs[2].AppliedEvents != 100 || runs[2].RecomputedBoundaries != 1 || runs[2].WrittenAssetRows != 4 || runs[2].WrittenTradeRows != 3 {
+		if runs[0].Mode != "append" || runs[0].EventRows != 0 || runs[1].Mode != "append" || runs[1].EventRows != 0 || runs[1].AppliedEvents != 100 || runs[2].Mode != "append" || runs[2].EventRows != 100 || runs[2].AppliedEvents != 100 || runs[2].RecomputedBoundaries != 1 || runs[2].WrittenAssetRows != 3 || runs[2].WrittenTradeRows != 3 {
 			t.Fatal("work grew with old history or used full replay", n, runs)
 		}
 		for _, run := range runs {
@@ -113,7 +113,7 @@ func TestOrdinaryAppendPerformance(t *testing.T) {
 		server.Close()
 	}
 	if path := os.Getenv("PNL_APPEND_PERF_REPORT"); path != "" {
-		b, err := json.MarshalIndent(map[string]any{"results": results, "targets": map[string]any{"operation_ms": 3000, "rss_bytes": 512 << 20, "checkpoint_rows_max": 2, "append_event_rows_from_old_history": 0, "close_day_event_rows": 100, "new_boundaries": 1, "written_asset_rows": 4, "written_trade_rows": 3}, "scope": "real CSV/HTTP/MySQL; counts are decoded/returned source rows, index traversal shown by EXPLAIN ANALYZE; no concurrent-throughput claim; 20k test limit allows 10k+100 while production M1 limit remains 10k"}, "", "  ")
+		b, err := json.MarshalIndent(map[string]any{"results": results, "targets": map[string]any{"operation_ms": 3000, "rss_bytes": 512 << 20, "checkpoint_rows_max": 2, "append_event_rows_from_old_history": 0, "close_day_event_rows": 100, "new_boundaries": 1, "written_asset_rows": 3, "written_trade_rows": 3}, "scope": "real CSV/HTTP/MySQL; counts are decoded/returned source rows, index traversal shown by EXPLAIN ANALYZE; no concurrent-throughput claim; 20k test limit allows 10k+100 while production M1 limit remains 10k"}, "", "  ")
 		must(t, err)
 		must(t, os.WriteFile(path, b, 0644))
 	}

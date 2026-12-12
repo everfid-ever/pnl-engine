@@ -29,6 +29,7 @@ func loadHeader(ctx context.Context, tx *sql.Tx, id string, lock bool) (portfoli
 	if err != nil {
 		return snap, m, notFound(err)
 	}
+	snap.Sparse = m.format == 3
 	if m.from.Valid {
 		t := m.from.Time
 		snap.Projection.From = &t
@@ -54,7 +55,7 @@ func loadSnapshot(ctx context.Context, tx *sql.Tx, id string, lock, verify bool)
 		if snap.Account.ProjectedVersion != snap.Account.DataVersion {
 			return snap, corrupt("projection version")
 		}
-		if err := verifyProjection(ctx, tx, snap, &m); err != nil {
+		if err := verifyProjection(ctx, tx, &snap, &m); err != nil {
 			return snap, err
 		}
 	}

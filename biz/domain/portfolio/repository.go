@@ -42,10 +42,12 @@ type ProjectionHeader struct {
 	Through       time.Time
 }
 type Snapshot struct {
-	Account    Account
-	Events     []EventRecord
-	Prices     []PriceRecord
-	Projection ProjectionHeader
+	Sparse      bool
+	AssetStates []pnl.CheckpointAsset
+	Account     Account
+	Events      []EventRecord
+	Prices      []PriceRecord
+	Projection  ProjectionHeader
 }
 type Change struct {
 	TailPlan          *TailPlan

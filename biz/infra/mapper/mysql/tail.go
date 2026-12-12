@@ -84,6 +84,11 @@ func loadHistoricalTail(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot
 			reason = "TAIL_CHECKPOINT_CHAIN"
 			break
 		}
+		if count > 0 && m.format == 3 {
+			delta := compactProjection(pnl.Projection{Assets: checkpointAssets(cp), Trades: checkpointTrades(cp)}, &last)
+			p.TailAssetRows += len(delta.Assets)
+			p.TailTradeRows += len(delta.Trades)
+		}
 		p.TailCheckpointBytes += n
 		if p.TailCheckpointBytes > m.checkpointBytes || p.TailCheckpointBytes > pnl.MaxCheckpointTotalBytes {
 			reason = "TAIL_CHECKPOINT_SIZE"

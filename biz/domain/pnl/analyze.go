@@ -2,11 +2,16 @@ package pnl
 
 import (
 	"fmt"
+	"sort"
 	"time"
 )
 
 // Analyze is a deterministic offline reference. No data/version is persisted.
-func (e *Engine) Analyze(input Input) (Report, error) {
+func (e *Engine) Analyze(input Input) (Report, error) { return e.analyze(input, nil) }
+func (e *Engine) AnalyzeSparse(input Input, state SparseState) (Report, error) {
+	return e.analyze(input, &state)
+}
+func (e *Engine) analyze(input Input, sparse *SparseState) (Report, error) {
 	if !validTime(input.Now, input.Now) {
 		return Report{}, invalid("INVALID_AT", "", "now")
 	}
@@ -38,7 +43,16 @@ func (e *Engine) Analyze(input Input) (Report, error) {
 	for t := input.From; !t.After(input.To); t = t.AddDate(0, 0, 1) {
 		cutoffs = append(cutoffs, t)
 	}
-	h, err := e.replay(events, book, cutoffs)
+	var initial map[string]Decimal
+	if sparse != nil {
+		var start time.Time
+		start, initial, err = e.sparseStart(*sparse, input.From, input.At)
+		if err != nil {
+			return Report{}, err
+		}
+		events = events[sort.Search(len(events), func(i int) bool { return !events[i].OccurredAt.Before(start) }):]
+	}
+	h, err := e.replayFrom(events, book, cutoffs, initial)
 	if err != nil {
 		return Report{}, err
 	}

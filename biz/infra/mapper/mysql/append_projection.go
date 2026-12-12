@@ -30,15 +30,37 @@ func writeAppendProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snaps
 		return corrupt("append row counts")
 	}
 	oldDays := int(m.through.Time.Sub(seed.AsOf) / (24 * time.Hour))
-	if oldDays < 0 || (oldDays > 0 && !partial.Recompute) || m.assets != (int(m.through.Time.Sub(seed.From)/(24*time.Hour))+1)*len(seed.Assets) || m.trades != (int(m.through.Time.Sub(seed.From)/(24*time.Hour))+1)*len(seed.Trades) {
+	if oldDays < 0 || (oldDays > 0 && !partial.Recompute) || (m.format == 2 && (m.assets != (int(m.through.Time.Sub(seed.From)/(24*time.Hour))+1)*len(seed.Assets) || m.trades != (int(m.through.Time.Sub(seed.From)/(24*time.Hour))+1)*len(seed.Trades))) {
 		return corrupt("tail publication bounds")
 	}
+	// Validate the complete dense candidate before dropping equal rows. Invalid
+	// metadata must not disappear merely because the row would be omitted.
+	stateManifest := &manifest{}
+	for _, r := range p.Assets {
+		if !r.AsOf.After(seed.AsOf) || r.AsOf.After(p.Through) || !validAssetState(r.State, p.RulesDigest, stateManifest) || r.State.SchemaVersion != 2 || !r.State.AsOf.Equal(r.AsOf) || r.State.RulesVersion != c.RulesVersion || r.State.Quantity != r.Quantity.String() {
+			return corrupt("append asset state")
+		}
+	}
+	for _, r := range p.Trades {
+		if !r.AsOf.After(seed.AsOf) || r.AsOf.After(p.Through) || !validTradeState(r.State, p.RulesDigest, stateManifest) || r.State.SchemaVersion != 2 || !r.State.AsOf.Equal(r.AsOf) || r.State.RulesVersion != c.RulesVersion {
+			return corrupt("append trade state")
+		}
+	}
+
+	oldAssetRows, oldTradeRows := oldDays*len(seed.Assets), oldDays*len(seed.Trades)
+	if m.format == 3 {
+		oldAssetRows, oldTradeRows = partial.TailAssetRows, partial.TailTradeRows
+	}
+	if m.format == 3 {
+		p = compactProjection(p, seed)
+	}
+	stats.WrittenAssetRows, stats.WrittenTradeRows = len(p.Assets), len(p.Trades)
 	if oldDays > 0 {
 		for _, item := range []struct {
 			table    string
 			expected int
 			counter  *int
-		}{{"asset_pnl", oldDays * len(seed.Assets), &stats.DeletedAssetRows}, {"trade_pnl", oldDays * len(seed.Trades), &stats.DeletedTradeRows}, {"projection_checkpoints", oldDays, &stats.DeletedCheckpoints}} {
+		}{{"asset_pnl", oldAssetRows, &stats.DeletedAssetRows}, {"trade_pnl", oldTradeRows, &stats.DeletedTradeRows}, {"projection_checkpoints", oldDays, &stats.DeletedCheckpoints}} {
 			result, err := tx.ExecContext(ctx, "DELETE FROM "+item.table+" WHERE account_id=? AND as_of>?", snap.Account.ID, seed.AsOf)
 			if err != nil {
 				return err
@@ -53,11 +75,7 @@ func writeAppendProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snaps
 			*item.counter = int(count)
 		}
 	}
-	stateManifest := &manifest{}
 	for _, r := range p.Assets {
-		if !r.AsOf.After(seed.AsOf) || r.AsOf.After(p.Through) || !validAssetState(r.State, p.RulesDigest, stateManifest) || r.State.SchemaVersion != 2 || !r.State.AsOf.Equal(r.AsOf) || r.State.RulesVersion != c.RulesVersion || r.State.Quantity != r.Quantity.String() {
-			return corrupt("append asset state")
-		}
 		row := assetRow{r.Asset, r.AsOf.UTC(), r.Quantity.String(), decimalPtr(r.Value), decimalPtr(r.DailyPNL), r.State}
 		state, err := json.Marshal(r.State)
 		if err != nil {
@@ -68,9 +86,6 @@ func writeAppendProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snaps
 		}
 	}
 	for _, r := range p.Trades {
-		if !r.AsOf.After(seed.AsOf) || r.AsOf.After(p.Through) || !validTradeState(r.State, p.RulesDigest, stateManifest) || r.State.SchemaVersion != 2 || !r.State.AsOf.Equal(r.AsOf) || r.State.RulesVersion != c.RulesVersion {
-			return corrupt("append trade state")
-		}
 		row := tradeRow{r.Symbol, r.Base, r.Quote, r.AsOf.UTC(), r.State}
 		state, err := json.Marshal(r.State)
 		if err != nil {
@@ -129,8 +144,8 @@ func writeAppendProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snaps
 		}
 		previousHash, previousDigest = hash, cp.Digest
 	}
-	if _, err = tx.ExecContext(ctx, `UPDATE accounts SET data_version=?,projected_data_version=?,event_records=?,price_records=?,projection_through=?,projection_asset_rows=?,projection_trade_rows=?,checkpoint_count=?,checkpoint_head_hash=?,checkpoint_bytes=? WHERE account_id=?`, c.TargetVersion, c.TargetVersion, m.events+len(c.Events), m.prices+len(c.Prices), p.Through, m.assets-oldDays*len(seed.Assets)+len(p.Assets), m.trades-oldDays*len(seed.Trades)+len(p.Trades), m.checkpoints-oldDays+days, previousHash, total, snap.Account.ID); err != nil {
+	if _, err = tx.ExecContext(ctx, `UPDATE accounts SET data_version=?,projected_data_version=?,event_records=?,price_records=?,projection_through=?,projection_asset_rows=?,projection_trade_rows=?,checkpoint_count=?,checkpoint_head_hash=?,checkpoint_bytes=? WHERE account_id=?`, c.TargetVersion, c.TargetVersion, m.events+len(c.Events), m.prices+len(c.Prices), p.Through, m.assets-oldAssetRows+len(p.Assets), m.trades-oldTradeRows+len(p.Trades), m.checkpoints-oldDays+days, previousHash, total, snap.Account.ID); err != nil {
 		return err
 	}
-	return publishFormat(ctx, tx, snap.Account.ID, p.InputRoot, c.AcceptedAt)
+	return publishFormat(ctx, tx, snap.Account.ID, p.InputRoot, c.AcceptedAt, m.format)
 }

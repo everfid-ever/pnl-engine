@@ -67,7 +67,7 @@ func hashRow(h hash.Hash, kind string, row any) error {
 	}{kind, row})
 }
 
-func verifyProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, m *manifest) error {
+func verifyProjection(ctx context.Context, tx *sql.Tx, snap *portfolio.Snapshot, m *manifest) error {
 	if m.from.Valid && (!m.through.Valid || m.from.Time.After(m.through.Time)) {
 		return corrupt("projection boundaries")
 	}
@@ -106,17 +106,20 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, 
 			rows.Close()
 			return corrupt("asset state")
 		}
-		if !validRow(snap, *m, r.At, version, rules) || !validAssetState(r.State, snap.Account.RulesDigest, m) || r.State.RulesVersion != rules || !r.State.AsOf.Equal(r.At) || r.State.Quantity != r.Amount {
+		if !validRow(*snap, *m, r.At, version, rules) || !validAssetState(r.State, snap.Account.RulesDigest, m) || r.State.RulesVersion != rules || !r.State.AsOf.Equal(r.At) || r.State.Quantity != r.Amount {
 			rows.Close()
 			return corrupt("asset state metadata")
 		}
-		if m.format == 2 && !bytes.Equal(rowHash, resultHash(snap.Account.ID, version, rules, "asset-v2", r)) {
+		if m.format >= 2 && !bytes.Equal(rowHash, resultHash(snap.Account.ID, version, rules, "asset-v2", r)) {
 			rows.Close()
 			return corrupt("asset row checksum")
 		}
 		if err := hashRow(h, "asset-v1", r); err != nil {
 			rows.Close()
 			return err
+		}
+		if m.format == 3 {
+			snap.AssetStates = append(snap.AssetStates, pnl.CheckpointAsset{Asset: r.Asset, State: r.State})
 		}
 		assets++
 	}
@@ -144,10 +147,10 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, 
 		if err := decode(state, &r.State); err != nil {
 			return corrupt("trade state")
 		}
-		if !validRow(snap, *m, r.At, version, rules) || !validTradeState(r.State, snap.Account.RulesDigest, m) || r.State.RulesVersion != rules || !r.State.AsOf.Equal(r.At) {
+		if !validRow(*snap, *m, r.At, version, rules) || !validTradeState(r.State, snap.Account.RulesDigest, m) || r.State.RulesVersion != rules || !r.State.AsOf.Equal(r.At) {
 			return corrupt("trade state metadata")
 		}
-		if m.format == 2 && !bytes.Equal(rowHash, resultHash(snap.Account.ID, version, rules, "trade-v2", r)) {
+		if m.format >= 2 && !bytes.Equal(rowHash, resultHash(snap.Account.ID, version, rules, "trade-v2", r)) {
 			return corrupt("trade row checksum")
 		}
 		if err := hashRow(h, "trade-v1", r); err != nil {
@@ -158,13 +161,13 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, 
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	if assets != m.assets || trades != m.trades || (m.format == 1 && !bytes.Equal(h.Sum(nil), m.hash)) || (m.format == 2 && !bytes.Equal(publicationHash(snap.Account, *m), m.hash)) || (m.format != 1 && m.format != 2) {
+	if assets != m.assets || trades != m.trades || (m.format == 1 && !bytes.Equal(h.Sum(nil), m.hash)) || (m.format >= 2 && !bytes.Equal(publicationHash(snap.Account, *m), m.hash)) || (m.format != 1 && m.format != 2 && m.format != 3) {
 		return corrupt("projection checksum/counts")
 	}
 	return nil
 }
 func validRow(s portfolio.Snapshot, m manifest, at time.Time, v uint64, rules string) bool {
-	return m.from.Valid && m.through.Valid && !at.Before(m.from.Time) && !at.After(m.through.Time) && ((m.format == 1 && v == s.Account.DataVersion) || (m.format == 2 && v > 0 && v <= s.Account.DataVersion)) && rules == s.Account.RulesVersion
+	return m.from.Valid && m.through.Valid && !at.Before(m.from.Time) && !at.After(m.through.Time) && ((m.format == 1 && v == s.Account.DataVersion) || (m.format >= 2 && v > 0 && v <= s.Account.DataVersion)) && rules == s.Account.RulesVersion
 }
 
 func writeProjection(ctx context.Context, tx *sql.Tx, id string, p pnl.Projection, v uint64, rules string, eventCount, priceCount int) error {
@@ -181,6 +184,9 @@ func writeProjection(ctx context.Context, tx *sql.Tx, id string, p pnl.Projectio
 		if row.State.SchemaVersion != p.SchemaVersion || !validTradeState(row.State, p.RulesDigest, m) || row.State.RulesVersion != rules || !row.State.AsOf.Equal(row.AsOf) {
 			return corrupt("trade state metadata")
 		}
+	}
+	if p.SchemaVersion == 2 {
+		p = compactProjection(p, nil)
 	}
 	for _, table := range []string{"asset_pnl", "trade_pnl"} {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE account_id=?", id); err != nil {

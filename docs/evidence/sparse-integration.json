@@ -1,0 +1,80 @@
+{
+  "source": "actual /Users/everfid/pnl-engine",
+  "date": "2026-12-12",
+  "timezone": "Asia/Kuala_Lumpur",
+  "command": "go test -race -tags=integration ./biz/infra/mapper/mysql ./tests/integration -count=1 -json -timeout=300s",
+  "passed_tests_and_subtests": 645,
+  "passed_top_level_tests": 68,
+  "packages": [
+    {
+      "Time": "2026-12-12T18:06:47.083187+08:00",
+      "Action": "pass",
+      "Package": "github.com/everfid-ever/pnl-engine/tests/integration",
+      "Elapsed": 30.314
+    },
+    {
+      "Time": "2026-12-12T18:07:01.198627+08:00",
+      "Action": "pass",
+      "Package": "github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql",
+      "Elapsed": 44.43
+    }
+  ],
+  "sparse_cases": [
+    {
+      "test": "TestSparseCSVHTTPDailyValuationAndGapLinkContract",
+      "seconds": 0.44,
+      "passed": true
+    },
+    {
+      "test": "TestSparsePublicationFillsGapsAndDoesNotWriteOnQueries",
+      "seconds": 0.2,
+      "passed": true
+    },
+    {
+      "test": "TestSparseAppendAndHistoricalReplacementKeepCanonicalRows",
+      "seconds": 0.38,
+      "passed": true
+    },
+    {
+      "test": "TestSparseAdoptionKeepsDenseCompatibilityAndRequiresPublication",
+      "seconds": 0.33,
+      "passed": true
+    },
+    {
+      "test": "TestSparseCorruptRowsAndFailedPublicationAreNotHidden/deleted",
+      "seconds": 0.16,
+      "passed": true
+    },
+    {
+      "test": "TestSparseCorruptRowsAndFailedPublicationAreNotHidden/checksum",
+      "seconds": 0.15,
+      "passed": true
+    },
+    {
+      "test": "TestSparseCorruptRowsAndFailedPublicationAreNotHidden/missing_initial",
+      "seconds": 0.17,
+      "passed": true
+    },
+    {
+      "test": "TestSparseCorruptRowsAndFailedPublicationAreNotHidden/cancel",
+      "seconds": 0.21,
+      "passed": true
+    },
+    {
+      "test": "TestSparseCorruptRowsAndFailedPublicationAreNotHidden/commit",
+      "seconds": 0.21,
+      "passed": true
+    },
+    {
+      "test": "TestSparseCorruptRowsAndFailedPublicationAreNotHidden",
+      "seconds": 0.9,
+      "passed": true
+    },
+    {
+      "test": "TestSparseCompactionCannotHideInvalidCandidateMetadata",
+      "seconds": 0.18,
+      "passed": true
+    }
+  ],
+  "failures": []
+}

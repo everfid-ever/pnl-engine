@@ -44,6 +44,8 @@ func classify(err error) error {
 		switch core.Reason {
 		case "INPUT_CONFLICT", "REVISION_CONFLICT":
 			code = core.Reason
+		case "INVALID_SPARSE_STATE":
+			code = "UNAVAILABLE"
 		case "PROJECTION_ROWS", "CHECKPOINT_SIZE":
 			code = "LIMIT_EXCEEDED"
 		}
@@ -164,6 +166,24 @@ func (s *PortfolioDomain) ready(snapshot Snapshot, id string) error {
 		if snapshot.Projection.SchemaVersion != expected {
 			return problem("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
 		}
+		if snapshot.Sparse {
+			if expected != 2 {
+				return problem("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
+			}
+			initial := map[string]bool{}
+			for _, v := range snapshot.AssetStates {
+				if _, ok := s.rules.Assets[v.Asset]; !ok {
+					return problem("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
+				}
+				if v.State.AsOf.Equal(*snapshot.Projection.From) {
+					initial[v.Asset] = true
+				}
+			}
+			if len(initial) != len(s.rules.Assets) {
+				return problem("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
+			}
+		}
+
 	}
 	return nil
 }

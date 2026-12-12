@@ -119,7 +119,10 @@ func (s *Store) UpdateAppend(ctx context.Context, id string, events []portfolio.
 		if err != nil {
 			return portfolio.WriteResult{}, err
 		}
-		stats.WrittenAssetRows, stats.WrittenTradeRows = len(c.Projection.Assets), len(c.Projection.Trades)
+		if stats.Mode == "full_replay" {
+			stored := compactProjection(c.Projection, nil)
+			stats.WrittenAssetRows, stats.WrittenTradeRows = len(stored.Assets), len(stored.Trades)
+		}
 		if len(c.Projection.Checkpoints) > 0 {
 			width := len(c.Projection.Checkpoints[0].Assets)
 			if width > 0 {
@@ -183,7 +186,7 @@ func loadAppendSnapshot(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot
 	p.KnownEvents, p.KnownPrices = known.Events, known.Prices
 	stats.EventIdentityRows = len(known.Events)
 	stats.PriceIdentityRows = len(known.Prices)
-	if m.format != 2 || len(m.inputRoot) != 32 || !m.accepted.Valid {
+	if (m.format != 2 && m.format != 3) || len(m.inputRoot) != 32 || !m.accepted.Valid {
 		p.FallbackReason = "PUBLICATION_NOT_INITIALIZED"
 		return p, nil
 	}

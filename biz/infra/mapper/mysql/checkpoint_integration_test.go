@@ -254,6 +254,8 @@ func TestCheckpointMigrationUpgradeEmptyAndDirty(t *testing.T) {
 		must(t, d.s.Migrate(ctx))
 		after, err := d.s.Snapshot(ctx, "demo")
 		must(t, err)
+		before.Sparse = false
+		before.AssetStates = nil
 		if !reflect.DeepEqual(before, after) {
 			t.Fatal("003 rewrote authority/results")
 		}

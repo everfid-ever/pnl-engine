@@ -127,7 +127,7 @@ func assertAppendRows(t *testing.T, d database, id string, clock time.Time, rule
 	}
 	must(t, rows.Err())
 	must(t, rows.Close())
-	if seen != len(assets) {
+	if !snap.Sparse && seen != len(assets) {
 		t.Fatal("asset row count differs")
 	}
 	rows, err = d.db.Query(`SELECT symbol,as_of,state FROM trade_pnl WHERE account_id=?`, id)
@@ -148,8 +148,25 @@ func assertAppendRows(t *testing.T, d database, id string, clock time.Time, rule
 	}
 	must(t, rows.Err())
 	must(t, rows.Close())
-	if seen != len(trades) {
+	if !snap.Sparse && seen != len(trades) {
 		t.Fatal("trade row count differs")
+	}
+	if snap.Sparse {
+		read, err := d.s.RecoverySnapshot(ctx, id)
+		must(t, err)
+		expected := map[time.Time]pnl.Checkpoint{}
+		for _, cp := range full.Checkpoints {
+			expected[cp.AsOf] = cp
+		}
+		for _, cp := range read.Checkpoints {
+			want, ok := expected[cp.AsOf]
+			if !ok || !reflect.DeepEqual(cp.Assets, want.Assets) || !reflect.DeepEqual(cp.Trades, want.Trades) || !reflect.DeepEqual(cp.Links, want.Links) {
+				t.Fatal("sparse dense-boundary financial coverage differs")
+			}
+		}
+		if len(read.Checkpoints) != len(full.Checkpoints) {
+			t.Fatal("sparse boundary coverage missing")
+		}
 	}
 }
 func TestOrdinaryAppendCSVHTTPFinancialContract(t *testing.T) {
@@ -204,7 +221,7 @@ func TestOrdinaryAppendCSVHTTPFinancialContract(t *testing.T) {
 	var oldRows, newRows int
 	must(t, d.db.QueryRow(`SELECT (SELECT COUNT(*) FROM asset_pnl WHERE account_id='demo' AND data_version=2)+(SELECT COUNT(*) FROM trade_pnl WHERE account_id='demo' AND data_version=2)`).Scan(&oldRows))
 	must(t, d.db.QueryRow(`SELECT (SELECT COUNT(*) FROM asset_pnl WHERE account_id='demo' AND data_version=5)+(SELECT COUNT(*) FROM trade_pnl WHERE account_id='demo' AND data_version=5)`).Scan(&newRows))
-	if oldRows != 21 || newRows != 7 {
+	if oldRows != 21 || newRows != 6 {
 		t.Fatal("CSV rewrote prefix or omitted new boundary", oldRows, newRows)
 	}
 	if path := os.Getenv("PNL_APPEND_HTTP_REPORT"); path != "" {

@@ -1,0 +1,566 @@
+{
+  "after_publication_filled_days": 2,
+  "cumulative_rate": null,
+  "daily_checkpoints": 7,
+  "dense_asset_rows": 28,
+  "dense_trade_rows": 21,
+  "exact_full_reference_match": true,
+  "expected_period_pnl": "50",
+  "publication_format": 3,
+  "query_days": 5,
+  "query_is_read_only": true,
+  "report": {
+    "rules_digest": "2be8dd7760fc34ad348e625368a7dda9a4fc0d4fd31d6a9eba2cec74743e4397",
+    "allocation_policy": "FIXED_WEIGHT_V1",
+    "value_basis": "QUOTE_CONVERTED",
+    "asset_trades": [
+      {
+        "base_market_values": {
+          "buy_value_usdt": "0",
+          "sell_value_usdt": "0",
+          "issues": []
+        },
+        "asset": "ETH",
+        "symbol": "",
+        "total_buy_base_amount": "1",
+        "total_buy_value_usdt": "110",
+        "total_sell_base_amount": "0",
+        "total_sell_value_usdt": "0",
+        "average_buy_price_usdt": "110",
+        "average_sell_price_usdt": null,
+        "matched_base_amount": "0",
+        "holding_base_amount": "1",
+        "fee_by_asset": {},
+        "total_fee_value_usdt": "0",
+        "pt_fee_value_usdt": "0",
+        "closing_pnl_usdt": "0",
+        "unrealized_pnl_usdt": "50",
+        "total_pnl_usdt": "50",
+        "roi": "0.454545454545454545",
+        "diluted_cost_usdt": "110",
+        "last_price_usdt": "160",
+        "issues": []
+      }
+    ],
+    "rules_version": "zeng-pnl-v2",
+    "asset_metric_basis": "ZENG_ASSET_CHANGE",
+    "trade_metric_basis": "ZENG_PERIOD_AGGREGATE",
+    "positions": {
+      "at": "2026-12-07T00:00:00Z",
+      "equity_usdt": "260",
+      "items": [
+        {
+          "asset": "BNB",
+          "quantity": "0",
+          "market_value_usdt": "0",
+          "mark_price_usdt": null,
+          "mark_at": null,
+          "valuation_status": "COMPLETE"
+        },
+        {
+          "asset": "BTC",
+          "quantity": "0",
+          "market_value_usdt": "0",
+          "mark_price_usdt": null,
+          "mark_at": null,
+          "valuation_status": "COMPLETE"
+        },
+        {
+          "asset": "ETH",
+          "quantity": "1",
+          "market_value_usdt": "160",
+          "mark_price_usdt": "160",
+          "mark_at": "2026-12-06T23:59:00Z",
+          "valuation_status": "COMPLETE"
+        },
+        {
+          "asset": "USDT",
+          "quantity": "100",
+          "market_value_usdt": "100",
+          "mark_price_usdt": "1",
+          "mark_at": null,
+          "valuation_status": "COMPLETE"
+        }
+      ],
+      "issues": []
+    },
+    "summary": {
+      "from_date": "2026-12-02",
+      "to_date": "2026-12-07",
+      "start_equity_usdt": "210",
+      "end_equity_usdt": "260",
+      "external_in_usdt": "0",
+      "external_out_usdt": "0",
+      "pnl_usdt": "50",
+      "cumulative_pnl_rate": null,
+      "rate_method": "ZENG_DAILY_LINKED",
+      "issues": [
+        {
+          "asset": "ETH",
+          "at": "2026-12-04T00:00:00Z",
+          "reason": "STALE_PRICE"
+        },
+        {
+          "asset": "ETH",
+          "at": "2026-12-05T00:00:00Z",
+          "reason": "STALE_PRICE"
+        }
+      ]
+    },
+    "daily": [
+      {
+        "date": "2026-12-02",
+        "opening_value_usdt": "210",
+        "closing_value_usdt": "220",
+        "external_in_usdt": "0",
+        "external_out_usdt": "0",
+        "pnl_usdt": "10",
+        "daily_pnl_rate": "0.047619047619047619",
+        "cumulative_pnl_rate": "0.047619047619047619",
+        "issues": []
+      },
+      {
+        "date": "2026-12-03",
+        "opening_value_usdt": "220",
+        "closing_value_usdt": null,
+        "external_in_usdt": "0",
+        "external_out_usdt": "0",
+        "pnl_usdt": null,
+        "daily_pnl_rate": null,
+        "cumulative_pnl_rate": null,
+        "issues": [
+          {
+            "asset": "ETH",
+            "at": "2026-12-04T00:00:00Z",
+            "reason": "STALE_PRICE"
+          }
+        ]
+      },
+      {
+        "date": "2026-12-04",
+        "opening_value_usdt": null,
+        "closing_value_usdt": null,
+        "external_in_usdt": "0",
+        "external_out_usdt": "0",
+        "pnl_usdt": null,
+        "daily_pnl_rate": null,
+        "cumulative_pnl_rate": null,
+        "issues": [
+          {
+            "asset": "ETH",
+            "at": "2026-12-04T00:00:00Z",
+            "reason": "STALE_PRICE"
+          },
+          {
+            "asset": "ETH",
+            "at": "2026-12-05T00:00:00Z",
+            "reason": "STALE_PRICE"
+          }
+        ]
+      },
+      {
+        "date": "2026-12-05",
+        "opening_value_usdt": null,
+        "closing_value_usdt": "250",
+        "external_in_usdt": "0",
+        "external_out_usdt": "0",
+        "pnl_usdt": null,
+        "daily_pnl_rate": null,
+        "cumulative_pnl_rate": null,
+        "issues": [
+          {
+            "asset": "ETH",
+            "at": "2026-12-05T00:00:00Z",
+            "reason": "STALE_PRICE"
+          }
+        ]
+      },
+      {
+        "date": "2026-12-06",
+        "opening_value_usdt": "250",
+        "closing_value_usdt": "260",
+        "external_in_usdt": "0",
+        "external_out_usdt": "0",
+        "pnl_usdt": "10",
+        "daily_pnl_rate": "0.04",
+        "cumulative_pnl_rate": null,
+        "issues": []
+      }
+    ],
+    "asset_daily": {
+      "BNB": [
+        {
+          "date": "2026-12-02",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "0",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        },
+        {
+          "date": "2026-12-03",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "0",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        },
+        {
+          "date": "2026-12-04",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "0",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        },
+        {
+          "date": "2026-12-05",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "0",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        },
+        {
+          "date": "2026-12-06",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "0",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        }
+      ],
+      "BTC": [
+        {
+          "date": "2026-12-02",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "0",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        },
+        {
+          "date": "2026-12-03",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "0",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        },
+        {
+          "date": "2026-12-04",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "0",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        },
+        {
+          "date": "2026-12-05",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "0",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        },
+        {
+          "date": "2026-12-06",
+          "opening_value_usdt": "0",
+          "closing_value_usdt": "0",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        }
+      ],
+      "ETH": [
+        {
+          "date": "2026-12-02",
+          "opening_value_usdt": "110",
+          "closing_value_usdt": "120",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "10",
+          "daily_pnl_rate": "0.090909090909090909",
+          "cumulative_pnl_rate": "0.090909090909090909",
+          "issues": []
+        },
+        {
+          "date": "2026-12-03",
+          "opening_value_usdt": "120",
+          "closing_value_usdt": null,
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": null,
+          "daily_pnl_rate": null,
+          "cumulative_pnl_rate": null,
+          "issues": [
+            {
+              "asset": "ETH",
+              "at": "2026-12-04T00:00:00Z",
+              "reason": "STALE_PRICE"
+            }
+          ]
+        },
+        {
+          "date": "2026-12-04",
+          "opening_value_usdt": null,
+          "closing_value_usdt": null,
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": null,
+          "daily_pnl_rate": null,
+          "cumulative_pnl_rate": null,
+          "issues": [
+            {
+              "asset": "ETH",
+              "at": "2026-12-04T00:00:00Z",
+              "reason": "STALE_PRICE"
+            },
+            {
+              "asset": "ETH",
+              "at": "2026-12-05T00:00:00Z",
+              "reason": "STALE_PRICE"
+            }
+          ]
+        },
+        {
+          "date": "2026-12-05",
+          "opening_value_usdt": null,
+          "closing_value_usdt": "150",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": null,
+          "daily_pnl_rate": null,
+          "cumulative_pnl_rate": null,
+          "issues": [
+            {
+              "asset": "ETH",
+              "at": "2026-12-05T00:00:00Z",
+              "reason": "STALE_PRICE"
+            }
+          ]
+        },
+        {
+          "date": "2026-12-06",
+          "opening_value_usdt": "150",
+          "closing_value_usdt": "160",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "10",
+          "daily_pnl_rate": "0.066666666666666667",
+          "cumulative_pnl_rate": null,
+          "issues": []
+        }
+      ],
+      "USDT": [
+        {
+          "date": "2026-12-02",
+          "opening_value_usdt": "100",
+          "closing_value_usdt": "100",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        },
+        {
+          "date": "2026-12-03",
+          "opening_value_usdt": "100",
+          "closing_value_usdt": "100",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        },
+        {
+          "date": "2026-12-04",
+          "opening_value_usdt": "100",
+          "closing_value_usdt": "100",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        },
+        {
+          "date": "2026-12-05",
+          "opening_value_usdt": "100",
+          "closing_value_usdt": "100",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        },
+        {
+          "date": "2026-12-06",
+          "opening_value_usdt": "100",
+          "closing_value_usdt": "100",
+          "external_in_usdt": "0",
+          "external_out_usdt": "0",
+          "pnl_usdt": "0",
+          "daily_pnl_rate": "0",
+          "cumulative_pnl_rate": "0",
+          "issues": []
+        }
+      ]
+    },
+    "trades": [
+      {
+        "raw_quote": {
+          "asset": "BTC",
+          "buy_amount": "0",
+          "sell_amount": "0"
+        },
+        "base_market_values": {
+          "buy_value_usdt": "0",
+          "sell_value_usdt": "0",
+          "issues": []
+        },
+        "asset": "ETH",
+        "symbol": "ETH-BTC",
+        "total_buy_base_amount": "0.25",
+        "total_buy_value_usdt": "27.5",
+        "total_sell_base_amount": "0",
+        "total_sell_value_usdt": "0",
+        "average_buy_price_usdt": "110",
+        "average_sell_price_usdt": null,
+        "matched_base_amount": "0",
+        "holding_base_amount": "0.25",
+        "fee_by_asset": {},
+        "total_fee_value_usdt": "0",
+        "pt_fee_value_usdt": "0",
+        "closing_pnl_usdt": "0",
+        "unrealized_pnl_usdt": "12.5",
+        "total_pnl_usdt": "12.5",
+        "roi": "0.454545454545454545",
+        "diluted_cost_usdt": "110",
+        "last_price_usdt": "160",
+        "issues": []
+      },
+      {
+        "raw_quote": {
+          "asset": "USDT",
+          "buy_amount": "0",
+          "sell_amount": "0"
+        },
+        "base_market_values": {
+          "buy_value_usdt": "0",
+          "sell_value_usdt": "0",
+          "issues": []
+        },
+        "asset": "ETH",
+        "symbol": "ETH-USDT",
+        "total_buy_base_amount": "0.75",
+        "total_buy_value_usdt": "82.5",
+        "total_sell_base_amount": "0",
+        "total_sell_value_usdt": "0",
+        "average_buy_price_usdt": "110",
+        "average_sell_price_usdt": null,
+        "matched_base_amount": "0",
+        "holding_base_amount": "0.75",
+        "fee_by_asset": {},
+        "total_fee_value_usdt": "0",
+        "pt_fee_value_usdt": "0",
+        "closing_pnl_usdt": "0",
+        "unrealized_pnl_usdt": "37.5",
+        "total_pnl_usdt": "37.5",
+        "roi": "0.454545454545454545",
+        "diluted_cost_usdt": "110",
+        "last_price_usdt": "160",
+        "issues": []
+      }
+    ],
+    "trade_totals": {
+      "base_market_values": {
+        "buy_value_usdt": "0",
+        "sell_value_usdt": "0",
+        "issues": []
+      },
+      "total_buy_value_usdt": "110",
+      "total_sell_value_usdt": "0",
+      "total_fee_value_usdt": "0",
+      "pt_fee_value_usdt": "0",
+      "closing_pnl_usdt": "0",
+      "unrealized_pnl_usdt": "50",
+      "total_pnl_usdt": "50",
+      "roi": "0.454545454545454545"
+    },
+    "allocation": [
+      {
+        "asset": "BNB",
+        "market_value_usdt": "0",
+        "ratio": "0"
+      },
+      {
+        "asset": "BTC",
+        "market_value_usdt": "0",
+        "ratio": "0"
+      },
+      {
+        "asset": "ETH",
+        "market_value_usdt": "160",
+        "ratio": "0.615384615384615385"
+      },
+      {
+        "asset": "USDT",
+        "market_value_usdt": "100",
+        "ratio": "0.384615384615384615"
+      }
+    ],
+    "btc_benchmark": {
+      "start_price_usdt": null,
+      "end_price_usdt": null,
+      "btc_return_rate": null,
+      "issues": [
+        {
+          "asset": "BTC",
+          "at": "2026-12-02T00:00:00Z",
+          "reason": "MISSING_PRICE"
+        },
+        {
+          "asset": "BTC",
+          "at": "2026-12-07T00:00:00Z",
+          "reason": "MISSING_PRICE"
+        }
+      ]
+    }
+  },
+  "stored_asset_rows": 10,
+  "stored_trade_rows": 13
+}

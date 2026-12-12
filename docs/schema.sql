@@ -143,3 +143,8 @@ ALTER TABLE asset_pnl ADD COLUMN state_hash BINARY(32) NULL;
 ALTER TABLE trade_pnl ADD COLUMN state_hash BINARY(32) NULL;
 CREATE INDEX idx_event_boundary ON events(account_id,occurred_at,event_order);
 CREATE INDEX idx_price_boundary ON prices(account_id,observed_at,asset);
+
+-- projection_format: 1=legacy global hash; 2=dense v2 rows; 3=sparse v2 rows.
+-- Format 3 is a publication value in the existing 004 column, not a new DDL.
+-- Per-row schemas/checkpoint schema remain 2; sparse initial dimension rows and
+-- dense daily recovery checkpoints are retained. Explicit rebuild adopts 3.

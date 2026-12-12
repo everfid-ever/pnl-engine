@@ -88,6 +88,12 @@ func assertPublishedReference(t *testing.T, s *Store, clock time.Time) {
 	must(t, err)
 	expected, err := engine.Project(events, prices, clock, 100000)
 	must(t, err)
+	// Verify every persisted row against the independent dense calculation;
+	// also require the canonical compact representation, rather than accepting
+	// arbitrary row loss. VerifyRecovery below compares dense checkpoints too.
+	if snap.Sparse {
+		expected = compactProjection(expected, nil)
+	}
 	assets := []assetRow{}
 	trades := []tradeRow{}
 	for _, v := range expected.Assets {
@@ -164,7 +170,7 @@ func TestOrdinaryAppendUsesRangesAndPreservesPrefix(t *testing.T) {
 	clock = at("2026-12-10T12:00:00Z")
 	closed, err := a.ImportPrices(ctx, "demo", closing)
 	must(t, err)
-	if closed.Execution.Mode != "append" || closed.Execution.EventRows != 100 || closed.Execution.RecomputedBoundaries != 1 || closed.Execution.WrittenAssetRows != 4 || closed.Execution.WrittenTradeRows != 3 {
+	if closed.Execution.Mode != "append" || closed.Execution.EventRows != 100 || closed.Execution.RecomputedBoundaries != 1 || closed.Execution.WrittenAssetRows != 3 || closed.Execution.WrittenTradeRows != 3 {
 		t.Fatal("full history recalculated", closed.Execution)
 	}
 	assertPublishedReference(t, d.s, clock)

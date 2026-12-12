@@ -38,8 +38,8 @@ func (s *PortfolioDomain) meta(snap Snapshot) ReadMeta {
 	return m
 }
 
-// Analyze currently uses the full M0 reference on one loaded snapshot. The
-// committed header supplies the effective analysis start; no second read occurs.
+// Analyze uses one fully audited snapshot. Sparse publications resume balances
+// at the query boundary; the same Engine fills days and values every cutoff.
 func (s *PortfolioDomain) Analyze(ctx context.Context, id string, query Query) (AnalysisResult, error) {
 	if err := ctx.Err(); err != nil {
 		return AnalysisResult{}, err
@@ -83,7 +83,13 @@ func (s *PortfolioDomain) Analyze(ctx context.Context, id string, query Query) (
 		at = *query.At
 	}
 	events, prices := rawInput(snap, nil, nil)
-	report, err := s.engine.Analyze(pnl.Input{Now: now, From: from, To: to, At: at, Events: events, Prices: prices})
+	input := pnl.Input{Now: now, From: from, To: to, At: at, Events: events, Prices: prices}
+	var report pnl.Report
+	if snap.Sparse {
+		report, err = s.engine.AnalyzeSparse(input, pnl.SparseState{From: *snap.Projection.From, Through: snap.Projection.Through, Assets: snap.AssetStates})
+	} else {
+		report, err = s.engine.Analyze(input)
+	}
 	if err != nil {
 		return AnalysisResult{}, classify(err)
 	}
@@ -110,7 +116,12 @@ func (s *PortfolioDomain) Positions(ctx context.Context, id string, at *time.Tim
 		cutoff = *at
 	}
 	events, prices := rawInput(snap, nil, nil)
-	value, err := s.engine.Positions(events, prices, now, cutoff)
+	var value pnl.Valuation
+	if snap.Sparse && snap.Projection.From != nil {
+		value, err = s.engine.PositionsSparse(events, prices, now, cutoff, pnl.SparseState{From: *snap.Projection.From, Through: snap.Projection.Through, Assets: snap.AssetStates})
+	} else {
+		value, err = s.engine.Positions(events, prices, now, cutoff)
+	}
 	if err != nil {
 		return PositionResult{}, classify(err)
 	}

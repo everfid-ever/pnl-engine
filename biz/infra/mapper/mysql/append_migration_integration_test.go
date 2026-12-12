@@ -83,7 +83,7 @@ func TestAppendMigrationRequiresExplicitInitialization(t *testing.T) {
 	_, err = a.RebuildProjection(ctx, "demo")
 	must(t, err)
 	must(t, d.s.db.QueryRow("SELECT projection_format,input_chain_hash FROM accounts WHERE account_id='demo'").Scan(&format, &root))
-	if format != 2 || len(root) != 32 {
+	if format != 3 || len(root) != 32 {
 		t.Fatal("explicit rebuild did not initialize range publication")
 	}
 }

@@ -17,20 +17,21 @@ type IAppendRepository interface {
 	UpdateAppend(context.Context, string, []EventRecord, []PriceRecord, func(AppendSnapshot) (Change, error), func(Snapshot) (Change, error)) (WriteResult, error)
 }
 type AppendSnapshot struct {
-	Recompute                  bool
-	TailCheckpointBytes        int
-	Account                    Account
-	Projection                 ProjectionHeader
-	KnownEvents                []EventRecord
-	KnownPrices                []PriceRecord
-	Events                     []EventRecord
-	Prices                     []PriceRecord
-	Checkpoint                 *pnl.Checkpoint
-	InputRoot                  string
-	AcceptedAt                 time.Time
-	EventRecords, PriceRecords int
-	LastEvent                  *pnl.EventCursor
-	FallbackReason             string
+	Recompute                    bool
+	TailCheckpointBytes          int
+	TailAssetRows, TailTradeRows int
+	Account                      Account
+	Projection                   ProjectionHeader
+	KnownEvents                  []EventRecord
+	KnownPrices                  []PriceRecord
+	Events                       []EventRecord
+	Prices                       []PriceRecord
+	Checkpoint                   *pnl.Checkpoint
+	InputRoot                    string
+	AcceptedAt                   time.Time
+	EventRecords, PriceRecords   int
+	LastEvent                    *pnl.EventCursor
+	FallbackReason               string
 }
 type ExecutionStats struct {
 	AffectedAt           *time.Time `json:"affected_at,omitempty"`

@@ -379,6 +379,12 @@ func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows 
 
 // Positions supports a point-in-time query without inventing a period or trades.
 func (e *Engine) Positions(events []Event, prices []Price, now, at time.Time) (Valuation, error) {
+	return e.positions(events, prices, now, at, nil)
+}
+func (e *Engine) PositionsSparse(events []Event, prices []Price, now, at time.Time, state SparseState) (Valuation, error) {
+	return e.positions(events, prices, now, at, &state)
+}
+func (e *Engine) positions(events []Event, prices []Price, now, at time.Time, sparse *SparseState) (Valuation, error) {
 	if !validTime(now, now) || !validTime(at, now) {
 		return Valuation{}, invalid("INVALID_AT", "", "")
 	}
@@ -393,7 +399,16 @@ func (e *Engine) Positions(events []Event, prices []Price, now, at time.Time) (V
 		return Valuation{}, invalid("BEFORE_ANALYSIS_START", "", "")
 	}
 	book := priceBook(raw)
-	h, err := e.replay(ordered, book, []time.Time{at})
+	var initial map[string]Decimal
+	if sparse != nil {
+		start, balances, err := e.sparseStart(*sparse, day(at), at)
+		if err != nil {
+			return Valuation{}, err
+		}
+		initial = balances
+		ordered = ordered[sort.Search(len(ordered), func(i int) bool { return !ordered[i].OccurredAt.Before(start) }):]
+	}
+	h, err := e.replayFrom(ordered, book, []time.Time{at}, initial)
 	if err != nil {
 		return Valuation{}, err
 	}
