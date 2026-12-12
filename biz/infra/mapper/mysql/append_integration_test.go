@@ -194,7 +194,7 @@ func TestOrdinaryAppendUsesRangesAndPreservesPrefix(t *testing.T) {
 		must(t, os.WriteFile(path, b, 0644))
 	}
 }
-func TestOrdinaryAppendFallsBackForCorrectionsAndUntrustedPoints(t *testing.T) {
+func TestHistoricalChangesUseTailAndUntrustedHeadsUseFullReplay(t *testing.T) {
 	for _, kind := range []string{"historical_event", "event_revision", "void", "historical_price", "price_revision", "price_void", "bad_checkpoint", "missing_checkpoint"} {
 		t.Run(kind, func(t *testing.T) {
 			d := newDatabase(t, true)
@@ -233,8 +233,12 @@ func TestOrdinaryAppendFallsBackForCorrectionsAndUntrustedPoints(t *testing.T) {
 				result, err = a.ImportEvents(ctx, "demo", []pnl.Event{e})
 			}
 			must(t, err)
-			if result.Execution.Mode != "full_replay" || result.Execution.FallbackReason == "" {
-				t.Fatal("unsupported change silently used append", result.Execution)
+			expected := "tail_replay"
+			if kind == "bad_checkpoint" || kind == "missing_checkpoint" {
+				expected = "full_replay"
+			}
+			if result.Execution.Mode != expected || (expected == "full_replay" && result.Execution.FallbackReason == "") || (expected == "tail_replay" && result.Execution.ReplayFrom == nil) {
+				t.Fatal("wrong range/fallback path", result.Execution)
 			}
 			assertPublishedReference(t, d.s, clock)
 		})
@@ -386,8 +390,8 @@ func TestOrdinaryAppendBoundaryOrderingAndCoverage(t *testing.T) {
 			case "same_boundary_price":
 				r, err := a.ImportPrices(ctx, "demo", []pnl.Price{{Asset: "ETH", ObservedAt: at("2026-12-09T00:00:00Z"), Revision: 1, Value: ptr("160")}})
 				must(t, err)
-				if r.Execution.Mode != "full_replay" {
-					t.Fatal("price at boundary reused stale valuation")
+				if r.Execution.Mode != "tail_replay" || r.Execution.ReplayFrom == nil || !r.Execution.ReplayFrom.Before(at("2026-12-09T00:00:00Z")) {
+					t.Fatal("price at boundary reused stale valuation", r.Execution)
 				}
 				assertPublishedReference(t, d.s, clock)
 				return
@@ -496,7 +500,7 @@ func TestAppendCanContinueAfterExplicitRebuildResetsCoverageEpoch(t *testing.T) 
 	assertPublishedReference(t, d.s, clock)
 }
 
-func TestAppendExactAllocatedFlowsSurviveSQLContinuation(t *testing.T) {
+func TestExactAllocatedFlowsSurviveAppendAndHistoricalSQLContinuation(t *testing.T) {
 	d := newDatabase(t, true)
 	seedCheckpoints(t, d.s)
 	clock := now()
@@ -534,6 +538,15 @@ func TestAppendExactAllocatedFlowsSurviveSQLContinuation(t *testing.T) {
 	if r.Execution.Mode != "append" {
 		t.Fatal(r.Execution)
 	}
+	correction := revisionOf(t, d.s, "usdt-buy")
+	correction.Trade.Price = dec("129")
+	correction.Trade.QuoteAmount = dec("129")
+	r, err = a.ImportEvents(ctx, "demo", []pnl.Event{correction})
+	must(t, err)
+	if r.Execution.Mode != "tail_replay" || r.Execution.ReplayFrom == nil || !r.Execution.ReplayFrom.Equal(at("2026-12-08T00:00:00Z")) {
+		t.Fatal("80-digit historical state did not resume from old checkpoint", r.Execution)
+	}
+
 	snap, err := d.s.Snapshot(ctx, "demo")
 	must(t, err)
 	events := []pnl.Event{}
@@ -580,8 +593,8 @@ func TestAppendDoesNotRegressBoundaryAfterLaterRebuild(t *testing.T) {
 	event.OccurredAt = at("2026-12-09T09:00:00Z")
 	r, err := a.ImportEvents(ctx, "demo", []pnl.Event{event})
 	must(t, err)
-	if r.Execution.Mode != "full_replay" {
-		t.Fatal("pre-boundary queued input did not take full validation")
+	if r.Execution.Mode != "tail_replay" {
+		t.Fatal("pre-boundary queued input did not take tail validation", r.Execution)
 	}
 	snap, err := d.s.Snapshot(ctx, "demo")
 	must(t, err)

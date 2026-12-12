@@ -17,6 +17,8 @@ type IAppendRepository interface {
 	UpdateAppend(context.Context, string, []EventRecord, []PriceRecord, func(AppendSnapshot) (Change, error), func(Snapshot) (Change, error)) (WriteResult, error)
 }
 type AppendSnapshot struct {
+	Recompute                  bool
+	TailCheckpointBytes        int
 	Account                    Account
 	Projection                 ProjectionHeader
 	KnownEvents                []EventRecord
@@ -31,17 +33,22 @@ type AppendSnapshot struct {
 	FallbackReason             string
 }
 type ExecutionStats struct {
-	Mode                 string `json:"mode"`
-	FallbackReason       string `json:"fallback_reason,omitempty"`
-	EventIdentityRows    int    `json:"event_identity_rows"`
-	PriceIdentityRows    int    `json:"price_identity_rows"`
-	EventRows            int    `json:"event_rows"`
-	PriceRows            int    `json:"price_rows"`
-	CheckpointRows       int    `json:"checkpoint_rows"`
-	AppliedEvents        int    `json:"applied_events"`
-	RecomputedBoundaries int    `json:"recomputed_boundaries"`
-	WrittenAssetRows     int    `json:"written_asset_rows"`
-	WrittenTradeRows     int    `json:"written_trade_rows"`
+	AffectedAt           *time.Time `json:"affected_at,omitempty"`
+	ReplayFrom           *time.Time `json:"replay_from,omitempty"`
+	DeletedAssetRows     int        `json:"deleted_asset_rows,omitempty"`
+	DeletedTradeRows     int        `json:"deleted_trade_rows,omitempty"`
+	DeletedCheckpoints   int        `json:"deleted_checkpoints,omitempty"`
+	Mode                 string     `json:"mode"`
+	FallbackReason       string     `json:"fallback_reason,omitempty"`
+	EventIdentityRows    int        `json:"event_identity_rows"`
+	PriceIdentityRows    int        `json:"price_identity_rows"`
+	EventRows            int        `json:"event_rows"`
+	PriceRows            int        `json:"price_rows"`
+	CheckpointRows       int        `json:"checkpoint_rows"`
+	AppliedEvents        int        `json:"applied_events"`
+	RecomputedBoundaries int        `json:"recomputed_boundaries"`
+	WrittenAssetRows     int        `json:"written_asset_rows"`
+	WrittenTradeRows     int        `json:"written_trade_rows"`
 }
 
 func sourceDigest(previous string, version uint64, events []EventRecord, prices []PriceRecord) string {
@@ -88,7 +95,7 @@ func BindProjection(p pnl.Projection, version uint64, events []EventRecord, pric
 	}
 	return p, nil
 }
-func (s *PortfolioDomain) appendChange(ctx context.Context, snap AppendSnapshot, now time.Time, events []EventRecord, prices []PriceRecord) (Change, error) {
+func (s *PortfolioDomain) incrementalChange(ctx context.Context, snap AppendSnapshot, now time.Time, events []EventRecord, prices []PriceRecord) (Change, error) {
 	if err := ctx.Err(); err != nil {
 		return Change{}, err
 	}
@@ -120,29 +127,34 @@ func (s *PortfolioDomain) appendChange(ctx context.Context, snap AppendSnapshot,
 		return c, nil
 	}
 	cp := *snap.Checkpoint
-	for _, e := range ev {
-		v := e.Event
-		if v.Revision != 1 || v.Type == pnl.Void || v.Type == pnl.Opening || v.OccurredAt.Before(cp.AsOf) || (snap.LastEvent != nil && (v.OccurredAt.Before(snap.LastEvent.At) || (v.OccurredAt.Equal(snap.LastEvent.At) && v.Sequence <= snap.LastEvent.Sequence))) {
-			c.FallbackReason = "EVENT_NOT_APPEND"
-			return c, nil
+	if !snap.Recompute {
+		for _, e := range ev {
+			v := e.Event
+			if v.Revision != 1 || v.Type == pnl.Void || v.Type == pnl.Opening || v.OccurredAt.Before(cp.AsOf) || (snap.LastEvent != nil && (v.OccurredAt.Before(snap.LastEvent.At) || (v.OccurredAt.Equal(snap.LastEvent.At) && v.Sequence <= snap.LastEvent.Sequence))) {
+				c.FallbackReason = "EVENT_NOT_APPEND"
+				c.TailPlan = historicalPlan(snap, ev, pr)
+				return c, nil
+			}
 		}
-	}
-	latest := map[string]time.Time{}
-	for _, p := range cp.Prices {
-		latest[p.Asset] = p.At
-	}
-	for _, p := range snap.Prices {
-		if p.Price.ObservedAt.After(latest[p.Price.Asset]) {
-			latest[p.Price.Asset] = p.Price.ObservedAt
+		latest := map[string]time.Time{}
+		for _, p := range cp.Prices {
+			latest[p.Asset] = p.At
 		}
-	}
-	// Multiple observations in the same batch may arrive in any physical order.
-	for _, p := range pr {
-		v := p.Price
-		if v.Revision != 1 || v.Voided || !v.ObservedAt.After(cp.AsOf) || !v.ObservedAt.After(latest[v.Asset]) {
-			c.FallbackReason = "PRICE_NOT_APPEND"
-			return c, nil
+		for _, p := range snap.Prices {
+			if p.Price.ObservedAt.After(latest[p.Price.Asset]) {
+				latest[p.Price.Asset] = p.Price.ObservedAt
+			}
 		}
+		// Multiple observations in the same batch may arrive in any physical order.
+		for _, p := range pr {
+			v := p.Price
+			if v.Revision != 1 || v.Voided || !v.ObservedAt.After(cp.AsOf) || !v.ObservedAt.After(latest[v.Asset]) {
+				c.FallbackReason = "PRICE_NOT_APPEND"
+				c.TailPlan = historicalPlan(snap, ev, pr)
+				return c, nil
+			}
+		}
+
 	}
 	if snap.EventRecords > s.limits.EventRecordsPerAccount-len(ev) {
 		return Change{}, problem("LIMIT_EXCEEDED", "EVENT_RECORDS", "events", "")
@@ -164,12 +176,18 @@ func (s *PortfolioDomain) appendChange(ctx context.Context, snap AppendSnapshot,
 	}
 	input := Snapshot{Account: snap.Account, Events: snap.Events, Prices: snap.Prices}
 	allEvents, allPrices := rawInput(input, c.Events, c.Prices)
+	if snap.Recompute {
+		allEvents, allPrices, err = overlayTail(snap, c.Events, c.Prices)
+		if err != nil {
+			return Change{}, err
+		}
+	}
 	calculationAt := acceptedTime(now, input)
 	if snap.AcceptedAt.After(calculationAt) {
 		calculationAt = snap.AcceptedAt
 	}
 	root := sourceDigest(snap.InputRoot, c.TargetVersion, c.Events, c.Prices)
-	c.Projection, err = s.engine.AppendProjection(pnl.AppendInput{Checkpoint: cp, Events: allEvents, Prices: allPrices, Now: calculationAt, MaxRows: s.limits.ProjectionRowsPerAccount, InputDigest: root, Version: c.TargetVersion, EventRecords: snap.EventRecords + len(ev), PriceRecords: snap.PriceRecords + len(pr)})
+	c.Projection, err = s.engine.AppendProjection(pnl.AppendInput{Checkpoint: cp, Events: allEvents, Prices: allPrices, Now: calculationAt, MaxRows: s.limits.ProjectionRowsPerAccount, InputDigest: root, Version: c.TargetVersion, PublishedVersion: snap.Account.DataVersion, EventRecords: snap.EventRecords + len(ev), PriceRecords: snap.PriceRecords + len(pr)})
 	if err != nil {
 		if core, ok := err.(*pnl.Error); ok && core.Reason == "INVALID_CHECKPOINT" {
 			c.FallbackReason = "INVALID_CHECKPOINT_" + core.Field

@@ -48,6 +48,7 @@ type Snapshot struct {
 	Projection ProjectionHeader
 }
 type Change struct {
+	TailPlan          *TailPlan
 	FallbackReason    string
 	AcceptedAt        time.Time
 	Events            []EventRecord

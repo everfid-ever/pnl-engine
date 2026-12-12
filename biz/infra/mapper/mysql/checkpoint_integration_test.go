@@ -173,7 +173,7 @@ func TestCheckpointPublicationRollsBackWithInputsAndProjection(t *testing.T) {
 			c, cancel := context.WithCancel(ctx)
 			defer cancel()
 			observer := &observedConnector{beforeExec: func(q string) error {
-				if strings.HasPrefix(q, fault) {
+				if strings.HasPrefix(q, fault) || (fault == "UPDATE accounts SET checkpoint_count" && strings.HasPrefix(q, "UPDATE accounts SET data_version") && strings.Contains(q, "checkpoint_count=")) {
 					return errors.New("checkpoint transaction interruption")
 				}
 				if fault == "cancel" && strings.HasPrefix(q, "INSERT INTO projection_checkpoints") {
@@ -307,7 +307,7 @@ func TestCheckpointHistoricalCorrectionsAndLostAcknowledgement(t *testing.T) {
 	requireRecovery(t, a, "2026-12-09T00:00:00Z", false)
 	after, err := d.s.RecoverySnapshot(ctx, "demo")
 	must(t, err)
-	if after.Snapshot.Account.DataVersion != 4 || before.Checkpoints[0].InputDigest == after.Checkpoints[0].InputDigest || after.Checkpoints[2].EffectiveEvents != 6 {
+	if after.Snapshot.Account.DataVersion != 4 || before.Checkpoints[len(before.Checkpoints)-1].InputDigest == after.Checkpoints[len(after.Checkpoints)-1].InputDigest || !reflect.DeepEqual(before.Checkpoints[0], after.Checkpoints[0]) || after.Checkpoints[2].EffectiveEvents != 6 {
 		t.Fatal("history correction/VOID retained stale coverage")
 	}
 	event := inflow("lost-checkpoint-ack", 90)

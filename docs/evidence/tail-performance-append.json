@@ -1,0 +1,123 @@
+{
+  "results": [
+    {
+      "appended_events": 100,
+      "execution": [
+        {
+          "mode": "append",
+          "event_identity_rows": 1,
+          "price_identity_rows": 0,
+          "event_rows": 0,
+          "price_rows": 0,
+          "checkpoint_rows": 2,
+          "applied_events": 0,
+          "recomputed_boundaries": 0,
+          "written_asset_rows": 0,
+          "written_trade_rows": 0
+        },
+        {
+          "mode": "append",
+          "event_identity_rows": 1,
+          "price_identity_rows": 0,
+          "event_rows": 0,
+          "price_rows": 300,
+          "checkpoint_rows": 2,
+          "applied_events": 100,
+          "recomputed_boundaries": 0,
+          "written_asset_rows": 0,
+          "written_trade_rows": 0
+        },
+        {
+          "mode": "append",
+          "event_identity_rows": 1,
+          "price_identity_rows": 0,
+          "event_rows": 100,
+          "price_rows": 300,
+          "checkpoint_rows": 2,
+          "applied_events": 100,
+          "recomputed_boundaries": 1,
+          "written_asset_rows": 4,
+          "written_trade_rows": 3
+        }
+      ],
+      "explain_analyze": [
+        "-> Nested loop antijoin  (cost=78.7 rows=108) (actual time=0.0231..0.184 rows=100 loops=1)\n    -> Filter: (e.event_type <> 'VOID')  (cost=45.3 rows=90) (actual time=0.0182..0.0838 rows=100 loops=1)\n        -> Index range scan on e using idx_event_boundary over (account_id = 'perf' AND '2026-12-09 00:00:00.000000' <= occurred_at), with index condition: ((e.account_id = 'perf') and (e.occurred_at >= TIMESTAMP'2026-12-09 00:00:00'))  (cost=45.3 rows=100) (actual time=0.0178..0.079 rows=100 loops=1)\n    -> Filter: (z.revision > e.revision)  (cost=0.304 rows=1.2) (actual time=927e-6..927e-6 rows=0 loops=100)\n        -> Covering index lookup on z using PRIMARY (account_id='perf', event_id=e.event_id)  (cost=0.304 rows=1.2) (actual time=691e-6..833e-6 rows=1 loops=100)\n",
+        "-> Nested loop antijoin  (cost=573 rows=4128) (actual time=0.0851..0.379 rows=303 loops=1)\n    -> Sort: p.asset, p.observed_at  (cost=62.6 rows=303) (actual time=0.0816..0.0922 rows=303 loops=1)\n        -> Filter: ((p.account_id = 'perf') and (p.observed_at > TIMESTAMP'2026-12-09 00:00:00'))  (cost=62.6 rows=303) (actual time=0.00617..0.0488 rows=303 loops=1)\n            -> Covering index range scan on p using idx_price_boundary over (account_id = 'perf' AND '2026-12-09 00:00:00.000000' < observed_at)  (cost=62.6 rows=303) (actual time=0.00575..0.0347 rows=303 loops=1)\n    -> Filter: (z.revision > p.revision)  (cost=4.47 rows=13.6) (actual time=882e-6..882e-6 rows=0 loops=303)\n        -> Covering index lookup on z using PRIMARY (account_id='perf', asset=p.asset, observed_at=p.observed_at)  (cost=4.47 rows=13.6) (actual time=656e-6..797e-6 rows=1 loops=303)\n"
+      ],
+      "full_reference_exact_match": true,
+      "history_physical_event_records": 1000,
+      "operation_ms": [
+        111.61,
+        45.321,
+        12.688
+      ],
+      "process_peak_rss_bytes": 36143104,
+      "test_event_limit": 20000
+    },
+    {
+      "appended_events": 100,
+      "execution": [
+        {
+          "mode": "append",
+          "event_identity_rows": 1,
+          "price_identity_rows": 0,
+          "event_rows": 0,
+          "price_rows": 0,
+          "checkpoint_rows": 2,
+          "applied_events": 0,
+          "recomputed_boundaries": 0,
+          "written_asset_rows": 0,
+          "written_trade_rows": 0
+        },
+        {
+          "mode": "append",
+          "event_identity_rows": 1,
+          "price_identity_rows": 0,
+          "event_rows": 0,
+          "price_rows": 300,
+          "checkpoint_rows": 2,
+          "applied_events": 100,
+          "recomputed_boundaries": 0,
+          "written_asset_rows": 0,
+          "written_trade_rows": 0
+        },
+        {
+          "mode": "append",
+          "event_identity_rows": 1,
+          "price_identity_rows": 0,
+          "event_rows": 100,
+          "price_rows": 300,
+          "checkpoint_rows": 2,
+          "applied_events": 100,
+          "recomputed_boundaries": 1,
+          "written_asset_rows": 4,
+          "written_trade_rows": 3
+        }
+      ],
+      "explain_analyze": [
+        "-> Nested loop antijoin  (cost=1057 rows=9000) (actual time=0.0339..0.253 rows=100 loops=1)\n    -> Filter: (e.event_type <> 'VOID')  (cost=45.3 rows=90) (actual time=0.0277..0.12 rows=100 loops=1)\n        -> Index range scan on e using idx_event_boundary over (account_id = 'perf' AND '2026-12-09 00:00:00.000000' <= occurred_at), with index condition: ((e.account_id = 'perf') and (e.occurred_at >= TIMESTAMP'2026-12-09 00:00:00'))  (cost=45.3 rows=100) (actual time=0.027..0.114 rows=100 loops=1)\n    -> Filter: (z.revision > e.revision)  (cost=135 rows=100) (actual time=0.00124..0.00124 rows=0 loops=100)\n        -> Covering index lookup on z using PRIMARY (account_id='perf', event_id=e.event_id)  (cost=135 rows=100) (actual time=949e-6..0.00113 rows=1 loops=100)\n",
+        "-> Nested loop antijoin  (cost=9895 rows=91809) (actual time=0.119..0.443 rows=303 loops=1)\n    -> Sort: p.asset, p.observed_at  (cost=106 rows=303) (actual time=0.115..0.124 rows=303 loops=1)\n        -> Filter: ((p.account_id = 'perf') and (p.observed_at > TIMESTAMP'2026-12-09 00:00:00'))  (cost=106 rows=303) (actual time=0.0212..0.0693 rows=303 loops=1)\n            -> Covering index scan on p using idx_price_boundary  (cost=106 rows=303) (actual time=0.00558..0.048 rows=417 loops=1)\n    -> Filter: (z.revision > p.revision)  (cost=638 rows=303) (actual time=974e-6..974e-6 rows=0 loops=303)\n        -> Covering index lookup on z using PRIMARY (account_id='perf', asset=p.asset, observed_at=p.observed_at)  (cost=638 rows=303) (actual time=730e-6..886e-6 rows=1 loops=303)\n"
+      ],
+      "full_reference_exact_match": true,
+      "history_physical_event_records": 10000,
+      "operation_ms": [
+        111.047,
+        56.116,
+        12.607
+      ],
+      "process_peak_rss_bytes": 65961984,
+      "test_event_limit": 20000
+    }
+  ],
+  "scope": "real CSV/HTTP/MySQL; counts are decoded/returned source rows, index traversal shown by EXPLAIN ANALYZE; no concurrent-throughput claim; 20k test limit allows 10k+100 while production M1 limit remains 10k",
+  "targets": {
+    "append_event_rows_from_old_history": 0,
+    "checkpoint_rows_max": 2,
+    "close_day_event_rows": 100,
+    "new_boundaries": 1,
+    "operation_ms": 3000,
+    "rss_bytes": 536870912,
+    "written_asset_rows": 4,
+    "written_trade_rows": 3
+  }
+}

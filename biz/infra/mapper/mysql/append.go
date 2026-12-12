@@ -39,6 +39,28 @@ func (s *Store) UpdateAppend(ctx context.Context, id string, events []portfolio.
 	if err != nil {
 		return portfolio.WriteResult{}, err
 	}
+	if c.TailPlan != nil && partial.FallbackReason == "" {
+		plan := *c.TailPlan
+		historical, reason, readErr := loadHistoricalTail(ctx, tx, snap, m, partial, plan, stats)
+		if readErr != nil {
+			return portfolio.WriteResult{}, readErr
+		}
+		if reason == "" {
+			c, err = fn(historical)
+			if err != nil {
+				return portfolio.WriteResult{}, err
+			}
+			if c.FallbackReason == "" {
+				partial = historical
+				stats.Mode = "tail_replay"
+				affected, from := plan.Before, historical.Checkpoint.AsOf
+				stats.AffectedAt = &affected
+				stats.ReplayFrom = &from
+			}
+		} else {
+			c.FallbackReason = reason
+		}
+	}
 	if c.FallbackReason != "" {
 		stats.Mode, stats.FallbackReason = "full_replay", c.FallbackReason
 		snap, err = loadSnapshot(ctx, tx, id, false, true)
@@ -87,9 +109,9 @@ func (s *Store) UpdateAppend(ctx context.Context, id string, events []portfolio.
 		if err = appendInputs(ctx, tx, id, c); err != nil {
 			return portfolio.WriteResult{}, err
 		}
-		if stats.Mode == "append" {
-			err = writeAppendProjection(ctx, tx, snap, m, partial, c)
-			stats.AppliedEvents = len(partial.Events) + len(c.Events)
+		if stats.Mode == "append" || stats.Mode == "tail_replay" {
+			err = writeAppendProjection(ctx, tx, snap, m, partial, c, stats)
+			stats.AppliedEvents = effectiveEventCount(partial.Events, c.Events)
 		} else {
 			err = fullPublication(ctx, tx, snap, c)
 			stats.AppliedEvents = effectiveEventCount(snap.Events, c.Events)
@@ -187,10 +209,7 @@ func loadAppendSnapshot(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot
 		return p, err
 	}
 	tail := portfolio.Snapshot{Account: snap.Account}
-	if err = queryEvents(ctx, tx, &tail, "SELECT "+eventColumns+` FROM events e FORCE INDEX (idx_event_boundary) WHERE e.account_id=? AND e.occurred_at>=? AND e.event_type<>'VOID' AND NOT EXISTS (SELECT 1 FROM events z WHERE z.account_id=e.account_id AND z.event_id=e.event_id AND z.revision>e.revision) ORDER BY e.occurred_at,e.event_order`, snap.Account.ID, cp.AsOf); err != nil {
-		return p, err
-	}
-	if err = queryPrices(ctx, tx, &tail, "SELECT "+priceColumns+` FROM prices p FORCE INDEX (idx_price_boundary) WHERE p.account_id=? AND p.observed_at>? AND NOT EXISTS (SELECT 1 FROM prices z WHERE z.account_id=p.account_id AND z.asset=p.asset AND z.observed_at=p.observed_at AND z.revision>p.revision) ORDER BY p.asset,p.observed_at`, snap.Account.ID, cp.AsOf); err != nil {
+	if err = loadEffectiveRange(ctx, tx, &tail, cp.AsOf); err != nil {
 		return p, err
 	}
 	if !portfolio.VerifyInputHashes(tail) {

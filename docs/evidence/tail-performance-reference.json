@@ -1,0 +1,120 @@
+{
+  "arch": "arm64",
+  "go": "go1.25.5",
+  "os": "darwin",
+  "results": [
+    {
+      "actual_sql_reads": null,
+      "expected_asset_pnl_usdt": "3993",
+      "expected_trade_pnl_usdt": "3993",
+      "full_replay_ms": 3.016,
+      "history_records": 1000,
+      "incremental_recomputed_boundaries": null,
+      "input_event_records": 1000,
+      "input_price_records": 24,
+      "process_peak_rss_bytes_so_far": 69124096,
+      "scenario": "full"
+    },
+    {
+      "actual_sql_reads": null,
+      "expected_asset_pnl_usdt": "4393",
+      "expected_trade_pnl_usdt": "4393",
+      "full_replay_ms": 3.975,
+      "history_records": 1000,
+      "incremental_recomputed_boundaries": null,
+      "input_event_records": 1100,
+      "input_price_records": 24,
+      "process_peak_rss_bytes_so_far": 69124096,
+      "scenario": "append_100_full_replay"
+    },
+    {
+      "actual_sql_reads": null,
+      "expected_asset_pnl_usdt": "3994",
+      "expected_trade_pnl_usdt": "3994",
+      "full_replay_ms": 3.945,
+      "history_records": 1000,
+      "incremental_recomputed_boundaries": null,
+      "input_event_records": 1001,
+      "input_price_records": 24,
+      "process_peak_rss_bytes_so_far": 69124096,
+      "scenario": "middle_event_revision_full_replay"
+    },
+    {
+      "actual_sql_reads": null,
+      "expected_asset_pnl_usdt": "3993",
+      "expected_trade_pnl_usdt": "4068",
+      "full_replay_ms": 3.551,
+      "history_records": 1000,
+      "incremental_recomputed_boundaries": null,
+      "input_event_records": 1000,
+      "input_price_records": 25,
+      "process_peak_rss_bytes_so_far": 69124096,
+      "scenario": "quote_price_correction_full_replay"
+    },
+    {
+      "field": "BTC",
+      "full_replay_ms": 1.798,
+      "history_records": 1000,
+      "reason": "MISSING_HISTORICAL_PRICE",
+      "report_published": false,
+      "scenario": "quote_price_withdrawal_rejected"
+    },
+    {
+      "actual_sql_reads": null,
+      "expected_asset_pnl_usdt": "39993",
+      "expected_trade_pnl_usdt": "39993",
+      "full_replay_ms": 31.597,
+      "history_records": 10000,
+      "incremental_recomputed_boundaries": null,
+      "input_event_records": 10000,
+      "input_price_records": 114,
+      "process_peak_rss_bytes_so_far": 69222400,
+      "scenario": "full"
+    },
+    {
+      "actual_sql_reads": null,
+      "expected_asset_pnl_usdt": "40393",
+      "expected_trade_pnl_usdt": "40393",
+      "full_replay_ms": 30.058,
+      "history_records": 10000,
+      "incremental_recomputed_boundaries": null,
+      "input_event_records": 10100,
+      "input_price_records": 114,
+      "process_peak_rss_bytes_so_far": 69271552,
+      "scenario": "append_100_full_replay"
+    },
+    {
+      "actual_sql_reads": null,
+      "expected_asset_pnl_usdt": "39994",
+      "expected_trade_pnl_usdt": "39994",
+      "full_replay_ms": 29.421,
+      "history_records": 10000,
+      "incremental_recomputed_boundaries": null,
+      "input_event_records": 10001,
+      "input_price_records": 114,
+      "process_peak_rss_bytes_so_far": 69287936,
+      "scenario": "middle_event_revision_full_replay"
+    },
+    {
+      "actual_sql_reads": null,
+      "expected_asset_pnl_usdt": "39993",
+      "expected_trade_pnl_usdt": "40068",
+      "full_replay_ms": 30.28,
+      "history_records": 10000,
+      "incremental_recomputed_boundaries": null,
+      "input_event_records": 10000,
+      "input_price_records": 115,
+      "process_peak_rss_bytes_so_far": 69287936,
+      "scenario": "quote_price_correction_full_replay"
+    },
+    {
+      "field": "BTC",
+      "full_replay_ms": 20.931,
+      "history_records": 10000,
+      "reason": "MISSING_HISTORICAL_PRICE",
+      "report_published": false,
+      "scenario": "quote_price_withdrawal_rejected"
+    }
+  ],
+  "scope": "actual v2 pure complete reference calculation; no SQL, checkpoint, incremental or tail recomputation claim; 10k+100 uses pure calculator only; budgets retain previous full-reference limits"
+}

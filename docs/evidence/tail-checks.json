@@ -1,0 +1,77 @@
+{
+  "native": [
+    {
+      "check": "update",
+      "exit_code": 0,
+      "seconds": 0.154
+    },
+    {
+      "check": "wire",
+      "exit_code": 0,
+      "seconds": 0.541
+    },
+    {
+      "check": "check-generated",
+      "exit_code": 0,
+      "seconds": 0.123
+    },
+    {
+      "check": "race",
+      "exit_code": 0,
+      "seconds": 8.79
+    },
+    {
+      "check": "vet",
+      "exit_code": 0,
+      "seconds": 0.738
+    },
+    {
+      "check": "build",
+      "exit_code": 0,
+      "seconds": 0.795
+    }
+  ],
+  "actual_repository": [
+    {
+      "check": "native",
+      "exit_code": 0,
+      "seconds": 11.169
+    },
+    {
+      "check": "integration",
+      "exit_code": 0,
+      "seconds": 34.658
+    },
+    {
+      "check": "existing-performance",
+      "exit_code": 0,
+      "seconds": 28.451
+    },
+    {
+      "check": "tail-performance-1",
+      "exit_code": 0,
+      "seconds": 9.605
+    },
+    {
+      "check": "tail-performance-2",
+      "exit_code": 0,
+      "seconds": 9.064
+    },
+    {
+      "check": "tail-performance-3",
+      "exit_code": 0,
+      "seconds": 8.901
+    }
+  ],
+  "http_performance_command": "go test -tags=integration,performance ./tests/integration -run TestHistoricalTailHTTPPerformance|TestOrdinaryAppendPerformance -count=1 -v -timeout=300s",
+  "http_performance_passed": true,
+  "go": "go1.25.5",
+  "os": "darwin",
+  "arch": "arm64",
+  "mysql": "8.4.7",
+  "cleanup": {
+    "compose_containers_removed": true,
+    "compose_volumes_removed": true,
+    "dedicated_mysql_removed": true
+  }
+}

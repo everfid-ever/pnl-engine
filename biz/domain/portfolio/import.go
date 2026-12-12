@@ -212,7 +212,7 @@ func (s *PortfolioDomain) update(ctx context.Context, id string, now time.Time, 
 			if snap.Account.ID != id {
 				return Change{}, problem("INTERNAL_ERROR", "INVALID_SNAPSHOT", "account_id", "")
 			}
-			return s.appendChange(ctx, snap, now, events, prices)
+			return s.incrementalChange(ctx, snap, now, events, prices)
 		}, full)
 	} else {
 		result, err = s.storage.Update(ctx, id, full)

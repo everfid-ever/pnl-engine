@@ -12,6 +12,7 @@
 | [多计价币完整参考计算](multi-quote-reference.md) | 固定权重/币种换算/费用、完整输入输出、独立预期与运行范围 |
 | [多计价币持久化与接口闭环](multi-quote-persistence.md) | schema2、002指纹迁移、重建与切换、39个完整HTTP场景及CSV/Compose证据 |
 | [检查点持久化与恢复](checkpoint-recovery.md) | 003迁移、精确恢复、完整性/规则/覆盖校验、回退与只读维护命令；incremental仍false |
+| [历史更正尾部重算](historical-tail.md) | 最早影响边界、安全检查点、尾部删除/重算、故障/并发、完整差分与范围证据 |
 | [普通追加范围读取与增量累计](append-incremental.md) | 004迁移、跨版本来源摘要链、真实范围读/追加、同锁回退、完整差分和读算量 |
 | [需求](requirements.md) | R01–R13、两类PNL、收益率/ROI/摊薄/基准/占比 |
 | [统一架构重构计划](refactoring-plan.md) | psych-core-api主模板、目标目录、R01–R06及行为冻结 |
@@ -31,5 +32,7 @@
 | [P07报告与M1验收](p07-report.md) | CSV、后端全新Compose、性能预算与实际证据、M1阶段边界 |
 | [全局实现规范](Agents.md) | 职责、依赖、金融/事务边界和开发检查 |
 | [设计审查](design-review.md) | 纠正此前裁剪、保留简洁工程与最终对齐 |
+
+当前：普通追加和历史更正尾部重算已实现；查询仍完整回放、状态仍按日密集保存，稀疏查询及M2整体签收待完成，incremental保持false。见[历史更正报告](historical-tail.md)。
 
 旧版三表/11接口/32项不再定义最终完成。文档一致性检查不是应用测试；来源解释不等于作者确认。

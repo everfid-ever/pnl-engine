@@ -19,7 +19,7 @@ func seedState(cp pnl.Checkpoint) pnl.Checkpoint {
 	cp.Digest = ""
 	return cp
 }
-func writeAppendProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, m manifest, partial portfolio.AppendSnapshot, c portfolio.Change) error {
+func writeAppendProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, m manifest, partial portfolio.AppendSnapshot, c portfolio.Change, stats *portfolio.ExecutionStats) error {
 	p := c.Projection
 	seed := partial.Checkpoint
 	if seed == nil || len(p.Checkpoints) == 0 || p.From == nil || !p.From.Equal(seed.From) || p.SchemaVersion != 2 || p.Through.Before(seed.AsOf) || p.InputRoot == "" || !reflect.DeepEqual(seedState(p.Checkpoints[0]), seedState(*seed)) {
@@ -28,6 +28,30 @@ func writeAppendProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snaps
 	days := int(p.Through.Sub(seed.AsOf) / (24 * time.Hour))
 	if len(p.Assets) != days*len(seed.Assets) || len(p.Trades) != days*len(seed.Trades) || len(p.Checkpoints) != days+1 {
 		return corrupt("append row counts")
+	}
+	oldDays := int(m.through.Time.Sub(seed.AsOf) / (24 * time.Hour))
+	if oldDays < 0 || (oldDays > 0 && !partial.Recompute) || m.assets != (int(m.through.Time.Sub(seed.From)/(24*time.Hour))+1)*len(seed.Assets) || m.trades != (int(m.through.Time.Sub(seed.From)/(24*time.Hour))+1)*len(seed.Trades) {
+		return corrupt("tail publication bounds")
+	}
+	if oldDays > 0 {
+		for _, item := range []struct {
+			table    string
+			expected int
+			counter  *int
+		}{{"asset_pnl", oldDays * len(seed.Assets), &stats.DeletedAssetRows}, {"trade_pnl", oldDays * len(seed.Trades), &stats.DeletedTradeRows}, {"projection_checkpoints", oldDays, &stats.DeletedCheckpoints}} {
+			result, err := tx.ExecContext(ctx, "DELETE FROM "+item.table+" WHERE account_id=? AND as_of>?", snap.Account.ID, seed.AsOf)
+			if err != nil {
+				return err
+			}
+			count, err := result.RowsAffected()
+			if err != nil {
+				return err
+			}
+			if count != int64(item.expected) {
+				return corrupt("tail deleted counts")
+			}
+			*item.counter = int(count)
+		}
 	}
 	stateManifest := &manifest{}
 	for _, r := range p.Assets {
@@ -60,9 +84,16 @@ func writeAppendProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snaps
 	if err != nil {
 		return err
 	}
-	total := m.checkpointBytes - oldSize
+	removedBytes := oldSize
+	if partial.Recompute {
+		removedBytes = partial.TailCheckpointBytes
+	}
+	total := m.checkpointBytes - removedBytes
+	if total < 0 {
+		return corrupt("tail checkpoint bytes")
+	}
 	previousDigest := seed.PreviousDigest
-	previousHash := checkpointHash(snap.Account.ID, snap.Account.DataVersion, seed.Digest)
+	previousHash := checkpointHash(snap.Account.ID, seed.Source.Version, seed.Digest)
 	for i, cp := range p.Checkpoints {
 		if cp.SchemaVersion != pnl.AppendCheckpointSchema || cp.ProjectionSchema != p.SchemaVersion || cp.Source == nil || cp.Source.Version != c.TargetVersion || cp.Source.BaseVersion != seed.Source.BaseVersion || cp.Source.Format != pnl.AppendCoverageFormat || cp.InputDigest != p.InputRoot || cp.EventRecords != m.events+len(c.Events) || cp.PriceRecords != m.prices+len(c.Prices) || cp.PreviousDigest != previousDigest || !cp.AsOf.Equal(seed.AsOf.AddDate(0, 0, i)) || !cp.From.Equal(seed.From) || cp.RulesDigest != p.RulesDigest || cp.RulesVersion != c.RulesVersion {
 			return corrupt("append checkpoint metadata")
@@ -98,7 +129,7 @@ func writeAppendProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snaps
 		}
 		previousHash, previousDigest = hash, cp.Digest
 	}
-	if _, err = tx.ExecContext(ctx, `UPDATE accounts SET data_version=?,projected_data_version=?,event_records=?,price_records=?,projection_through=?,projection_asset_rows=?,projection_trade_rows=?,checkpoint_count=?,checkpoint_head_hash=?,checkpoint_bytes=? WHERE account_id=?`, c.TargetVersion, c.TargetVersion, m.events+len(c.Events), m.prices+len(c.Prices), p.Through, m.assets+len(p.Assets), m.trades+len(p.Trades), m.checkpoints+days, previousHash, total, snap.Account.ID); err != nil {
+	if _, err = tx.ExecContext(ctx, `UPDATE accounts SET data_version=?,projected_data_version=?,event_records=?,price_records=?,projection_through=?,projection_asset_rows=?,projection_trade_rows=?,checkpoint_count=?,checkpoint_head_hash=?,checkpoint_bytes=? WHERE account_id=?`, c.TargetVersion, c.TargetVersion, m.events+len(c.Events), m.prices+len(c.Prices), p.Through, m.assets-oldDays*len(seed.Assets)+len(p.Assets), m.trades-oldDays*len(seed.Trades)+len(p.Trades), m.checkpoints-oldDays+days, previousHash, total, snap.Account.ID); err != nil {
 		return err
 	}
 	return publishFormat(ctx, tx, snap.Account.ID, p.InputRoot, c.AcceptedAt)

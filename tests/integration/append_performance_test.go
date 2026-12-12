@@ -104,7 +104,7 @@ func TestOrdinaryAppendPerformance(t *testing.T) {
 			t.Fatal("RSS budget exceeded", rss)
 		}
 		plans := []string{}
-		for _, q := range []string{`EXPLAIN ANALYZE SELECT e.event_id FROM events e FORCE INDEX (idx_event_boundary) WHERE e.account_id='perf' AND e.occurred_at>='2026-12-09' AND e.event_type<>'VOID' AND NOT EXISTS (SELECT 1 FROM events z WHERE z.account_id=e.account_id AND z.event_id=e.event_id AND z.revision>e.revision) ORDER BY e.occurred_at,e.event_order`, `EXPLAIN ANALYZE SELECT p.asset FROM prices p FORCE INDEX (idx_price_boundary) WHERE p.account_id='perf' AND p.observed_at>'2026-12-09' AND NOT EXISTS (SELECT 1 FROM prices z WHERE z.account_id=p.account_id AND z.asset=p.asset AND z.observed_at=p.observed_at AND z.revision>p.revision) ORDER BY p.asset,p.observed_at`} {
+		for _, q := range []string{`EXPLAIN ANALYZE SELECT e.event_id FROM events e FORCE INDEX (idx_event_boundary) WHERE e.account_id='perf' AND e.occurred_at>='2026-12-09' AND e.event_type<>'VOID' AND NOT EXISTS (SELECT 1 FROM events z FORCE INDEX (PRIMARY) WHERE z.account_id=e.account_id AND z.event_id=e.event_id AND z.revision>e.revision) ORDER BY e.occurred_at,e.event_order`, `EXPLAIN ANALYZE SELECT p.asset FROM prices p FORCE INDEX (idx_price_boundary) WHERE p.account_id='perf' AND p.observed_at>'2026-12-09' AND NOT EXISTS (SELECT 1 FROM prices z FORCE INDEX (PRIMARY) WHERE z.account_id=p.account_id AND z.asset=p.asset AND z.observed_at=p.observed_at AND z.revision>p.revision) ORDER BY p.asset,p.observed_at`} {
 			var plan string
 			must(t, d.db.QueryRow(q).Scan(&plan))
 			plans = append(plans, plan)

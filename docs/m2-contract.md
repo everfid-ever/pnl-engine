@@ -1,12 +1,12 @@
 # 多计价币规则与接口契约
 
-日期：2026-12-12 · 契约修订：HTTP v0.5（增量定义） · 运行能力：M1兼容 + v2 SQL/HTTP/CSV完整回放
+日期：2026-12-12 · 契约修订：HTTP v0.5（增量定义） · 运行能力：M1兼容 + v2完整回放、检查点、追加与历史尾部
 
 ## 1. 生效范围
 
 规则解析/校验、完整规则指纹、生成DTO、schema2、002迁移、显式重建及HTTP/CSV均已实现，验证见[持久化与接口报告](multi-quote-persistence.md)。v0.5仅是协议修订号；14个REST、路径和query/body账户载体保持。缺省生产config仍为zeng-pnl-v1/schema1/M1_P07，M1字段集合和金额保持；v2策略配置输出stage=MULTI_QUOTE、multi_quote=true，incremental=false。
 
-统一使用pnl.New。运行前显式migrate至002，旧账户NULL指纹须人工核对规则并显式rebuild；跨规则或同版本改内容不可直接读取/导入。D05为IMPLEMENTED_AND_VERIFIED（完整回放/SQL/API/CSV），检查点、增量和历史尾部重算仍待实现。
+统一使用pnl.New。运行前显式migrate至004，旧账户NULL指纹须人工核对规则并显式rebuild；跨规则或同版本改内容不可直接读取/导入。D05为IMPLEMENTED_AND_VERIFIED（完整回放/SQL/API/CSV），检查点、普通追加和历史尾部重算已实现，稀疏查询及整体验收待完成。
 
 ## 2. 规则契约
 
@@ -67,12 +67,12 @@ raw_quote不含期初、OPENING、充提或费用，不因base过滤重分配；
 
 原cum_buy/cum_sell字段仅存实际成交，quote_amount保留各symbol原币，quote_value为USDT换算，base_value为独立诊断。按周期取累计差后，再加入一次周期初真实持仓的D05分配；周期初不写入累计流量，避免每日重复初始化。状态数值用Decimal.String精确字符串，禁止由18位显示值恢复。
 
-schema2要求正确版本/digest，TradeState还要求固定policy和完整allocated_flows；读取/发布已实现：v1继续生成schema1并省略新增字段，v2生成schema2。Mapper可验证两种格式，账户内禁止混合，Domain再按当前规则核对预期schema与指纹；schema1混入v2身份/流量仍拒绝。002新增账户指纹，003/检查点表未实现。
+schema2要求正确版本/digest，TradeState还要求固定policy和完整allocated_flows；读取/发布已实现：v1继续生成schema1并省略新增字段，v2生成schema2。Mapper可验证两种格式，账户内禁止混合，Domain再按当前规则核对预期schema与指纹；schema1混入v2身份/流量仍拒绝。002新增账户指纹，003检查点表和004范围/发布元数据现已实现，见[恢复报告](checkpoint-recovery.md)与[历史更正](historical-tail.md)。
 
 ## 6. 负载冻结与后续预算
 
 [负载清单](../testdata/performance/p081-workloads.json)冻结1k/10k物理事件、追加100条、中段事件修订及v2 quote价格更正/撤回。当前可执行M1全回放生成器在tests/integration/p081_baseline_integration_test.go，复用原性能数据生成器；生产M1仍限10000记录，10100的基线只在无仓储限额的纯计算器测量，不扩大API保护配置。
 
-本次基线及原M1预算见[P08.1报告](p081-report.md)。读取记录/重算边界暂为null：输入数组长度不是SQL读取计数，M1没有增量或尾部重算。quote价格更正/撤回现已完成v2纯完整回放测量，见[计算报告](multi-quote-reference.md)，实际SQL范围读取和增量边界计数仍待后续实现。
+本次基线及原M1预算见[P08.1报告](p081-report.md)。读取记录/重算边界暂为null：输入数组长度不是SQL读取计数，M1没有增量或尾部重算。quote价格更正/撤回现已完成v2纯完整回放测量，见[计算报告](multi-quote-reference.md)，实际SQL范围读取和增量边界计数现见[追加报告](append-incremental.md)及[历史更正报告](historical-tail.md)。
 
 优化前固定P09/P10本机单账户预算：1k/10k历史下追加100条的SQL+HTTP中位耗时分别<=1000/2000ms，中段修订<=2000/5000ms，进程峰值RSS<=512MiB；3次测量、同机同版本、非race。普通追加在可信检查点前旧事件读取数及旧边界重算数必须为0；读取/重算计数必须来自实际范围查询/计算器，不能用估算值替代。缺点/损坏时的显式全回放单独报告。原M1预算继续保持，最终M4 SLO另验。

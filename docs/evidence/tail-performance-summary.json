@@ -1,0 +1,32 @@
+{
+  "runs": 3,
+  "summary": [
+    {
+      "history_records": 1000,
+      "median_ms": {
+        "event_price": 28.075,
+        "quote_price": 27.802,
+        "event_void": 29.58
+      },
+      "peak_rss_bytes": 24854528,
+      "all_full_reference_matches": true
+    },
+    {
+      "history_records": 10000,
+      "median_ms": {
+        "event_price": 63.116,
+        "quote_price": 68.488,
+        "event_void": 70.276
+      },
+      "peak_rss_bytes": 70942720,
+      "all_full_reference_matches": true
+    }
+  ],
+  "budget_before_optimization": {
+    "median_1k_ms": 2000,
+    "median_10k_ms": 5000,
+    "single_operation_ms": 5000,
+    "rss_bytes": 536870912
+  },
+  "scope": "actual repository, ten-day real MySQL workload, half retained; counters exclude identity rows and are not ROWS_EXAMINED"
+}

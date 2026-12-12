@@ -13,4 +13,6 @@
 
 多计价币检查点已实现，见docs/checkpoint-recovery.md：003派生表、同版本可信恢复与只读verify-recovery。HTTP查询继续完整回放；多计价币普通追加写入已按docs/append-incremental.md范围读取和累计，incremental能力标志仍false；M1不生成检查点。检查点schema1与projection schema2独立；坏点回退更早完整前缀/完整回放，原始输入损坏不得回退掩盖。
 
-普通追加已接入现有portfolio/pnl/Mapper：004增加范围索引、发布格式与逐行摘要，checkpoint schema2保存可审计来源版本/重建基点。普通追加不全读旧输入或改写旧结果；修订/补录/坏点同锁回退完整回放；重复仍完整审计且不写入。M1原全局哈希及完整响应保持。
+普通追加已接入现有portfolio/pnl/Mapper：004增加范围索引、发布格式与逐行摘要，checkpoint schema2保存可审计来源版本/重建基点。普通追加不全读旧输入或改写旧结果；历史修订/补录从安全点重算尾部，OPENING/起点变化或不可信点同锁完整回放；重复仍完整审计且不写入。M1原全局哈希及完整响应保持。
+
+历史更正已按docs/historical-tail.md接入既有Domain/Mapper。事件边界允许相等，价格必须严格前点；点后旧派生行删除/重算与输入同事务发布，点前结果字节/版本保持。001–004、IDL、HTTP/CSV和金融公式不变；稀疏查询仍待完成。

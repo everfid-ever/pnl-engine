@@ -27,12 +27,17 @@ type AppendInput struct {
 	MaxRows                    int
 	InputDigest                string
 	Version                    uint64
+	PublishedVersion           uint64
 	EventRecords, PriceRecords int
 }
 
 func (e *Engine) AppendProjection(in AppendInput) (Projection, error) {
+	previous := in.PublishedVersion
+	if previous == 0 && in.Checkpoint.Source != nil {
+		previous = in.Checkpoint.Source.Version
+	}
 	raw, err := hex.DecodeString(in.InputDigest)
-	if err != nil || len(raw) != 32 || strings.ToLower(in.InputDigest) != in.InputDigest || in.Version == 0 || (in.EventRecords == in.Checkpoint.EventRecords && in.PriceRecords == in.Checkpoint.PriceRecords) || in.EventRecords < in.Checkpoint.EventRecords || in.PriceRecords < in.Checkpoint.PriceRecords || (in.Checkpoint.Source != nil && in.Version != in.Checkpoint.Source.Version+1) {
+	if err != nil || len(raw) != 32 || strings.ToLower(in.InputDigest) != in.InputDigest || in.Version == 0 || (in.EventRecords == in.Checkpoint.EventRecords && in.PriceRecords == in.Checkpoint.PriceRecords) || in.EventRecords < in.Checkpoint.EventRecords || in.PriceRecords < in.Checkpoint.PriceRecords || (in.Checkpoint.Source != nil && (previous < in.Checkpoint.Source.Version || previous == ^uint64(0) || in.Version != previous+1)) {
 		return Projection{}, invalid("INVALID_CHECKPOINT", "", "append_coverage")
 	}
 	return e.project(in.Events, in.Prices, in.Now, in.MaxRows, &in.Checkpoint, &in)
