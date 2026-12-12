@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/google/wire"
 
@@ -47,14 +48,23 @@ func (s *AccountService) CreateAccount(ctx context.Context, req *api.CreateAccou
 	if created {
 		status = 201
 	}
-	meta := versionMeta(account.DataVersion, account.RulesVersion, "")
+	meta := &base.Meta{DataVersion: strconv.FormatUint(account.DataVersion, 10), RulesVersion: account.RulesVersion}
 	rules, _ := s.PortfolioDomain.Configuration()
 	if rules.TradeAllocation != nil {
 		meta.RulesDigest = &account.RulesDigest
 		policy := rules.TradeAllocation.Policy
 		meta.AllocationPolicy = &policy
 	}
-	return &api.CreateAccountResp{Data: accountDTO(account), Meta: meta, HTTPStatus: status}, nil
+	return &api.CreateAccountResp{
+		Data: &api.Account{
+			AccountID:   account.ID,
+			Name:        account.Name,
+			DataVersion: strconv.FormatUint(account.DataVersion, 10),
+			CreatedAt:   utc(account.CreatedAt),
+		},
+		Meta:       meta,
+		HTTPStatus: status,
+	}, nil
 }
 
 func (s *AccountService) ListAccounts(ctx context.Context, req *api.ListAccountsReq) (*api.ListAccountsResp, error) {
@@ -67,7 +77,12 @@ func (s *AccountService) ListAccounts(ctx context.Context, req *api.ListAccounts
 	}
 	items := make([]*api.Account, 0, len(accounts))
 	for _, account := range accounts {
-		items = append(items, accountDTO(account))
+		items = append(items, &api.Account{
+			AccountID:   account.ID,
+			Name:        account.Name,
+			DataVersion: strconv.FormatUint(account.DataVersion, 10),
+			CreatedAt:   utc(account.CreatedAt),
+		})
 	}
 	return &api.ListAccountsResp{Data: &api.AccountListData{Items: items}, Meta: &base.Meta{}}, nil
 }

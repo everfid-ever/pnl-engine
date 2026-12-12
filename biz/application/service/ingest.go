@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
-	"time"
+	"strconv"
 
 	"github.com/google/wire"
 
@@ -95,15 +95,57 @@ func (s *IngestService) GetEvents(ctx context.Context, req *api.GetEventsReq) (*
 	items := make([]*api.HistoryEvent, 0, len(page.Items))
 	for _, row := range page.Items {
 		e := row.Event
-		v := &api.HistoryEvent{EventID: e.ID, Revision: int64(e.Revision), Type: string(e.Type), CreatedAt: row.CreatedAt.UTC().Format(time.RFC3339Nano), DataVersion: uintString(row.DataVersion), IsLatest: row.IsLatest}
-		if e.Type != pnl.Void {
-			at := e.OccurredAt.UTC().Format(time.RFC3339Nano)
-			seq := uintString(e.Sequence)
-			v.OccurredAt = &at
-			v.Sequence = &seq
-			v.Payload = m.payload(e)
+		item := &api.HistoryEvent{
+			EventID:     e.ID,
+			Revision:    int64(e.Revision),
+			Type:        string(e.Type),
+			CreatedAt:   utc(row.CreatedAt),
+			DataVersion: strconv.FormatUint(row.DataVersion, 10),
+			IsLatest:    row.IsLatest,
 		}
-		items = append(items, v)
+		if e.Type != pnl.Void {
+			at := utc(e.OccurredAt)
+			seq := strconv.FormatUint(e.Sequence, 10)
+			item.OccurredAt = &at
+			item.Sequence = &seq
+			switch e.Type {
+			case pnl.Opening:
+				var holdings []*api.Holding
+				if e.Opening != nil {
+					holdings = make([]*api.Holding, len(e.Opening))
+					for i, holding := range e.Opening {
+						holdings[i] = &api.Holding{
+							Asset:         holding.Asset,
+							Quantity:      m.amount(holding.Quantity),
+							BasisMode:     string(holding.BasisMode),
+							TotalCostUsdt: m.optionalAmount(holding.TotalCost),
+						}
+					}
+				}
+				item.Payload = &api.EventPayload{Holdings: holdings}
+			case pnl.TransferIn, pnl.TransferOut:
+				transfer := e.Transfer
+				item.Payload = &api.EventPayload{
+					Asset:         &transfer.Asset,
+					Quantity:      stringPointer(m.amount(transfer.Quantity)),
+					BasisMode:     stringPointer(string(transfer.BasisMode)),
+					TotalCostUsdt: m.optionalAmount(transfer.TotalCost),
+				}
+			case pnl.TradeEvent:
+				trade := e.Trade
+				item.Payload = &api.EventPayload{
+					Symbol:      &trade.Symbol,
+					Side:        &trade.Side,
+					Quantity:    stringPointer(m.amount(trade.Quantity)),
+					Price:       stringPointer(m.amount(trade.Price)),
+					QuoteAmount: stringPointer(m.amount(trade.QuoteAmount)),
+					FeeAsset:    &trade.FeeAsset,
+					FeeAmount:   stringPointer(m.amount(trade.FeeAmount)),
+					FeeCategory: &trade.FeeCategory,
+				}
+			}
+		}
+		items = append(items, item)
 	}
 	if m.err != nil {
 		return nil, m.err

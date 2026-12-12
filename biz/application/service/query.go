@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -13,7 +12,6 @@ import (
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
 )
 
-func uintString(v uint64) string { return strconv.FormatUint(v, 10) }
 func parameters(req requestSource, names string) (url.Values, error) {
 	v, err := url.ParseQuery(requestQuery(req))
 	if err != nil {

@@ -49,11 +49,18 @@ httpx.PostProcess(ctx, c, &req, resp, err)
 - PNL 的账户隔离、修订/幂等、完整候选校验、版本和原子发布已归 PortfolioDomain，多个接口共用，因此本次继续调用现有 Domain。
 - Maintenance/Offline 是非 HTTP 用例，使用现有业务值对象，不强造 HTTP Req/Resp；同样定义接口和 Wire Set。生产入口直接使用Wire生成的 `NewProvider` 或 `NewOfflineService`，不新增同名转发包装或聚合Services。测试装配集中在 `tests/testutil`。
 
+### DTO组装与函数拆分
+
+- 一次性响应对象在所属Service用例内直接构造；列表在循环内填充生成DTO字段，不再拆成“列表转换→单项转换→返回字面量”的调用链。
+- 提取方法须有真实复用、独立规则或足够复杂的职责。字段一一对应、只被调用一次的映射不单独建方法；不为每个DTO机械配转换函数。
+- 共享的金额舍入/错误收集、UTC、费用/问题列表和可选诊断处理可以保留。跨用例统一的元数据直接组装，不再套基础元数据或临时领域对象转发。
+- 字段较多时展开结构体字面量，采用具体业务变量名；不以压成一行或引入通用泛型/反射转换器减少代码。保留原nil/空集合、optional字段、省略规则、首个显示错误及全部金融口径。
+
 ### 账户参数与严格输入/显示边界
 
 Hertz 默认绑定无法保留重复键、未知键、原始数字形式和重复查询参数的诊断。`httpx.BindAndValidate` 先执行正文大小/媒体类型/严格 JSON 检查并完成 Hertz 类型绑定，将原始 query/body 放入生成 Req 的 `raw_query/raw_body` 私有元信息；Service 的同一套严格解析函数在任何写入前校验全部格式、字段和类型，并产生既有响应的 reason/field。框架绑定错误不代替这套兼容校验。直接调用 Service 也可以传正常的生成 Req，由同一解析函数处理。account_id是公共账户参数；RawQuery/RawBody元信息和 `http_status` 均为 `json:"-"`，不是新增公共 API 参数。
 
-Service 直接构造生成 DTO，不保留 `application/convert` 或镜像模型。纯金融值跨离线/HTTP 复用，在最终显示处由 Service 内 `presentation` 直接映射为生成 DTO，统一应用 Decimal.Format(18)/UTC 约定；输入/状态/canonical 不从这个显示值反推。最终 HTTP 序列化由 httpx 完成；使用 encoding/json 保持既有 REST null/字符串行为。
+Service 直接构造生成 DTO，不保留 `application/convert` 或镜像模型。纯金融值跨离线/HTTP 复用，在所属 Service 中直接组装生成 DTO；`presentation` 仅保留共用显示处理，统一应用 Decimal.Format(18)/UTC 约定；输入/状态/canonical 不从这个显示值反推。最终 HTTP 序列化由 httpx 完成；使用 encoding/json 保持既有 REST null/字符串行为。
 
 ## 4. Domain：按规则归属复用
 

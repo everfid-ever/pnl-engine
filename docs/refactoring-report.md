@@ -58,3 +58,12 @@ go test -tags=integration,performance ./tests/integration -run TestM1Performance
 ## 6. 架构检查归入tests
 
 分层和构造约束测试迁到 `tests/architecture_test.go`，包名改为tests，删除根目录architecture目录。测试函数、全部断言及相对仓库根目录的定位保持不变；常规 `go test ./...` 继续发现并执行TestArchitectureBoundaries。本次只调整测试位置和目录说明，生产代码、API与金融规则不变。
+
+
+## DTO组装可读性整理（2026-12-12）
+
+基线feff33b，调整仅限Application Service和工程规范。持仓、每日、交易、占比、摘要、BTC基准、账户及事件载荷在所属用例直接组装生成DTO；列表循环内填字段。删除单项/列表串联转换，presentation从24个函数减至7个；保留金额显示/首错收集、UTC、字符串指针、费用/问题列表和两处复用的base诊断处理。另移除accountDTO、versionMeta、uintString三处薄包装，写元数据不再通过临时ReadMeta转发。交易scope在构造时选择asset/symbol，省去事后清空的第二轮遍历。
+
+没有引入泛型/反射映射器或新包。nil与空集合、字符串金额/显式null、可选字段省略、18位显示与错误处理保持；IDL/生成DTO/Router、金融Domain、canonical、规则、SQL迁移和全部testdata逐字节不变。[全局规范](Agents.md)新增DTO组装/函数拆分规则。
+
+最终实际仓库make update、make wire、make check-generated、go test -race ./...、vet、build通过；真实MySQL两包669测试/子测试通过。M1内存/SQL各107例、v2共39例完整请求/响应摘要与本轮前一致，未修改任何golden。全部原1k/10k、追加/历史/365日查询性能预算及标准Dockerfile全新Compose的M1/v2/恢复/追加/历史/稀疏与重启闭环通过；只清理本次独立资源，未自动commit。[本轮完整证据](evidence/dto-readability.json)。历史M2验收结论不因本次结构整理改变。
