@@ -4,15 +4,18 @@ import (
 	"time"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
+	"github.com/everfid-ever/pnl-engine/pkg/errorx"
 )
 
-// TailPlan is a bound on a safe checkpoint, not a guessed price-expiry window.
-// Event instants allow equality; price observations require a strict predecessor.
+// TailPlan 给出安全检查点的选择边界，不按价格过期时长猜测影响范围。
+// 事件可使用同一时刻的检查点，价格修订则必须选择严格更早的检查点。
 type TailPlan struct {
 	Before    time.Time
 	Inclusive bool
 }
 
+// historicalPlan 计算历史尾部重算的安全起点：取所有受影响事件/价格中最早的时刻，
+// 并区分包含与不包含该时刻。无法证明安全（如改动 OPENING 或首日事件）时返回 nil。
 func historicalPlan(snap AppendSnapshot, events []EventRecord, prices []PriceRecord) *TailPlan {
 	if snap.Projection.From == nil {
 		return nil
@@ -38,8 +41,8 @@ func historicalPlan(snap AppendSnapshot, events []EventRecord, prices []PriceRec
 			return nil
 		}
 		if exists && old.Type != pnl.Void {
-			// A removed/moved first-day record can advance the analysis origin. The
-			// complete path determines the new origin and validates global OPENING.
+			// 删除或移动首日事件可能改变分析起点。
+			// 此时使用完整路径重新确定起点，并校验全局 OPENING 约束。
 			if utcDay(old.OccurredAt).Equal(*snap.Projection.From) && (next.Type == pnl.Void || !utcDay(next.OccurredAt).Equal(*snap.Projection.From)) {
 				return nil
 			}
@@ -52,6 +55,7 @@ func historicalPlan(snap AppendSnapshot, events []EventRecord, prices []PriceRec
 			constrain(next.OccurredAt, true)
 		}
 	}
+	// 检查点包含边界时刻的价格锚点，修订该时刻价格必须从严格更早的点恢复。
 	for _, row := range prices {
 		constrain(row.Price.ObservedAt, false)
 	}
@@ -61,6 +65,8 @@ func historicalPlan(snap AppendSnapshot, events []EventRecord, prices []PriceRec
 	return plan
 }
 
+// overlayTail 把检查点之后的本批修订合入有效输入集：VOID 删除原身份，
+// 事件不得早于检查点，价格必须严格晚于检查点（检查点包含边界价格锚点）。
 func overlayTail(snap AppendSnapshot, events []EventRecord, prices []PriceRecord) ([]pnl.Event, []pnl.Price, error) {
 	at := snap.Checkpoint.AsOf
 	effective := map[string]pnl.Event{}
@@ -74,7 +80,7 @@ func overlayTail(snap AppendSnapshot, events []EventRecord, prices []PriceRecord
 			continue
 		}
 		if e.OccurredAt.Before(at) {
-			return nil, nil, problem("UNAVAILABLE", "UNSAFE_TAIL_EVENT", "", e.ID)
+			return nil, nil, errorx.New("UNAVAILABLE", "UNSAFE_TAIL_EVENT", "", e.ID)
 		}
 		effective[e.ID] = e
 	}
@@ -86,7 +92,7 @@ func overlayTail(snap AppendSnapshot, events []EventRecord, prices []PriceRecord
 	for _, row := range prices {
 		p := row.Price
 		if !p.ObservedAt.After(at) {
-			return nil, nil, problem("UNAVAILABLE", "UNSAFE_TAIL_PRICE", "", "")
+			return nil, nil, errorx.New("UNAVAILABLE", "UNSAFE_TAIL_PRICE", "", "")
 		}
 		observations[priceIdentity{p.Asset, p.ObservedAt}] = p
 	}

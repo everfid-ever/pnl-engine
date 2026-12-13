@@ -1,4 +1,4 @@
-// Package store implements SQL persistence, never financial calculations.
+// Package mysql 只实现 SQL 持久化，不负责金融计算。
 package mysql
 
 import (
@@ -24,13 +24,15 @@ type Store struct {
 var _ portfolio.IPortfolioRepository = (*Store)(nil)
 var _ portfolio.IProjectionRepository = (*Store)(nil)
 
-// Open owns a pool. UTC and strict SQL apply on EVERY physical connection.
-// The caller must explicitly Migrate before using a new database.
+// Open 创建并拥有连接池，每条物理连接都启用 UTC 和严格 SQL 模式。
+// 使用新数据库前，调用方必须显式执行 Migrate。
 func Open(ctx context.Context, dsn string) (*Store, error) {
 	cfg, err := mysql.ParseDSN(dsn)
 	if err != nil || cfg.DBName == "" {
 		return nil, fmt.Errorf("invalid MySQL configuration")
 	}
+	// 强制 UTC、严格 SQL 模式，并禁用多语句、本地文件和明文认证回退；
+	// 不让连接行为随 DSN 或服务器默认值漂移。
 	cfg.ParseTime, cfg.Loc = true, time.UTC
 	cfg.MultiStatements, cfg.InterpolateParams = false, false
 	cfg.AllowAllFiles, cfg.AllowCleartextPasswords, cfg.AllowFallbackToPlaintext = false, false, false
@@ -68,8 +70,8 @@ func Open(ctx context.Context, dsn string) (*Store, error) {
 }
 func (s *Store) Close() error { return s.db.Close() }
 
-// MySQL named locks are connection-owned, so pin a connection until release.
-// Failed release discards it instead of returning a lock-owning session to pool.
+// MySQL 命名锁归属物理连接，因此持锁期间必须固定同一连接。
+// 释放失败时丢弃连接，防止把仍持锁的会话放回连接池。
 func (s *Store) withLock(ctx context.Context, purpose string, fn func(*sql.Conn) error) (err error) {
 	conn, err := s.db.Conn(ctx)
 	if err != nil {
@@ -99,6 +101,7 @@ func (s *Store) withLock(ctx context.Context, purpose string, fn func(*sql.Conn)
 	return fn(conn)
 }
 
+// notFound 把“无行”转换为领域层可识别的账户不存在错误。
 func notFound(err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
 		return portfolio.ErrNotFound
@@ -106,6 +109,8 @@ func notFound(err error) error {
 	return err
 }
 
+// storageError 把连接中断、锁等待、死锁等可重试错误统一包装为 ErrUnavailable；
+// 上下文取消/超时和确定性数据错误保持原样，避免被误当成可重试故障。
 func storageError(err error) error {
 	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return err

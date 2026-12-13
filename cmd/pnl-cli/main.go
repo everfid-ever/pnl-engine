@@ -14,14 +14,16 @@ import (
 	"syscall"
 
 	"github.com/everfid-ever/pnl-engine/biz/conf"
+
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
+	"github.com/everfid-ever/pnl-engine/pkg/jsonstrict"
 	"github.com/everfid-ever/pnl-engine/provider"
 )
 
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	if err := runContext(ctx, os.Args[1:], os.Stdout, os.Stderr); err != nil {
+	if err := run(ctx, os.Args[1:], os.Stdout, os.Stderr); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return
 		}
@@ -30,10 +32,9 @@ func main() {
 	}
 }
 
-func run(args []string, stdout, stderr io.Writer) error {
-	return runContext(context.Background(), args, stdout, stderr)
-}
-func runContext(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+// run 分发 CLI 子命令；replay 使用与在线服务相同的规则解析和纯计算内核，
+// 只有显式提供 --rules 时才替换内置默认规则。
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) > 0 && args[0] == "import" {
 		return runImport(ctx, args[1:], stdout, stderr, os.Getenv)
 	}
@@ -101,7 +102,7 @@ func runContext(ctx context.Context, args []string, stdout, stderr io.Writer) er
 		if err != nil {
 			return err
 		}
-		if err := validateJSON(b, true); err != nil {
+		if err := jsonstrict.Validate(b, true); err != nil {
 			return err
 		}
 		var want, got any
@@ -128,8 +129,8 @@ func runContext(ctx context.Context, args []string, stdout, stderr io.Writer) er
 	return err
 }
 
-// Expected fixtures deliberately assert named fields, not every future field.
-// Arrays still require equal length and order; omitted fields are not coverage.
+// 预期算例只断言明确列出的字段，不能把未列字段视为已验证。
+// 数组仍须长度和顺序完全一致。
 func compareExpected(want, got any, path string) error {
 	switch w := want.(type) {
 	case map[string]any:

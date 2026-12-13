@@ -3,14 +3,17 @@ package pnl
 import (
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"regexp"
 	"strings"
 
 	"github.com/cockroachdb/apd/v3"
 )
 
-// Decimal is immutable. Its zero value is zero; no mutable apd value escapes.
-type Decimal struct{ value *apd.Decimal }
+// Decimal 是不可变数值，零值表示零，不向调用方暴露可变的 apd 对象。
+type Decimal struct{
+	value *apd.Decimal
+}
 
 var decimalSyntax = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?$`)
 
@@ -19,7 +22,7 @@ func decimalContext() apd.Context {
 		Traps: apd.DefaultTraps, Rounding: apd.RoundHalfEven}
 }
 
-// ParseDecimal accepts business inputs, not arbitrary precision state strings.
+// ParseDecimal 解析业务输入；任意精度的内部状态使用专用解析入口。
 func ParseDecimal(s string) (Decimal, error) {
 	if len(s) > 40 || !decimalSyntax.MatchString(s) {
 		return Decimal{}, fmt.Errorf("invalid ordinary decimal %q", s)
@@ -38,6 +41,9 @@ func ParseDecimal(s string) (Decimal, error) {
 	return decimalValue(d), nil
 }
 
+// One 返回精确的乘法单位值。
+func One() Decimal { return decimalValue(apd.New(1, 0)) }
+
 func decimalValue(d *apd.Decimal) Decimal {
 	if d.IsZero() {
 		return Decimal{}
@@ -54,7 +60,7 @@ func (d Decimal) raw() *apd.Decimal {
 	return d.value
 }
 
-// String returns full internal precision. Display and JSON round only at output.
+// String 返回完整内部精度；显示和 JSON 仅在输出时舍入。
 func (d Decimal) String() string            { return d.raw().Text('f') }
 func (d Decimal) Sign() int                 { return d.raw().Sign() }
 func (d Decimal) Cmp(other Decimal) int     { return d.raw().Cmp(other.raw()) }
@@ -102,7 +108,7 @@ func (d Decimal) Format(scale uint32) (string, error) {
 		return "", fmt.Errorf("display scale exceeds 18")
 	}
 	c := decimalContext()
-	// Large integer parts need extra display precision, without rounding state.
+	// 整数部分较长时增加显示运算精度，避免影响小数输出；内部状态不参与舍入。
 	needed := d.raw().NumDigits() + int64(d.raw().Exponent) + int64(scale) + 2
 	if needed > int64(c.Precision) {
 		c.Precision = uint32(needed)
@@ -137,46 +143,29 @@ func (d *Decimal) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// arithmetic accumulates errors within one calculation. Every caller checks err.
-type arithmetic struct{ err error }
+// ParseState 只接受规范化的完整精度状态字符串。
+// 业务输入和显示 JSON 继续使用最多 18 位小数的解析规则。
+func ParseState(s string) (Decimal, error) {
+	if len(s) == 0 || len(s) > 1024 || !decimalSyntax.MatchString(s) {
+		return Decimal{}, fmt.Errorf("invalid state decimal")
+	}
+	d, _, err := apd.NewFromString(s)
+	if err != nil || d.Form != apd.Finite {
+		return Decimal{}, fmt.Errorf("invalid state decimal")
+	}
+	value := decimalValue(d)
+	if value.String() != s || value.raw().NumDigits() > 80 {
+		return Decimal{}, fmt.Errorf("noncanonical state decimal")
+	}
+	return value, nil
+}
 
-func (a *arithmetic) add(x, y Decimal) Decimal {
-	if a.err != nil {
-		return Decimal{}
+// FromUnits 从按精度缩放的整数恢复精确数量。
+func FromUnits(units *big.Int, scale uint32) (Decimal, error) {
+	d, _, err := apd.NewFromString(units.String())
+	if err != nil {
+		return Decimal{}, err
 	}
-	var d Decimal
-	d, a.err = x.Add(y)
-	return d
-}
-func (a *arithmetic) sub(x, y Decimal) Decimal {
-	if a.err != nil {
-		return Decimal{}
-	}
-	var d Decimal
-	d, a.err = x.Sub(y)
-	return d
-}
-func (a *arithmetic) mul(x, y Decimal) Decimal {
-	if a.err != nil {
-		return Decimal{}
-	}
-	var d Decimal
-	d, a.err = x.Mul(y)
-	return d
-}
-func (a *arithmetic) quo(x, y Decimal) Decimal {
-	if a.err != nil {
-		return Decimal{}
-	}
-	var d Decimal
-	d, a.err = x.Quo(y)
-	return d
-}
-func amount(d Decimal) *Decimal { return &d }
-func one() Decimal              { return decimalValue(apd.New(1, 0)) }
-func (a *arithmetic) nullableSum(x, y *Decimal) *Decimal {
-	if x == nil || y == nil {
-		return nil
-	}
-	return amount(a.add(*x, *y))
+	d.Exponent = -int32(scale)
+	return decimalValue(d), nil
 }

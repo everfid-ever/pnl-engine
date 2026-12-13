@@ -6,14 +6,15 @@ import (
 	"database/sql"
 	"encoding/json"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
+
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
+	"github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql/internal/rowcodec"
 )
 
-// Typed rows normalize MySQL JSON before content checksum verification.
+// 先把 MySQL JSON 解码为类型化行，再验证规范内容摘要。
 type assetRow struct {
 	Asset        string
 	At           time.Time
@@ -27,15 +28,6 @@ type tradeRow struct {
 	State               pnl.TradeState
 }
 
-func trimDecimal(s string) string {
-	if strings.Contains(s, ".") {
-		s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
-	}
-	if s == "-0" {
-		return "0"
-	}
-	return s
-}
 func decimalPtr(v *pnl.Decimal) *string {
 	if v == nil {
 		return nil
@@ -50,18 +42,21 @@ func nullString(v sql.NullString) *string {
 	s := v.String
 	return &s
 }
+
+// verifyProjection 逐行解码并校验已存投影：格式与边界、行版本/规则身份、
+// 状态元数据、行摘要，以及发布头摘要和行数。普通查询不能跳过全量校验。
 func verifyProjection(ctx context.Context, tx *sql.Tx, snap *portfolio.Snapshot, m *manifest) error {
 	if m.format != 3 {
-		return corrupt("unsupported projection format; explicit rebuild required")
+		return rowcodec.Corrupt("unsupported projection format; explicit rebuild required")
 	}
 	if m.from.Valid && (!m.through.Valid || m.from.Time.After(m.through.Time)) {
-		return corrupt("projection boundaries")
+		return rowcodec.Corrupt("projection boundaries")
 	}
 	if !m.from.Valid && (m.assets != 0 || m.trades != 0) {
-		return corrupt("empty projection")
+		return rowcodec.Corrupt("empty projection")
 	}
 	if m.from.Valid && m.assets == 0 {
-		return corrupt("missing projection")
+		return rowcodec.Corrupt("missing projection")
 	}
 	assets, trades := 0, 0
 	rows, err := tx.QueryContext(ctx, `SELECT asset,as_of,asset_amount,asset_value,daily_pnl,state,data_version,rules_version,state_hash FROM asset_pnl WHERE account_id=? ORDER BY asset,as_of`, snap.Account.ID)
@@ -78,19 +73,19 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap *portfolio.Snapshot,
 			rows.Close()
 			return err
 		}
-		r.Amount = trimDecimal(r.Amount)
+		r.Amount = rowcodec.TrimDecimal(r.Amount)
 		r.Value, r.Daily = nullString(value), nullString(daily)
-		if err := decode(state, &r.State); err != nil {
+		if err := rowcodec.Decode(state, &r.State); err != nil {
 			rows.Close()
-			return corrupt("asset state")
+			return rowcodec.Corrupt("asset state")
 		}
 		if !validRow(*snap, *m, r.At, version, rules) || !validAssetState(r.State, snap.Account.RulesDigest, m) || r.State.RulesVersion != rules || !r.State.AsOf.Equal(r.At) || r.State.Quantity != r.Amount {
 			rows.Close()
-			return corrupt("asset state metadata")
+			return rowcodec.Corrupt("asset state metadata")
 		}
 		if !bytes.Equal(rowHash, resultHash(snap.Account.ID, version, rules, "asset-v2", r)) {
 			rows.Close()
-			return corrupt("asset row checksum")
+			return rowcodec.Corrupt("asset row checksum")
 		}
 		snap.AssetStates = append(snap.AssetStates, pnl.CheckpointAsset{Asset: r.Asset, State: r.State})
 		assets++
@@ -116,22 +111,23 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap *portfolio.Snapshot,
 		if err := rows.Scan(&r.Symbol, &r.Base, &r.Quote, &r.At, &state, &version, &rules, &rowHash); err != nil {
 			return err
 		}
-		if err := decode(state, &r.State); err != nil {
-			return corrupt("trade state")
+		if err := rowcodec.Decode(state, &r.State); err != nil {
+			return rowcodec.Corrupt("trade state")
 		}
 		if !validRow(*snap, *m, r.At, version, rules) || !validTradeState(r.State, snap.Account.RulesDigest, m) || r.State.RulesVersion != rules || !r.State.AsOf.Equal(r.At) {
-			return corrupt("trade state metadata")
+			return rowcodec.Corrupt("trade state metadata")
 		}
 		if !bytes.Equal(rowHash, resultHash(snap.Account.ID, version, rules, "trade-v2", r)) {
-			return corrupt("trade row checksum")
+			return rowcodec.Corrupt("trade row checksum")
 		}
 		trades++
 	}
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	// 行内容各自通过摘要校验后，还必须与发布头声明的数量和整体摘要一致。
 	if assets != m.assets || trades != m.trades || !bytes.Equal(publicationHash(snap.Account, *m), m.hash) {
-		return corrupt("projection checksum/counts")
+		return rowcodec.Corrupt("projection checksum/counts")
 	}
 	return nil
 }
@@ -139,22 +135,26 @@ func validRow(s portfolio.Snapshot, m manifest, at time.Time, v uint64, rules st
 	return m.from.Valid && m.through.Valid && !at.Before(m.from.Time) && !at.After(m.through.Time) && (v > 0 && v <= s.Account.DataVersion) && rules == s.Account.RulesVersion
 }
 
+// writeProjection 验证待写投影的元数据后，整体替换资产行、交易行、
+// 账户发布头和检查点链。调用方事务负责原子提交，失败时全部回滚。
 func writeProjection(ctx context.Context, tx *sql.Tx, id string, p pnl.Projection, v uint64, rules string, eventCount, priceCount int) error {
 	if !validDigest(p.RulesDigest) || p.SchemaVersion != 2 {
-		return corrupt("projection identity")
+		return rowcodec.Corrupt("projection identity")
 	}
 	m := &manifest{}
 	for _, row := range p.Assets {
 		if row.State.SchemaVersion != p.SchemaVersion || !validAssetState(row.State, p.RulesDigest, m) || row.State.RulesVersion != rules || !row.State.AsOf.Equal(row.AsOf) {
-			return corrupt("asset state metadata")
+			return rowcodec.Corrupt("asset state metadata")
 		}
 	}
 	for _, row := range p.Trades {
 		if row.State.SchemaVersion != p.SchemaVersion || !validTradeState(row.State, p.RulesDigest, m) || row.State.RulesVersion != rules || !row.State.AsOf.Equal(row.AsOf) {
-			return corrupt("trade state metadata")
+			return rowcodec.Corrupt("trade state metadata")
 		}
 	}
+	// 压缩只省略与最近已存状态相同的行；任何数量、累计流、费用或估值变化都会落库。
 	p = compactProjection(p, nil)
+	// 完整发布采用整体替换：先删旧派生行，再按确定顺序重写。
 	for _, table := range []string{"asset_pnl", "trade_pnl"} {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE account_id=?", id); err != nil {
 			return err
@@ -200,6 +200,8 @@ func writeProjection(ctx context.Context, tx *sql.Tx, id string, p pnl.Projectio
 			return err
 		}
 	}
+	// 行写完后更新账户发布头：数据/投影版本、规则身份、边界、输入计数和行数；
+	// 随后写入检查点链，二者都仍在同一事务中。
 	var from, through any
 	if p.From != nil {
 		from = p.From.UTC()

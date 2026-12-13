@@ -9,18 +9,24 @@ import (
 	"time"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
+
 	"github.com/everfid-ever/pnl-engine/pkg/authn"
 	"github.com/everfid-ever/pnl-engine/pkg/jsonstrict"
 )
 
+// Config 是进程启动所需的完整配置：监听地址、MySQL、操作员令牌、
+// 金融规则以及请求/关闭超时。
 type Config struct {
 	Address, DSN, Token             string
 	Rules                           pnl.Rules
 	RequestTimeout, ShutdownTimeout time.Duration
 }
 
+// Load 从环境变量组装并校验启动配置。所有限制在启动时一次性检查，
+// 运行期不再接受未经验证的默认值；规则文件必须能被当前引擎接受。
 func Load(getenv func(string) string) (Config, error) {
 	c := Config{Address: getenv("PNL_ADDR"), DSN: getenv("PNL_MYSQL_DSN"), Token: getenv("PNL_OPERATOR_TOKEN"), RequestTimeout: 30 * time.Second, ShutdownTimeout: 10 * time.Second}
+	// 默认只监听回环地址，避免未配置时意外暴露到公网；端口必须可解析。
 	if c.Address == "" {
 		c.Address = "127.0.0.1:8080"
 	}
@@ -47,6 +53,8 @@ func Load(getenv func(string) string) (Config, error) {
 			*target = d
 		}
 	}
+	// 规则文件限制 1MiB，并同时通过严格 JSON 契约校验和 pnl.New 的规范化校验；
+	// 两处都通过才说明该规则可作为本进程的运行身份。
 	file := getenv("PNL_RULES_FILE")
 	if file == "" {
 		file = "config/rules.json"
@@ -70,8 +78,8 @@ func Load(getenv func(string) string) (Config, error) {
 	return c, nil
 }
 
-// ParseRules validates the rules contract without enabling a calculator or I/O.
-// File-size limits remain the responsibility of the file-reading entry point.
+// ParseRules 只校验规则契约，不启动计算器或执行外部读写。
+// 规则文件大小由读取文件的入口限制。
 func ParseRules(b []byte) (pnl.Rules, error) {
 	var r pnl.Rules
 	if err := jsonstrict.Decode(b, &r); err != nil {

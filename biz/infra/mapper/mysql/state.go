@@ -27,6 +27,8 @@ func stateSchema(version uint32, m *manifest) bool {
 
 var stateNumber = regexp.MustCompile(`^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$`)
 
+// exactStateNumbers 只接受规范十进制文本：无指数、无前导零、无多余的尾零。
+// 非规范表示视为存储损坏，避免同一数值出现多种持久化身份。
 func exactStateNumbers(values ...string) bool {
 	for _, s := range values {
 		if len(s) > 1024 || !stateNumber.MatchString(s) {
@@ -43,6 +45,9 @@ func optionalStateNumbers(values ...*string) bool {
 	}
 	return true
 }
+
+// validAssetState 校验资产派生状态的模式版本、规则摘要、问题列表和数值文本，
+// 防止把不同规则或非法精度写入同一投影。
 func validAssetState(s pnl.AssetState, digest string, m *manifest) bool {
 	if !stateSchema(s.SchemaVersion, m) {
 		return false
@@ -50,6 +55,9 @@ func validAssetState(s pnl.AssetState, digest string, m *manifest) bool {
 	return validDigest(digest) && s.RulesDigest == digest && s.Issues != nil &&
 		exactStateNumbers(s.Quantity, s.InAmount, s.OutAmount, s.InValue, s.OutValue) && optionalStateNumbers(s.Value, s.MarkPrice)
 }
+
+// validTradeState 额外要求固定权重分配策略和非空的分币种费用/分配流，
+// 因为多 quote 计算必须在持久化状态中保留完整分配结果。
 func validTradeState(s pnl.TradeState, digest string, m *manifest) bool {
 	if !stateSchema(s.SchemaVersion, m) {
 		return false

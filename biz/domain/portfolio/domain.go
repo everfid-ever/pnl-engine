@@ -9,7 +9,7 @@ import (
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 )
 
-// IPortfolioDomain is the shared domain boundary consumed by all application services.
+// IPortfolioDomain 是各业务 Service 共用的账户领域边界。
 type IPortfolioDomain interface {
 	CreateAccount(context.Context, string, string) (Account, bool, error)
 	ListAccounts(context.Context) ([]Account, error)

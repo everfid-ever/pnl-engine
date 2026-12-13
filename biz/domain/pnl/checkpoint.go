@@ -4,11 +4,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"sort"
 	"time"
-
-	"github.com/cockroachdb/apd/v3"
 )
 
 const (
@@ -17,8 +14,8 @@ const (
 	MaxCheckpointTotalBytes = 16 << 20
 )
 
-// Checkpoint is a derived, exact continuation state, never an API DTO.
-// The current schema binds exact financial state to a publication epoch.
+// Checkpoint 保存可精确续算的派生状态，不作为接口 DTO。
+// 持久化时将金融状态绑定到具体的账户输入发布来源。
 type Checkpoint struct {
 	Source           *CheckpointSource `json:"source,omitempty"`
 	SchemaVersion    uint32            `json:"checkpoint_schema"`
@@ -64,8 +61,8 @@ type CheckpointLinks struct {
 	Assets  map[string]*string `json:"asset_products"`
 }
 
-// CheckpointDigest hashes typed canonical JSON, so MySQL JSON key reordering
-// cannot change the digest. It is an integrity checksum, not an authentication MAC.
+// CheckpointDigest 对解码后的类型化 JSON 计算摘要，避免 MySQL 调整键序影响结果。
+// 摘要只用于完整性检测，不是身份认证签名。
 func CheckpointDigest(cp Checkpoint) (string, int, error) {
 	cp.Digest = ""
 	b, err := json.Marshal(cp)
@@ -75,12 +72,15 @@ func CheckpointDigest(cp Checkpoint) (string, int, error) {
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:]), len(b) + 76, nil
 }
+
+// inputDigest 生成与记录物理顺序无关的输入覆盖摘要。
+// 摘要前统一时间精度、持仓顺序和默认费用分类，消除同义表示差异。
 func inputDigest(events []Event, prices []Price) (string, error) {
 	records := make([]string, 0, len(events)+len(prices))
 	for _, e := range events {
 		e.OccurredAt = e.OccurredAt.UTC().Round(0)
-		// SQL reconstructs absent holdings as nil; accepted batches use an
-		// empty slice. Neither incidental representation belongs in coverage.
+		// SQL 读取可能把缺省持仓表示为 nil，导入批次则使用空切片。
+		// 来源摘要应消除这种表示差异，避免同一业务输入产生不同覆盖结果。
 		e.Opening = append([]Holding(nil), e.Opening...)
 		sort.Slice(e.Opening, func(i, j int) bool { return e.Opening[i].Asset < e.Opening[j].Asset })
 		if e.Trade != nil {
@@ -112,6 +112,9 @@ func inputDigest(events []Event, prices []Price) (string, error) {
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:]), nil
 }
+
+// checkpointCursor 找到边界之前最后一条有效事件，用于证明增量覆盖到何处；
+// 没有事件时返回 nil 游标。
 func checkpointCursor(events []Event, at time.Time) (int, *EventCursor) {
 	n := sort.Search(len(events), func(i int) bool { return !events[i].OccurredAt.Before(at) })
 	if n == 0 {
@@ -120,6 +123,9 @@ func checkpointCursor(events []Event, at time.Time) (int, *EventCursor) {
 	e := events[n-1]
 	return n, &EventCursor{e.ID, e.Revision, e.OccurredAt.UTC(), e.Sequence}
 }
+
+// checkpointPrices 记录每个资产在边界时刻之前的最新有效价格锚点；
+// 恢复时据此判断边界估值，而不必回读更早行情。
 func checkpointPrices(book priceBook, assets []string, at time.Time) []CheckpointPrice {
 	result := []CheckpointPrice{}
 	for _, asset := range assets {
@@ -132,10 +138,13 @@ func checkpointPrices(book priceBook, assets []string, at time.Time) []Checkpoin
 	}
 	return result
 }
+
+// makeCheckpoint 把某日边界的资产/交易状态、价格锚点、事件游标和收益链接
+// 固化为检查点，并校验单点与链接字符串大小；后续检查点通过摘要形成链。
 func (e *Engine) makeCheckpoint(p Projection, at time.Time, events []Event, eventRecords, priceRecords int, book priceBook, coverage, previous string, links *checkpointLinks) (Checkpoint, int, error) {
 	n, cursor := checkpointCursor(events, at)
-	// A pure reference replay has no account publication. BindProjection adds
-	// its source envelope without changing the schema or financial state.
+	// 纯参考回放没有账户发布来源；BindProjection 在持久化时补入来源信息。
+	// 绑定过程不改变状态格式或金融数值。
 	cp := Checkpoint{SchemaVersion: CheckpointSchema, ProjectionSchema: 2, RulesVersion: e.rules.Version, RulesDigest: p.RulesDigest,
 		From: *p.From, AsOf: at, InputDigest: coverage, EventRecords: eventRecords, PriceRecords: priceRecords, EffectiveEvents: n, Cursor: cursor,
 		Assets: []CheckpointAsset{}, Trades: []CheckpointTrade{}, Prices: checkpointPrices(book, e.assets, at), PreviousDigest: previous, Links: links.exact()}
@@ -162,21 +171,4 @@ func (e *Engine) makeCheckpoint(p Projection, at time.Time, events []Event, even
 	}
 	cp.Digest = digest
 	return cp, size, nil
-}
-
-// stateDecimal accepts canonical full-precision state only. Business input and
-// displayed JSON keep their existing 18-fractional-digit parser.
-func stateDecimal(s string) (Decimal, error) {
-	if len(s) == 0 || len(s) > 1024 || !decimalSyntax.MatchString(s) {
-		return Decimal{}, fmt.Errorf("invalid state decimal")
-	}
-	d, _, err := apd.NewFromString(s)
-	if err != nil || d.Form != apd.Finite {
-		return Decimal{}, fmt.Errorf("invalid state decimal")
-	}
-	value := decimalValue(d)
-	if value.String() != s || value.raw().NumDigits() > 80 {
-		return Decimal{}, fmt.Errorf("noncanonical state decimal")
-	}
-	return value, nil
 }

@@ -45,7 +45,7 @@ struct TradeAllocation {
 }
 
 struct ConfigData {
-    // Field 1 (stage) retired; IDs are not reused.
+    // 字段编号 1（stage）已停用，不得复用。
     2: Capabilities capabilities (go.tag = 'json:"capabilities"'),
     3: string valuation_asset (go.tag = 'json:"valuation_asset"'),
     4: string rules_version (go.tag = 'json:"rules_version"'),

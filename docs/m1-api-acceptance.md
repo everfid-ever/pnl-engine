@@ -8,44 +8,44 @@ M1的14个REST操作均有正常及异常场景，合计104个用例；另有3�
 
 本报告保留M1的BASE/USDT独立金融回归，完整JSON已按现行统一契约更新：规则指纹/策略、交易诊断及移除config.stage，既有金融预期未由运行输出重采。内存/SQL的config完整预期分别保存，SQL incremental=true、内存false；它们是实际仓储能力差异。多计价币与增量范围见[M2统一验收](m2-acceptance.md)；独立前端、实时链路和M4最终运行目标另行验收。
 
-## 2. 请求与完整响应在哪里
+## 2. 请求与完整响应的核对方式
 
-每个接口对应一个[JSON用例文件](../testdata/contract/m1)，包含method/path和cases；每个case包含id、说明、setup、request、response（config另有完整response_mysql），写入/拒绝场景按需带checks。下表可逐接口直接打开，不需要从Go代码拼接输入。
+验收时每个接口使用独立 JSON 用例，包含前置请求、目标请求、完整预期响应和必要的后置检查。用例在仓库外的自测副本维护。
 
 - request保存method、path、query、headers和完整body。正常GET的body为null，表示不发送正文；GET正文异常用例明确保存其非法正文。POST保存实际JSON；重复键等原始非法JSON使用body_text，优先于body，避免整理时丢失错误字节。
 - query数组保留重复参数。Authorization中的 `<operator-token>` 是占位符，执行器替换为测试Token；样例与报告不保存真实凭据。
 - response保存预期status、固定协议headers和完整JSON body，无省略号。金额/比率字符串、数字类型、null、空数组、字段集合与数组顺序均做整体比较；JSON对象键顺序和排版不参与比较。
 - 唯一替换的响应字段是服务生成的request_id：先检查req-加32位十六进制格式以及与X-Request-ID一致，再规范成 `<request_id>`。创建时间、行时间、版本、金额及错误细节均不排除。Date/Content-Length等传输层头不固定为协议样例。
-- [setups.json](../testdata/contract/m1/setups.json)保存全部前置HTTP请求与其完整预期响应。none/account/prices/g/empty/corrected/voided/benchmark独立重放，每个case使用新内存状态或独立随机MySQL库，不依赖上一条case。
+- 前置用例保存全部前置HTTP请求与其完整预期响应。none/account/prices/g/empty/corrected/voided/benchmark独立重放，每个case使用新内存状态或独立随机MySQL库，不依赖上一条case。
 
-时钟、默认窗口和创建时间固定在2026-12-09。直接对实际当前时钟运行生产服务时，默认日期、创建时间和价格年龄可能不同；应通过下述测试命令复现本报告，不能把固定样例的默认窗口当成实时服务时钟。
+时钟、默认窗口和创建时间固定在2026-12-09。直接对实际当前时钟运行生产服务时，默认日期、创建时间和价格年龄可能不同；复现本报告时应在本地自测副本使用固定时钟，不能把固定样例的默认窗口当成实时服务时钟。
 
 ## 3. 逐接口覆盖
 
 “正常 / 异常”是用例数量；PASS / PASS依次表示内存HTTP和MySQL HTTP。M3通知不计入14个M1操作。
 
-| ID | 接口 | 正常 / 异常 | 预期HTTP状态 | 内存 / MySQL | 请求及完整响应 |
-|---|---|---:|---|---|---|
-| API-01 | `POST /account/create` | 2 / 6 | 200/201/400/401/409 | PASS / PASS | [完整JSON](../testdata/contract/m1/api-01-account_create.json) |
-| API-02 | `GET /account/list` | 2 / 2 | 200/400/401 | PASS / PASS | [完整JSON](../testdata/contract/m1/api-02-account_list.json) |
-| API-03 | `GET /config/get` | 1 / 2 | 200/400/401 | PASS / PASS | [完整JSON](../testdata/contract/m1/api-03-config_get.json) |
-| API-04 | `POST /event/import` | 5 / 10 | 200/400/401/404/409/413/500 | PASS / PASS | [完整JSON](../testdata/contract/m1/api-04-event_import.json) |
-| API-05 | `GET /event/list` | 5 / 5 | 200/400/401/404/409 | PASS / PASS | [完整JSON](../testdata/contract/m1/api-05-event_list.json) |
-| API-06 | `POST /valuation_price/import` | 4 / 8 | 200/400/401/404/413/422/500 | PASS / PASS | [完整JSON](../testdata/contract/m1/api-06-valuation_price_import.json) |
-| API-07 | `GET /analysis/balances` | 3 / 6 | 200/400/401/404 | PASS / PASS | [完整JSON](../testdata/contract/m1/api-07-analysis_balances.json) |
-| API-08 | `GET /analysis/asset_summary` | 2 / 5 | 200/400/401/404/422 | PASS / PASS | [完整JSON](../testdata/contract/m1/api-08-analysis_asset_summary.json) |
-| API-09 | `GET /analysis/asset_daily` | 3 / 5 | 200/400/401/404/422 | PASS / PASS | [完整JSON](../testdata/contract/m1/api-09-analysis_asset_daily.json) |
-| API-10 | `GET /healthz` | 2 / 1 | 200/400 | PASS / PASS | [完整JSON](../testdata/contract/m1/api-10-healthz.json) |
-| API-11 | `GET /readyz` | 1 / 2 | 200/400/503 | PASS / PASS | [完整JSON](../testdata/contract/m1/api-11-readyz.json) |
-| API-12 | `GET /analysis/trade_pnl` | 5 / 4 | 200/400/401/404 | PASS / PASS | [完整JSON](../testdata/contract/m1/api-12-analysis_trade_pnl.json) |
-| API-13 | `GET /analysis/asset_allocation` | 2 / 4 | 200/400/401/404 | PASS / PASS | [完整JSON](../testdata/contract/m1/api-13-analysis_asset_allocation.json) |
-| API-14 | `GET /analysis/btc_benchmark` | 2 / 5 | 200/400/401/404/422 | PASS / PASS | [完整JSON](../testdata/contract/m1/api-14-analysis_btc_benchmark.json) |
+| ID | 接口 | 正常 / 异常 | 预期HTTP状态 | 内存 / MySQL |
+|---|---|---:|---|---|
+| API-01 | `POST /account/create` | 2 / 6 | 200/201/400/401/409 | PASS / PASS |
+| API-02 | `GET /account/list` | 2 / 2 | 200/400/401 | PASS / PASS |
+| API-03 | `GET /config/get` | 1 / 2 | 200/400/401 | PASS / PASS |
+| API-04 | `POST /event/import` | 5 / 10 | 200/400/401/404/409/413/500 | PASS / PASS |
+| API-05 | `GET /event/list` | 5 / 5 | 200/400/401/404/409 | PASS / PASS |
+| API-06 | `POST /valuation_price/import` | 4 / 8 | 200/400/401/404/413/422/500 | PASS / PASS |
+| API-07 | `GET /analysis/balances` | 3 / 6 | 200/400/401/404 | PASS / PASS |
+| API-08 | `GET /analysis/asset_summary` | 2 / 5 | 200/400/401/404/422 | PASS / PASS |
+| API-09 | `GET /analysis/asset_daily` | 3 / 5 | 200/400/401/404/422 | PASS / PASS |
+| API-10 | `GET /healthz` | 2 / 1 | 200/400 | PASS / PASS |
+| API-11 | `GET /readyz` | 1 / 2 | 200/400/503 | PASS / PASS |
+| API-12 | `GET /analysis/trade_pnl` | 5 / 4 | 200/400/401/404 | PASS / PASS |
+| API-13 | `GET /analysis/asset_allocation` | 2 / 4 | 200/400/401/404 | PASS / PASS |
+| API-14 | `GET /analysis/btc_benchmark` | 2 / 5 | 200/400/401/404/422 | PASS / PASS |
 
-通知占位另见[API-15完整JSON](../testdata/contract/m1/api-15-notification_stream.json)：503 M3_REQUIRED、401未认证、400未知query均PASS；未进行WebSocket升级或通知推送验收。
+通知占位 API-15 的验收状态为503 M3_REQUIRED、401未认证、400未知query均PASS；未进行WebSocket升级或通知推送验收。
 
 ## 4. 独立预期核对
 
-既有冻结响应用于保持协议；新写入/分页/故障响应按已发布契约显式编写，不由本轮实际HTTP返回值自动覆盖。金融值同时对照既有独立[输入](../testdata/g/input.json)、[预期](../testdata/g/expected.json)与[更正预期](../testdata/g/corrected-expected.json)。下面用独立Python Decimal80/HalfEven18位复算主要金额与比率，不调用Go计算器生成预期。完整响应仍由两套测试逐字段核对。
+既有冻结响应用于保持协议；新写入/分页/故障响应按已发布契约显式编写，不由本轮实际HTTP返回值自动覆盖。金融值同时对照G 样例的独立输入、预期和更正预期。下面用独立Python Decimal80/HalfEven18位复算主要金额与比率，不调用Go计算器生成预期。完整响应仍由两套测试逐字段核对。
 
 | 核对项 | 推导/依据 | 预期 | 结果 |
 |---|---|---|---|
@@ -196,6 +196,6 @@ M1的14个REST操作均有正常及异常场景，合计104个用例；另有3�
 
 ## 7. 验证范围与复现
 
-[内存HTTP测试](../biz/adaptor/httpcompat/m1_contract_test.go)和[MySQL HTTP测试](../tests/integration/m1_contract_test.go)使用同一[只读执行器](../tests/testutil/m1_contract.go)，逐例比较固定请求、完整JSON、状态码及后置查询。每套107场景（104个M1、3个M3占位）、417次HTTP请求已通过；只规范化经校验的request_id，不重采金融预期。
+验收时，内存 HTTP 和 MySQL HTTP 测试使用同一只读执行器，逐例比较固定请求、完整JSON、状态码及后置查询。每套107场景（104个M1、3个M3占位）、417次HTTP请求已通过；只规范化经校验的request_id，不重采金融预期。
 
 真实SQL与本机TCP、固定时钟和独立测试库共同构成该验收范围；前端、实时链路及M4最终运行目标不在本报告中签收。命令及产物管理见[验证与复现](verification.md)，M2扩展结论见[统一验收](m2-acceptance.md)。

@@ -297,7 +297,7 @@ func (p *Holding) String() string {
 
 }
 
-// Fields are selected by InputEvent.type; strict shape validation belongs to Service.
+// 按 InputEvent.type 选择对应载荷字段，完整字段集合由 Service 严格校验。
 type EventPayload struct {
 	Holdings      []*Holding `thrift:"holdings,1,optional,list<Holding>" json:"holdings,omitempty" form:"holdings" query:"holdings"`
 	Asset         *string    `thrift:"asset,2,optional" json:"asset,omitempty" form:"asset" query:"asset"`

@@ -1,5 +1,5 @@
-// Package service owns application use cases. IPortfolioRepository is defined by its consumer;
-// implementations own transactions and must never invoke financial calculators.
+// Package portfolio 维护账户业务规则，仓储接口由使用方定义。
+// 具体仓储负责事务，不能反向调用金融计算器。
 package portfolio
 
 import (
@@ -70,16 +70,14 @@ type WriteResult struct {
 }
 
 type IPortfolioRepository interface {
-	// CreateAccount resolves same-ID retries and checks the cap atomically.
-	// Existing identical names return created=false even when the cap is full.
+	// CreateAccount 原子处理同 ID 重试和账户数量上限。
+	// 同名账户重试返回 created=false，即使账户总数已满也不算新增。
 	CreateAccount(context.Context, Account, int) (account Account, created bool, err error)
 	ListAccounts(context.Context) ([]Account, error)
-	// Snapshot is one consistent read; it owns its data and is safe to read.
+	// Snapshot 返回一次一致性读取的独立数据，调用方可安全读取。
 	Snapshot(context.Context, string) (Snapshot, error)
-	// Update locks the account before loading the snapshot and running fn.
-	// fn is pure memory work, may be retried, and must not modify its argument.
-	// New inputs + full projection replacement + account versions commit together.
-	// A no-new-record Change is a no-op: do not replace rows, advance versions, or
-	// change rules. On cancellation/error nothing is committed. Never expose sql.Tx.
+	// Update 先锁账户，再读取快照并执行纯内存回调；回调可重试且不得修改入参。
+	// 新增输入、完整投影替换与账户版本在同一事务提交。
+	// 没有新增记录时不得改结果、规则或版本；取消/失败不提交，事务对象不穿过仓储接口。
 	Update(context.Context, string, func(Snapshot) (Change, error)) (WriteResult, error)
 }

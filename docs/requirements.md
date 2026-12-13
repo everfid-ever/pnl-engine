@@ -108,7 +108,7 @@ matched=0时毛已实现项为0，再扣F；Sq=0时卖出乘积为0，不因avg_
 6. 某统计桶Sq>Bq仍按min处理，不拒绝账户实际余额足够的成交，不暗中从别的桶借成本。权重会影响交易PNL的归因；统计holding与quantity可能因费用、quote用途、归属和min配对不同，交易汇总不能作为账户净收益。资产视图不受权重影响。
 7. 修改权重或完整币对集合须新rules_version及完整rules_digest，并显式重建。分配不新增事件字段；输入身份/canonical哈希不变。单/多币统一当前规则和schema2，默认zeng-pnl-v3；配置不返回开发阶段标签，能力由实际后端支持决定。
 
-独立算例：ETH-USDT/ETH-BTC权重3:1，期初4 ETH/400 USDT分为3/300和1/100；转入2/240分为1.5/180和0.5/60；转出1/140分为0.75/105和0.25/35。两桶加入各自成交和费用后closing分别99/22，U分别135/77，total234/99；汇总closing121、U212、total333、Bv900、ROI0.37。完整输入片段、精度、过滤及不等于账户收益的反例见[D05决策](d05-multi-quote-allocation.md)与[参考JSON](../testdata/multi-quote/d05-allocation-cases.json)。
+独立算例：ETH-USDT/ETH-BTC权重3:1，期初4 ETH/400 USDT分为3/300和1/100；转入2/240分为1.5/180和0.5/60；转出1/140分为0.75/105和0.25/35。两桶加入各自成交和费用后closing分别99/22，U分别135/77，total234/99；汇总closing121、U212、total333、Bv900、ROI0.37。完整输入片段、精度、过滤及不等于账户收益的反例见[D05 决策](d05-multi-quote-allocation.md)。
 
 ## 6. 多计价币与费用
 

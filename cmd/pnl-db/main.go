@@ -1,4 +1,4 @@
-// pnl-db is explicit database maintenance; normal requests never migrate/rebuild.
+// pnl-db 只提供显式数据库维护，普通请求不自动迁移或重建。
 package main
 
 import (
@@ -15,6 +15,7 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/biz/conf"
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
+
 	"github.com/everfid-ever/pnl-engine/provider"
 )
 

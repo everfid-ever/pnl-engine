@@ -1779,7 +1779,7 @@ func (p *TradeAllocation) String() string {
 }
 
 type ConfigData struct {
-	// Field 1 (stage) retired; IDs are not reused.
+	// 字段编号 1（stage）已停用，不得复用。
 	Capabilities            *Capabilities    `thrift:"capabilities,2" json:"capabilities" form:"capabilities" query:"capabilities"`
 	ValuationAsset          string           `thrift:"valuation_asset,3" json:"valuation_asset" form:"valuation_asset" query:"valuation_asset"`
 	RulesVersion            string           `thrift:"rules_version,4" json:"rules_version" form:"rules_version" query:"rules_version"`

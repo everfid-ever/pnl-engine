@@ -10,11 +10,15 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
+	"github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql/internal/ledger"
+	"github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql/internal/rowcodec"
 )
 
-// loadHistoricalTail verifies the candidate-to-head chain rather than loading
-// unaffected checkpoint/input history to recompute a global checksum.
+// loadHistoricalTail 校验候选检查点到已发布链头的连续链，
+// 并把读取范围收缩到安全边界之后；不重算未受影响的全局摘要。
+// 任一点缺失、摘要/身份/链不一致都会返回原因，由调用方退回完整回放。
 func loadHistoricalTail(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, m manifest, current portfolio.AppendSnapshot, plan portfolio.TailPlan, stats *portfolio.ExecutionStats) (portfolio.AppendSnapshot, string, error) {
+	// 当前检查点已经严格早于受影响时刻时可直接复用，只需标记 Recompute。
 	safe := func(at time.Time) bool { return at.Before(plan.Before) || (plan.Inclusive && at.Equal(plan.Before)) }
 	if current.Checkpoint != nil && safe(current.Checkpoint.AsOf) {
 		current.Recompute = true
@@ -27,6 +31,8 @@ func loadHistoricalTail(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot
 	p.Prices = nil
 	p.Checkpoint = nil
 	p.TailCheckpointBytes = 0
+	// 在计划边界之前（或包含边界）找最新的检查点作为重算起点；
+	// 找不到说明没有可证明安全的前缀，必须完整回放。
 	op := "<"
 	if plan.Inclusive {
 		op = "<="
@@ -63,7 +69,7 @@ func loadHistoricalTail(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot
 		}
 		stats.CheckpointRows++
 		cp := pnl.Checkpoint{}
-		if size > pnl.MaxCheckpointBytes*2 || decode(state, &cp) != nil {
+		if size > pnl.MaxCheckpointBytes*2 || rowcodec.Decode(state, &cp) != nil {
 			reason = "TAIL_CHECKPOINT_JSON"
 			break
 		}
@@ -85,7 +91,18 @@ func loadHistoricalTail(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot
 			break
 		}
 		if count > 0 && m.format == 3 {
-			delta := compactProjection(pnl.Projection{Assets: checkpointAssets(cp), Trades: checkpointTrades(cp)}, &last)
+			// 按上一检查点判断当前状态实际新增的稀疏行数。
+			candidate := pnl.Projection{
+				Assets: make([]pnl.AssetSnapshot, 0, len(cp.Assets)),
+				Trades: make([]pnl.TradeSnapshot, 0, len(cp.Trades)),
+			}
+			for _, asset := range cp.Assets {
+				candidate.Assets = append(candidate.Assets, pnl.AssetSnapshot{Asset: asset.Asset, AsOf: cp.AsOf, State: asset.State})
+			}
+			for _, trade := range cp.Trades {
+				candidate.Trades = append(candidate.Trades, pnl.TradeSnapshot{Symbol: trade.Symbol, AsOf: cp.AsOf, State: trade.State})
+			}
+			delta := compactProjection(candidate, &last)
 			p.TailAssetRows += len(delta.Assets)
 			p.TailTradeRows += len(delta.Trades)
 		}
@@ -108,6 +125,8 @@ func loadHistoricalTail(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot
 	if reason != "" {
 		return p, reason, nil
 	}
+	// 读到的链必须恰好覆盖边界到已发布链头，且链头身份/输入根/计数
+	// 与账户发布头完全一致，才允许复用这段前缀。
 	expected := int(m.through.Time.Sub(boundary)/(24*time.Hour)) + 1
 	if count != expected || p.Checkpoint == nil || !last.AsOf.Equal(m.through.Time) || !bytes.Equal(previousHash, m.checkpointHead) || last.Source.Version != snap.Account.DataVersion || last.InputDigest != hex.EncodeToString(m.inputRoot) || last.EventRecords != m.events || last.PriceRecords != m.prices {
 		return p, "TAIL_CHECKPOINT_HEAD", nil
@@ -133,21 +152,14 @@ func loadHistoricalTail(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot
 		}
 	}
 	tail := portfolio.Snapshot{Account: snap.Account}
-	if err = loadEffectiveRange(ctx, tx, &tail, boundary); err != nil {
+	if err = ledger.LoadEffectiveRange(ctx, tx, &tail, boundary); err != nil {
 		return p, "", err
 	}
 	if !portfolio.VerifyInputHashes(tail) {
-		return p, "", corrupt("historical range input hash")
+		return p, "", rowcodec.Corrupt("historical range input hash")
 	}
 	p.Events, p.Prices = tail.Events, tail.Prices
 	stats.EventRows += len(tail.Events)
 	stats.PriceRows += len(tail.Prices)
 	return p, "", nil
-}
-
-func loadEffectiveRange(ctx context.Context, tx *sql.Tx, tail *portfolio.Snapshot, at time.Time) error {
-	if err := queryEvents(ctx, tx, tail, "SELECT "+eventColumns+` FROM events e FORCE INDEX (idx_event_boundary) WHERE e.account_id=? AND e.occurred_at>=? AND e.event_type<>'VOID' AND NOT EXISTS (SELECT 1 FROM events z FORCE INDEX (PRIMARY) WHERE z.account_id=e.account_id AND z.event_id=e.event_id AND z.revision>e.revision) ORDER BY e.occurred_at,e.event_order`, tail.Account.ID, at); err != nil {
-		return err
-	}
-	return queryPrices(ctx, tx, tail, "SELECT "+priceColumns+` FROM prices p FORCE INDEX (idx_price_boundary) WHERE p.account_id=? AND p.observed_at>? AND NOT EXISTS (SELECT 1 FROM prices z FORCE INDEX (PRIMARY) WHERE z.account_id=p.account_id AND z.asset=p.asset AND z.observed_at=p.observed_at AND z.revision>p.revision) ORDER BY p.asset,p.observed_at`, tail.Account.ID, at)
 }

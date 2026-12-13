@@ -8,10 +8,11 @@ import (
 	"time"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
+	"github.com/everfid-ever/pnl-engine/pkg/errorx"
 )
 
-// RecoverySnapshot is an explicit maintenance read. It verifies authoritative
-// inputs even if derived result rows are damaged, and never repairs on read.
+// RecoverySnapshot 是显式维护读取，即使派生结果损坏也必须校验权威输入。
+// 读取本身不执行修复。
 type ICheckpointRepository interface {
 	RecoverySnapshot(context.Context, string) (CheckpointSnapshot, error)
 }
@@ -38,8 +39,8 @@ type RecoveryResult struct {
 	Rejected      []CheckpointRejection `json:"rejected"`
 }
 
-// VerifyRecovery deliberately also runs the reference calculation. It proves
-// exact continuation and reports fallback without publishing any derived rows.
+// VerifyRecovery 同时执行完整参考回放，逐项证明接续结果精确一致。
+// 返回恢复或回退情况，不发布任何派生结果。
 func (s *PortfolioDomain) VerifyRecovery(ctx context.Context, id string) (RecoveryResult, error) {
 	if err := ctx.Err(); err != nil {
 		return RecoveryResult{}, err
@@ -49,7 +50,7 @@ func (s *PortfolioDomain) VerifyRecovery(ctx context.Context, id string) (Recove
 	}
 	storage, ok := s.storage.(ICheckpointRepository)
 	if !ok {
-		return RecoveryResult{}, problem("UNAVAILABLE", "RECOVERY_UNSUPPORTED", "", "")
+		return RecoveryResult{}, errorx.New("UNAVAILABLE", "RECOVERY_UNSUPPORTED", "", "")
 	}
 	read, err := storage.RecoverySnapshot(ctx, id)
 	if err != nil {
@@ -65,6 +66,9 @@ func (s *PortfolioDomain) VerifyRecovery(ctx context.Context, id string) (Recove
 	}
 	events, prices := rawInput(snap, nil, nil)
 	now = acceptedTime(now, snap)
+	// 先计算独立的完整参考结果，再按时间倒序尝试候选检查点。
+	// 摘要正确只证明内容一致，不能代替金融状态与完整参考的逐项比较；
+	// 第一个能精确续算到同一尾部结果的检查点才被接受。
 	full, err := s.engine.Project(events, prices, now, s.limits.ProjectionRowsPerAccount)
 	if err != nil {
 		return RecoveryResult{}, classify(err)
@@ -78,8 +82,8 @@ func (s *PortfolioDomain) VerifyRecovery(ctx context.Context, id string) (Recove
 		}
 		var tail pnl.Projection
 		var err error
-		reference, found := referenceCheckpoint(full, cp)
-		if !found || !matchesCheckpoint(full, reference) {
+		reference, matches := referenceCheckpoint(full, cp)
+		if !matches {
 			err = &pnl.Error{Reason: "INVALID_CHECKPOINT", Field: "reference_mismatch"}
 		} else {
 			tail, err = s.engine.ResumeProjection(events, prices, now, s.limits.ProjectionRowsPerAccount, reference)
@@ -130,15 +134,6 @@ func projectionTail(full pnl.Projection, at time.Time) pnl.Projection {
 	return tail
 }
 
-func matchesCheckpoint(full pnl.Projection, candidate pnl.Checkpoint) bool {
-	for _, cp := range full.Checkpoints {
-		if cp.AsOf.Equal(candidate.AsOf) {
-			return reflect.DeepEqual(cp, candidate)
-		}
-	}
-	return false
-}
-
 func referenceCheckpoint(full pnl.Projection, cp pnl.Checkpoint) (pnl.Checkpoint, bool) {
 	if cp.SchemaVersion != pnl.CheckpointSchema || cp.Source == nil {
 		return cp, false
@@ -146,6 +141,8 @@ func referenceCheckpoint(full pnl.Projection, cp pnl.Checkpoint) (pnl.Checkpoint
 
 	for _, expected := range full.Checkpoints {
 		if expected.AsOf.Equal(cp.AsOf) {
+			// 这里只归一发布来源、输入覆盖和检查点链元数据，以便和纯参考回放比较。
+			// 实际数量、累计成本、费用、估值与收益链接不得被参考值覆盖。
 			cp.Source = expected.Source
 			cp.InputDigest = expected.InputDigest
 			cp.EventRecords = expected.EventRecords
@@ -153,7 +150,7 @@ func referenceCheckpoint(full pnl.Projection, cp pnl.Checkpoint) (pnl.Checkpoint
 			cp.PreviousDigest = expected.PreviousDigest
 			var err error
 			cp.Digest, _, err = pnl.CheckpointDigest(cp)
-			return cp, err == nil
+			return cp, err == nil && reflect.DeepEqual(expected, cp)
 		}
 	}
 	return cp, false

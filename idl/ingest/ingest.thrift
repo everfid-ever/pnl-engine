@@ -9,7 +9,7 @@ struct Holding {
     4: optional string total_cost_usdt (go.tag = 'json:"total_cost_usdt,omitempty"'),
 }
 
-// Fields are selected by InputEvent.type; strict shape validation belongs to Service.
+// 按 InputEvent.type 选择对应载荷字段，完整字段集合由 Service 严格校验。
 struct EventPayload {
     1: optional list<Holding> holdings (go.tag = 'json:"holdings,omitempty"'),
     2: optional string asset (go.tag = 'json:"asset,omitempty"'),

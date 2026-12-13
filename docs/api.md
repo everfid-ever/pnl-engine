@@ -2,14 +2,13 @@
 
 版本：v0.6 · 日期：2026-12-13 · 状态：单/多币统一现行契约；M1独立金融预期保持，独立前端及M3通知另验。
 
-业务定义见[需求](requirements.md)，规则/状态见[数据契约](rules.md)，来源解释见[决策](zeng-alignment.md)。本文件定义HTTP协议；启动与CLI见[README](../README.md)，完整请求及预期响应见[M1验收](m1-api-acceptance.md)和[v2契约](../testdata/contract/multi-quote.json)。
+业务定义见[需求](requirements.md)，规则/状态见[数据契约](rules.md)，来源解释见[决策](zeng-alignment.md)。本文件定义HTTP协议；启动与CLI见[README](../README.md)，已验收范围见[M1验收](m1-api-acceptance.md)和[M2验收](m2-acceptance.md)。
 
 ## 本次契约变更
 
 - config.stage通过Thrift移除，字段编号1保留不复用；路径、账户载体、状态码、金额/null和错误协议不变。
 - 默认单币同样接受任一已配置资产作为费用币；正数第三币费用要求事件时刻有效估值和足够余额，零费用不要求费用币行情。
 - 默认单币同样返回规则指纹和分配策略；交易元数据value_basis=QUOTE_CONVERTED，symbol行提供raw_quote，所有交易行/汇总提供base_market_values；离线报告增加asset_trades。金融数值和费用口径保持。
-- 完整单币请求/响应见testdata/contract/m1，config分别列出内存与SQL预期；多币完整契约见testdata/contract/multi-quote.json。字段更新按明确结构差异审核，既有金融预期未重采。
 
 ## 1. 操作清单与阶段
 
@@ -260,4 +259,4 @@ raw_quote不含期初、OPENING、充提或费用，不因base过滤重分配；
 
 原total_buy_value_usdt/total_sell_value_usdt仍为该统计范围含期初/充提的Bv/Sv。新金额仍为字符串，展示用Decimal.Format(18)。单/多币均提供适用对象，估值未知时内部键显式null，issues始终数组。该区别由go.tag及完整JSON/Thrift往返测试固定。
 
-完整请求与响应预期见[v2契约](../testdata/contract/multi-quote.json)。
+多计价币接口的验收范围见[M2验收](m2-acceptance.md)。

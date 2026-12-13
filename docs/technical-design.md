@@ -35,26 +35,29 @@ biz/
     controller/pnl_api/            # *_service.go：account/config/ingest/analysis 薄 Controller
     router/pnl_api/                # Hertz 生成 Router 与 middleware scaffold
     httpcompat/                   # v0.3 net/http 生命周期/认证/日志 → Hertz
+    internal/httpx/               # Controller 与 HTTP 入口共用的绑定和响应
     csvimport/                    # 有界 CSV → HTTP
   application/
     dto/{base,account,config,ingest,analysis,pnl_api}/ # 真实 Thrift 生成代码
-    service/                      # IFeatureService / 实现 / FeatureServiceSet
+    service/{account,analysis,config,ingest,maintenance,offline}/
+    internal/                     # 应用层共用的请求校验和响应规则
   domain/
     portfolio/                    # IPortfolioDomain / DomainSet / 输入修订与发布
     pnl/                          # 跨离线与 HTTP 复用的纯金融内核
-  infra/mapper/mysql/             # SQL/事务/迁移/私有事务集成测试
+  infra/mapper/mysql/             # SQL、连接、锁与事务
+    internal/ledger/              # 事件与价格修订读写
+    internal/rowcodec/            # 持久化行与事件载荷编码
+    internal/migration/           # 版本化 SQL、迁移校验与执行
   conf/                           # 配置读取与规则验证
 provider/                         # Provider / wire.go / wire_gen.go
-pkg/{httpx,errorx,jsonstrict,authn}/
-tests/integration/                # 原 HTTP/CSV/MySQL/性能端到端测试
-tests/architecture_test.go        # 分层与构造约束，随 go test ./... 执行
+pkg/{errorx,jsonstrict,authn}/
 scripts/check_generated.py        # 只读核验：复制后执行相同的 make update
 Makefile                          # 直接 hz update / wire / check-generated / check
 ```
 
-IDL通过原生hz生成业务DTO/Router，Controller仅绑定请求和调用Service；Service直接组装生成DTO，复用现有PortfolioDomain。Domain负责账户、修订、余额及发布不变量；Mapper持有SQL、连接、迁移和事务。纯pnl.Engine跨在线、离线及维护入口复用，显示DTO不作为金融状态。
+IDL通过原生hz生成业务DTO/Router，Controller仅绑定请求和调用Service；Service直接组装生成DTO，复用现有PortfolioDomain。Domain负责账户、修订、余额及发布不变量；Mapper持有SQL、连接、迁移和事务。纯 pnl.Engine 跨在线、离线及维护入口复用。精确数值与规则分别在同包的 decimal.go 和 rules.go，规则指纹在 rules_identity.go。显示 DTO 不作为金融状态。
 
-Provider/Wire在启动时装配并发布一次；Controller统一provider.Get()，Service/Domain不反查Provider。维护入口使用生成构造函数和cleanup；测试装配仅在tests/testutil。DTO不建立单项/列表转发链，错误统一errorx.Error，严格请求适配和显示精度规则见Agents。
+Provider/Wire在启动时装配并发布一次；Controller统一provider.Get()，Service/Domain不反查Provider。维护入口使用生成构造函数和cleanup；测试装配在仓库外的自测副本维护。DTO不建立单项/列表转发链，错误统一errorx.Error，严格请求适配和显示精度规则见Agents。
 
 ## 3. 计算模型
 
@@ -136,6 +139,30 @@ sequenceDiagram
 
 事件使用(account_id,occurred_at,event_order)范围索引，价格使用(account_id,observed_at,asset)范围索引；身份修订使用主键反查询，不能让每条尾部记录扫描全账户。内部ExecutionStats为真实返回/解码与读算写计数，EXPLAIN ANALYZE另验索引，不冒充ROWS_EXAMINED，也不加入公开DTO。
 
+### MySQL 事务与拆包边界
+
+`mysql.Store` 是仓储实现和事务的所有者。区分三种边界：账户数据的读写事务、基于物理连接的命名锁、无需连接的持久化状态处理。
+
+| 入口 | 锁与事务 | 同一边界内的工作 |
+|---|---|---|
+| `Update`、`UpdateAppend` | 迁移检查后开启 RR 写事务，先 `FOR UPDATE` 锁账户发布头 | 读取可信状态，执行领域回调，追加输入，写结果和检查点并更新发布头。追加转历史尾部或全量回放时沿用同一事务与账户锁。 |
+| `RebuildProjection` | 同样先锁账户发布头 | 校验权威输入并完整重建派生结果，允许绕过坏派生行，维持输入版本。 |
+| `Snapshot`、`RecoverySnapshot` | 各自开启一个只读 RR 事务 | 普通查询校验全历史输入、结果行与发布摘要。恢复读取校验权威输入和检查点来源链，随后由领域执行恢复差分。 |
+| `CreateAccount` | 在同一物理连接持有 `account-cap` 命名锁，再开启 RR 写事务 | 查同 ID 重试、检查账户上限、写入账户和初始发布摘要。`ListAccounts` 是一次查询。 |
+| `Migrate` | 在同一物理连接持有 `migrations` 命名锁 | 校验并追加迁移，DDL 隐式提交，失败步骤保留 dirty。`Check` 独立只读检查，位于业务事务外。 |
+
+账户发布头记录输入、结果、检查点的版本、数量和摘要，也是追加、历史更正及重建的串行化入口。事务入口、发布清单、投影及检查点验证留在 `mysql`。输入子包使用调用方传入的 `*sql.Tx`，仓储端口仍只接收领域数据和回调。
+
+参照 inno-agent 将仓储职责与数据读写实现分开。MySQL 按入口查找事务流程，按数据职责查找具体实现。
+
+1. **`mysql/internal/migration`** 持有 001–004 SQL、顺序和校验和、dirty 记录及 DDL 执行。迁移通过 `Store` 取得已持锁的专用连接，仓储就绪检查复用迁移历史校验。`Store` 保留连接生命周期、命名锁、业务表就绪检查和领域错误映射。SQL 原字节用于校验和计算。空库初始化、旧版本升级、失败留 dirty 及并发串行均由既有用例覆盖。
+2. **`mysql/projection_compact.go`** 提供包内共享的状态等价比较与稀疏压缩。全量发布、范围写入和历史删除计数使用同一规则，候选状态在压缩前完成校验。
+
+3. **`mysql/internal/ledger`** 负责事件和价格修订的全量读取、按身份点查、有效区间读取和追加。三个读取入口共用行解码及字段校验。事务编排按用例选择读取入口，读写在其持有的同一个事务内完成。
+4. **`mysql/internal/rowcodec`** 集中处理输入和结果共用的严格 JSON 解码、精确数值字符串及存储损坏错误。事件载荷的编码与解码也在此处维护。
+
+验收以真实 MySQL 的既有事务测试为准。并发查询和恢复应读到单一版本，写入失败或取消应回滚全部发布数据，丢失提交响应后重试仍保持幂等。运行方法见[验证与复现](verification.md#本地自测)。
+
 ## 6. 来源与可信恢复
 
 INPUT_CHAIN_V1以source.base_version绑定最近完整发布/重建基点，其后每个输入版本以新canonical哈希延长来源根。source.data_version标明覆盖版本；显式审计按不可变记录的物理版本分组重建根和数量，不按巨大版本值逐次循环。重建可重置来源基点，输入、数据版本和金融结果保持，不要求不同基点摘要字节相同。
@@ -172,9 +199,10 @@ HTTP请求默认30秒，Header/正文读取5/10秒，WriteTimeout为请求超时
 
 ```bash
 go run ./cmd/pnl-db migrate
-go run ./cmd/pnl-db rebuild --account ACCOUNT_ID --rules testdata/rules/v2.json
-go run ./cmd/pnl-db verify-recovery --account ACCOUNT_ID --rules testdata/rules/v2.json
-PNL_RULES_FILE=testdata/rules/v2.json go run ./cmd/pnl-engine
+# target-rules.json 由操作者按目标规则提供。
+go run ./cmd/pnl-db rebuild --account ACCOUNT_ID --rules ./target-rules.json
+go run ./cmd/pnl-db verify-recovery --account ACCOUNT_ID --rules ./target-rules.json
+PNL_RULES_FILE=./target-rules.json go run ./cmd/pnl-engine
 ```
 
 维护命令默认2分钟超时，支持--timeout；migrate输出schema_version=4。默认使用config/rules.json的zeng-pnl-v3固定权重规则；更换资产集合必须新规则版本和显式重建。重建只更新派生状态/规则及发布头，不改变输入和data_version。完整启动和导入命令见[README](../README.md)。

@@ -1,13 +1,19 @@
 package portfolio
 
-import "context"
+import (
+	"context"
+
+	"github.com/everfid-ever/pnl-engine/pkg/errorx"
+)
 
 type IReadinessRepository interface{ Check(context.Context) error }
 
+// Ready 先确认存储迁移已完成，再逐个账户读取并校验发布头、输入和投影；
+// 任一账户未就绪都会让整个实例报告 not_ready，避免把不完整结果暴露给查询。
 func (s *PortfolioDomain) Ready(ctx context.Context) error {
 	storage, ok := s.storage.(IReadinessRepository)
 	if !ok {
-		return problem("UNAVAILABLE", "READINESS_UNSUPPORTED", "", "")
+		return errorx.New("UNAVAILABLE", "READINESS_UNSUPPORTED", "", "")
 	}
 	if err := storage.Check(ctx); err != nil {
 		return classify(err)

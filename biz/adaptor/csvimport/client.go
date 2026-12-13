@@ -20,6 +20,8 @@ type client struct {
 	endpoint string
 }
 
+// ValidateURL 只接受纯 HTTP(S) origin：不允许凭据、查询串、路径或片段，
+// 防止操作员把令牌或任意路径意外发送到非预期目标。
 func ValidateURL(value string) (string, error) {
 	u, err := url.Parse(value)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.RawPath != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
@@ -27,6 +29,9 @@ func ValidateURL(value string) (string, error) {
 	}
 	return strings.TrimSuffix(u.String(), "/"), nil
 }
+
+// newClient 校验记录类型、账户、目标地址、操作员令牌和超时；
+// 禁用重定向，避免认证头被转发到其他主机。
 func newClient(o Options) (*client, error) {
 	if o.Kind != "events" && o.Kind != "prices" {
 		return nil, errors.New("--kind must be events or prices")
@@ -51,10 +56,14 @@ var ruleIdentity = regexp.MustCompile(`^[a-f0-9]{64}$`)
 var classification = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,63}$`)
 var requestIdentity = regexp.MustCompile(`^req-[a-f0-9]{32}$`)
 
+// body 生成与 HTTP 接口一致的批量请求体；JSON 原始载荷不重新解释。
 func (c *client) body(values []json.RawMessage) ([]byte, error) {
 	return json.Marshal(map[string]any{"account_id": c.options.Account, c.options.Kind: values})
 }
 
+// send 提交一个批次并严格解析写入响应。
+// 成功响应必须满足 added+duplicates=本批行数并携带数据/规则版本；
+// 网络中断、5xx 和不可解析响应会标记为 Unknown，表示服务端可能已提交。
 func (c *client) send(ctx context.Context, rows []record) (Summary, error) {
 	values := make([]json.RawMessage, len(rows))
 	for i, r := range rows {
@@ -75,6 +84,7 @@ func (c *client) send(ctx context.Context, rows []record) (Summary, error) {
 		return Summary{}, e
 	}
 	defer response.Body.Close()
+	// 响应体最多读取 1MiB；超出视为异常响应，不能证明服务端结果的完整性。
 	raw, err := io.ReadAll(io.LimitReader(response.Body, (1<<20)+1))
 	if err != nil || len(raw) > 1<<20 {
 		e.Unknown = true
@@ -115,6 +125,8 @@ func (c *client) send(ctx context.Context, rows []record) (Summary, error) {
 		if requestIdentity.MatchString(body.RequestID) {
 			e.RequestID = body.RequestID
 		}
+		// 错误字段通常形如 /events/3 或 /prices/3；优先映射回物理行号，
+		// 其次按 event_id 查找，方便定位 CSV 中的具体记录。
 		parts := strings.Split(body.Error.Details.Field, "/")
 		if len(parts) >= 3 && parts[1] == c.options.Kind {
 			if i, err := strconv.Atoi(parts[2]); err == nil && i >= 0 && i < len(rows) {
@@ -129,10 +141,12 @@ func (c *client) send(ctx context.Context, rows []record) (Summary, error) {
 				}
 			}
 		}
-		// A 5xx may follow a successful COMMIT whose response was lost.
+		// 服务端可能已经提交事务，只是响应丢失后返回了 5xx；此时不能判定导入失败。
 		e.Unknown = response.StatusCode >= 500
 		return Summary{}, e
 	}
+	// 成功响应必须自洽：新增+重复恰好覆盖本批行数，且版本/规则可识别；
+	// 否则无法确认整批均已提交，按 Unknown 处理。
 	_, versionErr := strconv.ParseUint(body.Meta.Version, 10, 64)
 	if body.Data.Added == nil || body.Data.Duplicates == nil || *body.Data.Added < 0 || *body.Data.Duplicates < 0 || *body.Data.Added+*body.Data.Duplicates != len(rows) || versionErr != nil || body.Meta.Rules == "" {
 		e.Unknown = true

@@ -4,6 +4,8 @@ import (
 	"context"
 	"regexp"
 	"sort"
+
+	"github.com/everfid-ever/pnl-engine/pkg/errorx"
 )
 
 type EventQuery struct {
@@ -24,17 +26,21 @@ type EventPage struct {
 
 var eventIDSyntax = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$`)
 
+// Events 返回事件修订列表。默认只展示每个身份的最新修订，
+// History 才展开旧修订；翻页超过第一页必须携带同一 data_version。
 func (s *PortfolioDomain) Events(ctx context.Context, id string, q EventQuery) (EventPage, error) {
 	if q.Page < 1 || q.PageSize < 1 || q.PageSize > 500 || (q.Page > 1 && q.Version == nil) || (q.ID != "" && !eventIDSyntax.MatchString(q.ID)) {
-		return EventPage{}, problem("INVALID_REQUEST", "INVALID_PAGINATION", "", "")
+		return EventPage{}, errorx.New("INVALID_REQUEST", "INVALID_PAGINATION", "", "")
 	}
 	snap, err := s.snapshot(ctx, id)
 	if err != nil {
 		return EventPage{}, err
 	}
+	// 版本不一致说明翻页期间有新提交，继续拼接会产生跨版本的结果。
 	if q.Version != nil && *q.Version != snap.Account.DataVersion {
-		return EventPage{}, problem("DATA_CHANGED", "SNAPSHOT_VERSION", "data_version", "")
+		return EventPage{}, errorx.New("DATA_CHANGED", "SNAPSHOT_VERSION", "data_version", "")
 	}
+	// 先找出每个身份的最大修订号，后面的过滤和 IsLatest 标记都依赖它。
 	latest := make(map[string]uint32)
 	for _, r := range snap.Events {
 		if r.Event.Revision > latest[r.Event.ID] {
@@ -56,6 +62,7 @@ func (s *PortfolioDomain) Events(ctx context.Context, id string, q EventQuery) (
 		return a.ID < b.ID
 	})
 	page := EventPage{Meta: s.meta(snap), Items: []ListedEvent{}, Total: len(rows), Page: q.Page, PageSize: q.PageSize}
+	// 只在页起点有效时切片；超出范围的页返回空 items，但 Total 仍反映当前版本总量。
 	if q.Page-1 <= len(rows)/q.PageSize {
 		start := (q.Page - 1) * q.PageSize
 		if start < len(rows) {

@@ -8,7 +8,7 @@
 
 ## 1. 配置校验
 
-完整示例见[规则文件](../testdata/rules/v2.json)。trade_allocation含policy和weights_by_base，两个键都必须提供；policy精确为FIXED_WEIGHT_V1。按已配置symbol的base分组：
+默认配置见[规则文件](../config/rules.json)。trade_allocation含policy和weights_by_base，两个键都必须提供；policy精确为FIXED_WEIGHT_V1。按已配置symbol的base分组：
 
 | 条件 | 校验/规范化 |
 |---|---|
@@ -24,13 +24,13 @@ trade_allocation及其policy/weights_by_base必须提供，缺省或null均拒�
 
 ## 2. 规则指纹
 
-`pnl.RulesDigest`先校验，再深拷贝并补齐单币对默认权重。将以下结构用Go encoding/json紧凑编码，不带换行，计算SHA-256，输出64字符小写hex：
+`pnl.RulesDigest`（位于 `biz/domain/pnl/rules_identity.go`）先校验，再深拷贝并补齐单币对默认权重。将以下结构用Go encoding/json紧凑编码，不带换行，计算SHA-256，输出64字符小写hex：
 
 ```text
 {"format":"pnl-rules-v1","rules":<normalized Rules>}
 ```
 
-结构字段顺序冻结为：format、rules；Rules内部依次rules_version、assets、symbols、price_max_age_seconds、daily_price_max_age_seconds、trade_allocation。AssetRules只有quantity_scale；SymbolRules依次base、quote、price_scale、settlement_scale；TradeAllocation依次policy、weights_by_base；所有map键按encoding/json排序。数字均十进制整数。确切字节见[规范内容](../testdata/rules/v2-canonical.json)，独立摘要见[SHA-256](../testdata/rules/v2.sha256)。改变格式须另起format版本。
+结构字段顺序冻结为：format、rules；Rules内部依次rules_version、assets、symbols、price_max_age_seconds、daily_price_max_age_seconds、trade_allocation。AssetRules只有quantity_scale；SymbolRules依次base、quote、price_scale、settlement_scale；TradeAllocation依次policy、weights_by_base；所有map键按encoding/json排序。数字均十进制整数。改变格式须另起format版本。
 
 指纹包含版本、完整资产/币对/精度、两类价格年龄、policy与完整权重。字段/map输入顺序不影响结果；省略单币对权重和显式1等价。保留权重整数原值，3:1与6:2即使比例相同也视为规则内容变化，不做公约数化简。任何内容变化都要求新rules_version和显式重建。
 
@@ -38,7 +38,7 @@ trade_allocation及其policy/weights_by_base必须提供，缺省或null均拒�
 
 ## 3. 精确状态格式
 
-[完整状态样例](../testdata/contract/p081-state.json)约束状态JSON形状，真实持久化与恢复由MySQL集成测试核对。AssetState新增rules_digest；TradeState新增rules_digest、allocation_policy和allocated_flows：
+状态 JSON 按下列字段约定处理，持久化与恢复已用真实 MySQL 核验。AssetState新增rules_digest；TradeState新增rules_digest、allocation_policy和allocated_flows：
 
 | allocated_flows字段 | 含义 |
 |---|---|

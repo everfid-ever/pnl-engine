@@ -5,6 +5,8 @@ import (
 	"database/sql"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
+	"github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql/internal/ledger"
+	"github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql/internal/rowcodec"
 )
 
 type manifest struct {
@@ -18,6 +20,8 @@ type manifest struct {
 	checkpoints, checkpointBytes   int
 }
 
+// loadHeader 读取账户发布头和投影边界；lock=true 时先取账户行锁，
+// 保证后续读取和计算看到同一发布版本。
 func loadHeader(ctx context.Context, tx *sql.Tx, id string, lock bool) (portfolio.Snapshot, manifest, error) {
 	var snap portfolio.Snapshot
 	var m manifest
@@ -40,20 +44,25 @@ func loadHeader(ctx context.Context, tx *sql.Tx, id string, lock bool) (portfoli
 	return snap, m, nil
 }
 
+// loadSnapshot 读取账户发布头、全部输入修订和派生投影。
+// verify=true 时要求投影版本追平数据版本并逐行校验；显式维护可关闭派生校验，
+// 但输入数量与内容摘要始终校验。
 func loadSnapshot(ctx context.Context, tx *sql.Tx, id string, lock, verify bool) (portfolio.Snapshot, error) {
 	snap, m, err := loadHeader(ctx, tx, id, lock)
 	if err != nil {
 		return snap, err
 	}
-	if err := loadInputs(ctx, tx, &snap); err != nil {
+	if err := ledger.LoadAll(ctx, tx, &snap); err != nil {
 		return snap, err
 	}
 	if len(snap.Events) != m.events || len(snap.Prices) != m.prices {
-		return snap, corrupt("input counts")
+		return snap, rowcodec.Corrupt("input counts")
 	}
+	// 普通查询必须校验全历史输入和已存结果内容，不能因窗口较短而跳过窗口外损坏。
+	// 显式维护可绕过坏派生行，但前面的权威输入哈希与数量校验仍执行。
 	if verify {
 		if snap.Account.ProjectedVersion != snap.Account.DataVersion {
-			return snap, corrupt("projection version")
+			return snap, rowcodec.Corrupt("projection version")
 		}
 		if err := verifyProjection(ctx, tx, &snap, &m); err != nil {
 			return snap, err
@@ -63,8 +72,10 @@ func loadSnapshot(ctx context.Context, tx *sql.Tx, id string, lock, verify bool)
 	return snap, nil
 }
 
+// Snapshot 在只读 RR 事务中返回一致性快照，并校验全部输入和已存投影；
+// 查询窗口再小也不能跳过窗口外的完整性检查。
 func (s *Store) Snapshot(ctx context.Context, id string) (_ portfolio.Snapshot, err error) {
-	// Check before BeginTx: a consistent metadata read must not open the RR snapshot before the account lock.
+	// 迁移检查须在 BeginTx 前完成，避免取得账户锁之前的元数据读取提前建立 RR 快照。
 	if err = s.Check(ctx); err != nil {
 		return portfolio.Snapshot{}, err
 	}

@@ -1,6 +1,6 @@
 package errorx
 
-// Error is shared classification data, without HTTP status or driver messages.
+// Error 是共用的错误分类，不携带 HTTP 状态或驱动消息。
 type Error struct {
 	Code, Reason, Field, EventID string
 	cause                        error

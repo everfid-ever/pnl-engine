@@ -1,5 +1,5 @@
-// Package csvimport adapts ordered CSV records to the existing HTTP API.
-// It never connects to a database or calculates financial values.
+// Package csvimport 将有序 CSV 记录适配到现有 HTTP 接口。
+// 本包不直连数据库，也不计算金融指标。
 package csvimport
 
 import (
@@ -22,10 +22,13 @@ import (
 const MaxFileBytes int64 = 32 << 20
 const maxBodyBytes = 2 << 20
 
+// Options 描述一次 CSV 导入的目标账户、记录类型和 HTTP 连接参数。
 type Options struct {
 	Kind, Account, URL, Token string
 	Timeout                   time.Duration
 }
+
+// Summary 汇总已确认提交的批次数、记录数和最终数据版本。
 type Summary struct {
 	RulesDigest      string `json:"rules_digest,omitempty"`
 	AllocationPolicy string `json:"allocation_policy,omitempty"`
@@ -38,6 +41,9 @@ type Summary struct {
 	Version          string `json:"data_version,omitempty"`
 	Rules            string `json:"rules_version,omitempty"`
 }
+
+// ImportError 同时携带物理行号、已确认行数和失败批次，
+// 使流式导入失败后仍能准确判断哪些记录已提交。
 type ImportError struct {
 	Line, First, Last, Committed int
 	Code, Reason, RequestID      string
@@ -86,6 +92,7 @@ var accountID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 var digits = regexp.MustCompile(`^[0-9]+$`)
 var utcStamp = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?Z$`)
 
+// stamp 只接受带 Z 的 UTC 时间且精度不超过微秒，与服务端规范化口径一致。
 func stamp(s string) (string, error) {
 	if !utcStamp.MatchString(s) {
 		return "", errors.New("UTC_TIME")
@@ -96,6 +103,8 @@ func stamp(s string) (string, error) {
 	}
 	return t.UTC().Format(time.RFC3339Nano), nil
 }
+
+// integer 只接受无符号十进制串；revision/sequence 不允许 0。
 func integer(s string, bits int) (uint64, error) {
 	if !digits.MatchString(s) {
 		return 0, errors.New("UNSIGNED_INTEGER")
@@ -106,6 +115,9 @@ func integer(s string, bits int) (uint64, error) {
 	}
 	return v, nil
 }
+
+// header 要求表头精确覆盖预期列（顺序可不同）；缺失、多余或重复列都会拒绝，
+// 避免列错位被静默解释成另一种业务字段。
 func header(fields []string, kind string) (map[string]int, error) {
 	names := strings.Split("event_id,revision,type,occurred_at,sequence,payload", ",")
 	if kind == "prices" {
@@ -130,6 +142,8 @@ func header(fields []string, kind string) (map[string]int, error) {
 	}
 	return index, nil
 }
+
+// identity 是批内去重键：事件用 event_id，价格用 asset/observed_at。
 func identity(row []string, index map[string]int, kind string) (string, error) {
 	if kind == "events" {
 		id := row[index["event_id"]]
@@ -145,6 +159,9 @@ func identity(row []string, index map[string]int, kind string) (string, error) {
 	at, err := stamp(row[index["observed_at"]])
 	return asset + "/" + at, err
 }
+
+// encode 把一行 CSV 转成服务端请求载荷。VOID 事件必须没有时点/序号/载荷；
+// 价格作废修订必须没有价格值，非作废修订必须有价格值。
 func encode(row []string, index map[string]int, kind string) (json.RawMessage, error) {
 	value := func(name string) string { return row[index[name]] }
 	revision, err := integer(value("revision"), 32)
@@ -202,8 +219,8 @@ func encode(row []string, index map[string]int, kind string) (json.RawMessage, e
 	return json.Marshal(m)
 }
 
-// Import streams <=32MiB; only one batch is buffered. A failed unsubmitted batch
-// is discarded, earlier confirmed batches remain. No automatic reorder/retry.
+// Import 流式读取不超过 32MiB 的文件，内存中只缓存一批记录。
+// 未提交的失败批次会丢弃，已确认的批次保留；不自动重排或重试。
 func Import(ctx context.Context, input io.Reader, options Options, progress io.Writer) (Summary, error) {
 	result := Summary{Account: options.Account, Kind: options.Kind}
 	client, err := newClient(options)
@@ -213,10 +230,12 @@ func Import(ctx context.Context, input io.Reader, options Options, progress io.W
 	if progress == nil {
 		progress = io.Discard
 	}
+	// 文件级 UTF-8 BOM 在此容忍；后续任何单元格再出现 BOM 都视为格式错误。
 	source := bufio.NewReader(&sizeGuard{source: input, left: MaxFileBytes})
 	if b, _ := source.Peek(3); string(b) == "\xef\xbb\xbf" {
 		_, _ = source.Discard(3)
 	}
+	// FieldsPerRecord=-1 允许先自行校验列数，以便返回精确行号；表头仍需完全匹配。
 	reader := csv.NewReader(source)
 	reader.FieldsPerRecord = -1
 	fields, err := reader.Read()
@@ -241,6 +260,8 @@ func Import(ctx context.Context, input io.Reader, options Options, progress io.W
 	emptyBody, _ := client.body([]json.RawMessage{})
 	overhead := len(emptyBody)
 	bodySize := overhead
+	// flush 是提交边界：成功后才推进已确认计数并输出进度；
+	// 失败批次不重试、不重排，Committed 保留此前已确认的行数。
 	flush := func() error {
 		if len(batch) == 0 {
 			return nil
@@ -274,6 +295,8 @@ func Import(ctx context.Context, input io.Reader, options Options, progress io.W
 		}
 		return &ImportError{Line: line, First: first, Last: line, Committed: result.Records, Code: "CSV_FORMAT", Reason: reason}
 	}
+	// 流式逐行处理，内存中只保留当前批；批满、同一身份再次出现或
+	// 请求体接近上限时提交，不做全文件预读。
 	for {
 		if err := ctx.Err(); err != nil {
 			return result, localError(0, "CANCELLED")
@@ -291,6 +314,7 @@ func Import(ctx context.Context, input io.Reader, options Options, progress io.W
 			return result, localError(line, "CSV_RECORD")
 		}
 		line, _ := reader.FieldPos(0)
+		// 列数和 UTF-8 是本地可判定的错误，直接失败，不发送请求。
 		if len(row) != len(index) {
 			return result, localError(line, "COLUMN_COUNT")
 		}
@@ -303,6 +327,8 @@ func Import(ctx context.Context, input io.Reader, options Options, progress io.W
 		if err != nil {
 			return result, localError(line, err.Error())
 		}
+		// 同一批里同一身份只能出现一次，否则无法确定两个修订的提交顺序；
+		// 先提交当前批，让下一次出现从新的批次开始。
 		if seen[id] {
 			if err := flush(); err != nil {
 				return result, err
@@ -312,6 +338,7 @@ func Import(ctx context.Context, input io.Reader, options Options, progress io.W
 		if err != nil {
 			return result, localError(line, err.Error())
 		}
+		// 按实际编码后的请求体大小切批，避免固定条数在长载荷下超限。
 		need := len(b)
 		if len(batch) > 0 {
 			need++
@@ -334,12 +361,14 @@ func Import(ctx context.Context, input io.Reader, options Options, progress io.W
 			}
 		}
 	}
+	// 提交最后一批有效记录。
 	if err := flush(); err != nil {
 		return result, err
 	}
 	return result, nil
 }
 
+// sizeGuard 在读取层硬性限制文件总字节数；即使调用方传入无限流也不会无界读取。
 type sizeGuard struct {
 	source io.Reader
 	left   int64

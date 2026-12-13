@@ -1,4 +1,4 @@
-"""Generate local credentials without overwriting or printing existing secrets."""
+"""生成本地凭据，不覆盖已有配置，也不打印秘密。"""
 import argparse
 import os
 from pathlib import Path

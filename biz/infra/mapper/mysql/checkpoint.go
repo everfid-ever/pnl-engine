@@ -10,11 +10,12 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
+	"github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql/internal/rowcodec"
 )
 
 var _ portfolio.ICheckpointRepository = (*Store)(nil)
 
-// The envelope binds otherwise identical financial states to account/version.
+// 外层摘要将相同金融状态绑定到不同账户和发布版本，防止跨账户复用。
 func checkpointHash(id string, version uint64, digest string) []byte {
 	b, _ := json.Marshal(struct {
 		Kind, Account string
@@ -24,6 +25,9 @@ func checkpointHash(id string, version uint64, digest string) []byte {
 	sum := sha256.Sum256(b)
 	return sum[:]
 }
+
+// writeCheckpoints 整体替换账户检查点链：先校验数量、逐点元数据和摘要链，
+// 再按日序插入，最后把链头、计数和总字节数写回账户发布头。
 func writeCheckpoints(ctx context.Context, tx *sql.Tx, id string, p pnl.Projection, version uint64, rules string, events, prices int) error {
 	if _, err := tx.ExecContext(ctx, "DELETE FROM projection_checkpoints WHERE account_id=?", id); err != nil {
 		return err
@@ -33,17 +37,19 @@ func writeCheckpoints(ctx context.Context, tx *sql.Tx, id string, p pnl.Projecti
 		expected = int(p.Through.Sub(*p.From)/(24*time.Hour)) + 1
 	}
 	if len(p.Checkpoints) != expected {
-		return corrupt("checkpoint count")
+		return rowcodec.Corrupt("checkpoint count")
 	}
 	var previous []byte
 	previousDigest := ""
 	var previousAt time.Time
 	total := 0
+	// 每个检查点必须严格递增到日边界、覆盖同一输入根和规则身份，
+	// 并将摘要绑定到前一点，形成不可跳过的链。
 	for _, cp := range p.Checkpoints {
 		digest, size, err := pnl.CheckpointDigest(cp)
 		total += size
 		if err != nil || size > pnl.MaxCheckpointBytes || total > pnl.MaxCheckpointTotalBytes || cp.Digest != digest || cp.EventRecords != events || cp.PriceRecords != prices || cp.PreviousDigest != previousDigest || cp.SchemaVersion != pnl.CheckpointSchema || cp.Source == nil || cp.Source.Version != version || cp.Source.BaseVersion != version || cp.Source.Format != pnl.AppendCoverageFormat || cp.InputDigest != p.InputRoot || cp.ProjectionSchema != p.SchemaVersion || p.SchemaVersion != 2 || cp.RulesVersion != rules || cp.RulesDigest != p.RulesDigest || p.From == nil || !cp.From.Equal(*p.From) || !cp.AsOf.After(previousAt) || cp.AsOf.Before(*p.From) || cp.AsOf.After(p.Through) || !cp.AsOf.Equal(time.Date(cp.AsOf.Year(), cp.AsOf.Month(), cp.AsOf.Day(), 0, 0, 0, 0, time.UTC)) {
-			return corrupt("checkpoint publication")
+			return rowcodec.Corrupt("checkpoint publication")
 		}
 		state, err := json.Marshal(cp)
 		if err != nil {
@@ -60,8 +66,8 @@ func writeCheckpoints(ctx context.Context, tx *sql.Tx, id string, p pnl.Projecti
 	return err
 }
 
-// RecoverySnapshot opens one consistent RR view and intentionally bypasses
-// derived result validation. Raw input hashes/counts remain mandatory.
+// RecoverySnapshot 使用一次 RR 一致性读取，允许绕过已损坏的派生结果。
+// 原始输入的哈希与数量仍必须校验。
 func (s *Store) RecoverySnapshot(ctx context.Context, id string) (_ portfolio.CheckpointSnapshot, err error) {
 	if err = s.Check(ctx); err != nil {
 		return portfolio.CheckpointSnapshot{}, err
@@ -88,6 +94,8 @@ func (s *Store) RecoverySnapshot(ctx context.Context, id string) (_ portfolio.Ch
 	}
 	var previous []byte
 	previousDigest := ""
+	// 每个来源基版本只重建一次输入覆盖链；检查点必须与该链上的
+	// digest/计数完全对应，否则说明检查点声称覆盖了不存在的输入。
 	coverage := map[uint64]map[uint64]portfolio.InputCoverage{}
 	broken := false
 	actual, total := 0, 0
@@ -106,12 +114,14 @@ func (s *Store) RecoverySnapshot(ctx context.Context, id string) (_ portfolio.Ch
 		total += size
 		cp := pnl.Checkpoint{}
 		reason := ""
+		// 逐点校验大小/JSON、身份、摘要和链；一旦某点损坏，
+		// 后续点即使内容正确也标记为不可信，不能越过断链继续恢复。
 		switch {
 		case broken:
 			reason = "CHAIN_AFTER_INVALID_POINT"
 		case size > pnl.MaxCheckpointBytes*2 || total > pnl.MaxCheckpointTotalBytes*2:
 			reason = "SIZE"
-		case decode(state, &cp) != nil:
+		case rowcodec.Decode(state, &cp) != nil:
 			reason = "JSON"
 		case version > snap.Account.DataVersion || version == 0 || rules != snap.Account.RulesVersion || digest != snap.Account.RulesDigest || schema != pnl.CheckpointSchema || cp.SchemaVersion != schema || (cp.Source == nil || cp.Source.Version != version || cp.Source.BaseVersion == 0 || cp.Source.BaseVersion > version || cp.Source.Format != pnl.AppendCoverageFormat) || cp.RulesVersion != rules || cp.RulesDigest != digest || !cp.AsOf.Equal(at):
 			reason = "IDENTITY"

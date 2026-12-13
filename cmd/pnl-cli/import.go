@@ -13,6 +13,8 @@ import (
 	"github.com/everfid-ever/pnl-engine/biz/adaptor/csvimport"
 )
 
+// runImport 把 CSV 流式提交到运行中的 HTTP 服务。
+// 令牌只从环境读取；提交进度写入 stderr，最终汇总写入 stdout。
 func runImport(ctx context.Context, args []string, out, stderr io.Writer, getenv func(string) string) error {
 	f := flag.NewFlagSet("import", flag.ContinueOnError)
 	f.SetOutput(stderr)
@@ -41,6 +43,9 @@ func runImport(ctx context.Context, args []string, out, stderr io.Writer, getenv
 	}
 	return json.NewEncoder(out).Encode(result)
 }
+
+// runReady 查询 /readyz 并校验响应体；禁用重定向并限制响应大小，
+// 只有状态码 200 且 body 明确为 ready 才视为就绪。
 func runReady(ctx context.Context, args []string, out, stderr io.Writer) error {
 	f := flag.NewFlagSet("ready", flag.ContinueOnError)
 	f.SetOutput(stderr)

@@ -9,10 +9,11 @@ import (
 	"time"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
+	"github.com/everfid-ever/pnl-engine/pkg/errorx"
 )
 
-// IAppendRepository owns range selection and the account lock. Both callbacks
-// are pure; fallback executes in the same transaction and never loses the lock.
+// IAppendRepository 负责账户锁与范围读取，两个计算回调都只做内存运算。
+// 需要完整回退时仍使用同一事务，不释放账户锁或切换快照。
 type IAppendRepository interface {
 	UpdateAppend(context.Context, string, []EventRecord, []PriceRecord, func(AppendSnapshot) (Change, error), func(Snapshot) (Change, error)) (WriteResult, error)
 }
@@ -52,6 +53,8 @@ type ExecutionStats struct {
 	WrittenTradeRows     int        `json:"written_trade_rows"`
 }
 
+// sourceDigest 把上一版来源根、目标版本和本批输入摘要串成新的来源链。
+// 记录顺序不影响结果；链用于证明发布状态覆盖了哪些权威输入。
 func sourceDigest(previous string, version uint64, events []EventRecord, prices []PriceRecord) string {
 	records := make([]string, 0, len(events)+len(prices))
 	for _, e := range events {
@@ -70,10 +73,10 @@ func sourceDigest(previous string, version uint64, events []EventRecord, prices 
 	return hex.EncodeToString(sum[:])
 }
 
-// BindProjection changes only publication metadata, never financial state.
+// BindProjection 只绑定发布来源元数据，不修改金融状态。
 func BindProjection(p pnl.Projection, version uint64, events []EventRecord, prices []PriceRecord) (pnl.Projection, error) {
 	if p.SchemaVersion != 2 {
-		return pnl.Projection{}, problem("UNAVAILABLE", "UNSUPPORTED_STATE_SCHEMA", "", "")
+		return pnl.Projection{}, errorx.New("UNAVAILABLE", "UNSUPPORTED_STATE_SCHEMA", "", "")
 	}
 	p.InputRoot = sourceDigest("", version, events, prices)
 	p.Checkpoints = append([]pnl.Checkpoint(nil), p.Checkpoints...)
@@ -81,10 +84,10 @@ func BindProjection(p pnl.Projection, version uint64, events []EventRecord, pric
 	for i, cp := range p.Checkpoints {
 		digest, _, err := pnl.CheckpointDigest(cp)
 		if err != nil || digest != cp.Digest {
-			return pnl.Projection{}, problem("UNAVAILABLE", "CHECKPOINT_CHECKSUM", "", "")
+			return pnl.Projection{}, errorx.New("UNAVAILABLE", "CHECKPOINT_CHECKSUM", "", "")
 		}
 		if cp.SchemaVersion != pnl.CheckpointSchema || cp.ProjectionSchema != 2 {
-			return pnl.Projection{}, problem("UNAVAILABLE", "UNSUPPORTED_CHECKPOINT_SCHEMA", "", "")
+			return pnl.Projection{}, errorx.New("UNAVAILABLE", "UNSUPPORTED_CHECKPOINT_SCHEMA", "", "")
 		}
 		cp.Source = &pnl.CheckpointSource{Version: version, BaseVersion: version, Format: pnl.AppendCoverageFormat}
 		cp.InputDigest = p.InputRoot
@@ -98,6 +101,10 @@ func BindProjection(p pnl.Projection, version uint64, events []EventRecord, pric
 	}
 	return p, nil
 }
+
+// incrementalChange 尝试从可信检查点续算本批追加。
+// 它只接受可证明安全的追加；任何越界、乱序或状态不可信都会返回
+// FallbackReason（或 TailPlan），由仓储在原事务内改走历史尾部/完整回放。
 func (s *PortfolioDomain) incrementalChange(ctx context.Context, snap AppendSnapshot, now time.Time, events []EventRecord, prices []PriceRecord) (Change, error) {
 	if err := ctx.Err(); err != nil {
 		return Change{}, err
@@ -115,6 +122,8 @@ func (s *PortfolioDomain) incrementalChange(ctx context.Context, snap AppendSnap
 		return Change{}, err
 	}
 	c := Change{Events: ev, Prices: pr, Duplicates: ed + pd, TargetVersion: snap.Account.DataVersion, RulesVersion: s.rulesVersion}
+	// 纯重复批次不推进版本；但发布尚未初始化时仍要上报原因，
+	// 让仓储用完整回放建立首个发布头，而不是永久停留在不可增量状态。
 	if len(ev)+len(pr) == 0 {
 		if snap.FallbackReason == "PUBLICATION_NOT_INITIALIZED" {
 			c.FallbackReason = snap.FallbackReason
@@ -125,11 +134,14 @@ func (s *PortfolioDomain) incrementalChange(ctx context.Context, snap AppendSnap
 		c.FallbackReason = snap.FallbackReason
 		return c, nil
 	}
+	// 没有可信检查点就无法证明续算起点；交给完整回放而不是猜一个边界。
 	if snap.Checkpoint == nil {
 		c.FallbackReason = "NO_TRUSTED_CHECKPOINT"
 		return c, nil
 	}
 	cp := *snap.Checkpoint
+	// 普通追加不能修改已消费历史、插入 OPENING 或打乱事件顺序。
+	// 一旦越界，先规划可信的历史重算起点；无法证明安全时交回完整回放。
 	if !snap.Recompute {
 		for _, e := range ev {
 			v := e.Event
@@ -148,7 +160,7 @@ func (s *PortfolioDomain) incrementalChange(ctx context.Context, snap AppendSnap
 				latest[p.Price.Asset] = p.Price.ObservedAt
 			}
 		}
-		// Multiple observations in the same batch may arrive in any physical order.
+		// 同一批次的多条价格观测可以按任意物理顺序到达。
 		for _, p := range pr {
 			v := p.Price
 			if v.Revision != 1 || v.Voided || !v.ObservedAt.After(cp.AsOf) || !v.ObservedAt.After(latest[v.Asset]) {
@@ -159,15 +171,17 @@ func (s *PortfolioDomain) incrementalChange(ctx context.Context, snap AppendSnap
 		}
 
 	}
+	// 追加前同时检查记录上限和版本上限，避免提交后才在持久层失败。
 	if snap.EventRecords > s.limits.EventRecordsPerAccount-len(ev) {
-		return Change{}, problem("LIMIT_EXCEEDED", "EVENT_RECORDS", "events", "")
+		return Change{}, errorx.New("LIMIT_EXCEEDED", "EVENT_RECORDS", "events", "")
 	}
 	if snap.PriceRecords > s.limits.PriceRecordsPerAccount-len(pr) {
-		return Change{}, problem("LIMIT_EXCEEDED", "PRICE_RECORDS", "prices", "")
+		return Change{}, errorx.New("LIMIT_EXCEEDED", "PRICE_RECORDS", "prices", "")
 	}
 	if c.TargetVersion == ^uint64(0) {
-		return Change{}, problem("LIMIT_EXCEEDED", "DATA_VERSION", "data_version", "")
+		return Change{}, errorx.New("LIMIT_EXCEEDED", "DATA_VERSION", "data_version", "")
 	}
+	// 本批新增记录与目标版本绑定；版本只在确有新增时前进一步。
 	c.TargetVersion++
 	for i := range c.Events {
 		c.Events[i].DataVersion = c.TargetVersion
@@ -180,6 +194,8 @@ func (s *PortfolioDomain) incrementalChange(ctx context.Context, snap AppendSnap
 	input := Snapshot{Account: snap.Account, Events: snap.Events, Prices: snap.Prices}
 	allEvents, allPrices := rawInput(input, c.Events, c.Prices)
 	if snap.Recompute {
+		// 历史尾部重算时，把本批修订覆盖到检查点之后的范围内；
+		// 检查点之前的已发布前缀保持原样，不重新拼接另一份快照。
 		allEvents, allPrices, err = overlayTail(snap, c.Events, c.Prices)
 		if err != nil {
 			return Change{}, err
@@ -189,7 +205,10 @@ func (s *PortfolioDomain) incrementalChange(ctx context.Context, snap AppendSnap
 	if snap.AcceptedAt.After(calculationAt) {
 		calculationAt = snap.AcceptedAt
 	}
+	// 新发布根把旧来源根、本批新增记录和目标版本串联起来；规则摘要与输入身份分别校验。
 	root := sourceDigest(snap.InputRoot, c.TargetVersion, c.Events, c.Prices)
+	// 引擎从检查点接续计算密集投影；检查点本身不合法时退化为完整回放，
+	// 其余错误（行数、算术等）直接失败，不能静默产出不完整结果。
 	c.Projection, err = s.engine.AppendProjection(pnl.AppendInput{Checkpoint: cp, Events: allEvents, Prices: allPrices, Now: calculationAt, MaxRows: s.limits.ProjectionRowsPerAccount, InputDigest: root, Version: c.TargetVersion, PublishedVersion: snap.Account.DataVersion, EventRecords: snap.EventRecords + len(ev), PriceRecords: snap.PriceRecords + len(pr)})
 	if err != nil {
 		if core, ok := err.(*pnl.Error); ok && core.Reason == "INVALID_CHECKPOINT" {
@@ -203,8 +222,8 @@ func (s *PortfolioDomain) incrementalChange(ctx context.Context, snap AppendSnap
 	return c, ctx.Err()
 }
 
-// InputCoverageAudit reconstructs a publication epoch from immutable record
-// versions. It is explicit full-audit work, never part of the ordinary append.
+// InputCoverageAudit 根据不可变记录的发布版本重建输入来源链。
+// 这是显式全量审计，不进入普通追加的常规计算路径。
 type InputCoverage struct {
 	Digest         string
 	Events, Prices int
@@ -215,6 +234,8 @@ func InputCoverageAudit(snap Snapshot, base uint64) map[uint64]InputCoverage {
 	if base == 0 || base > snap.Account.DataVersion {
 		return result
 	}
+	// 以 base 为起点，把之后的输入按 data_version 分组重建来源链；
+	// 版本必须连续，遇到断档即停止，不猜测缺失批次。
 	initialEvents := []EventRecord{}
 	initialPrices := []PriceRecord{}
 	eventGroups := map[uint64][]EventRecord{}

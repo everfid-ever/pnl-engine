@@ -1,31 +1,41 @@
 package pnl
 
-// valueTrade values each dependency at the event timestamp. Base market marks
-// are diagnostics; they cannot substitute for a missing quote or fee price.
+import "time"
+
+// valueTrade 按事件发生时刻分别估值所需币种。
+// 基础币市场值仅作诊断，不能替代缺失的计价币或费用币价格。
 func (e *Engine) valueTrade(t Trade, event Event, book priceBook) (valuedTrade, error) {
 	s := e.rules.Symbols[t.Symbol]
 	v := valuedTrade{at: event.OccurredAt, trade: t, asset: s.Base, issues: []Issue{}}
 	m := new(arithmetic)
-	quote, _, status := book.lookup(s.Quote, event.OccurredAt, e.age(false))
+	// 成交估值使用实时价格年龄阈值。
+	intradayAge := time.Duration(e.rules.PriceMaxAgeSeconds) * time.Second
+	// 先将原始计价币成交额换算为 USDT；USDT 自身由价格簿恒定返回 1。
+	// 计价币缺价会影响成交价值，因此整批拒绝，不能用基础币诊断价替代。
+	quote, _, status := book.lookup(s.Quote, event.OccurredAt, intradayAge)
 	if status != "COMPLETE" {
 		return valuedTrade{}, invalid("MISSING_HISTORICAL_PRICE", event.ID, s.Quote)
 	}
 	v.quoteValue = m.mul(t.QuoteAmount, *quote)
 	if t.FeeAmount.Sign() != 0 {
 		feePrice := quote
+		// 计价币费用直接用其换算价；基础币费用用申报成交价乘计价币换算价。
+		// 第三币费用单独查事件时刻行情；零费用无需额外价格依赖。
 		if t.FeeAsset == s.Base {
-			feePrice = amount(m.mul(t.Price, *quote))
+			baseFeePrice := m.mul(t.Price, *quote)
+			feePrice = &baseFeePrice
 		} else if t.FeeAsset != s.Quote {
-			feePrice, _, status = book.lookup(t.FeeAsset, event.OccurredAt, e.age(false))
+			feePrice, _, status = book.lookup(t.FeeAsset, event.OccurredAt, intradayAge)
 			if status != "COMPLETE" {
 				return valuedTrade{}, invalid("MISSING_HISTORICAL_PRICE", event.ID, t.FeeAsset)
 			}
 		}
 		v.feeValue = m.mul(t.FeeAmount, *feePrice)
 	}
-	base, _, status := book.lookup(s.Base, event.OccurredAt, e.age(false))
+	base, _, status := book.lookup(s.Base, event.OccurredAt, intradayAge)
 	if status == "COMPLETE" {
-		v.baseValue = amount(m.mul(t.Quantity, *base))
+		baseMarketValue := m.mul(t.Quantity, *base)
+		v.baseValue = &baseMarketValue
 	} else {
 		v.issues = append(v.issues, Issue{s.Base, event.OccurredAt, status})
 	}

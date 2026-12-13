@@ -5,15 +5,12 @@ import (
 	"time"
 )
 
-func newMarketValues() *BaseMarketValues {
-	return &BaseMarketValues{BuyValue: amount(Decimal{}), SellValue: amount(Decimal{}), Issues: []Issue{}}
-}
 func sumMarketValues(m *arithmetic, target **BaseMarketValues, source *BaseMarketValues) {
 	if source == nil {
 		return
 	}
 	if *target == nil {
-		*target = newMarketValues()
+		*target = &BaseMarketValues{BuyValue: new(Decimal), SellValue: new(Decimal), Issues: []Issue{}}
 	}
 	d := *target
 	d.BuyValue = m.nullableSum(d.BuyValue, source.BuyValue)
@@ -21,15 +18,35 @@ func sumMarketValues(m *arithmetic, target **BaseMarketValues, source *BaseMarke
 	d.Issues = mergeIssues(d.Issues, source.Issues)
 }
 
+// tradePNL 计算区间交易统计：先把期初持仓和区间内充提按固定权重分配到币对桶，
+// 再并入实际成交，最后逐桶计算均价、配对、已实现/未实现盈亏。
+// 分配先于筛选，查询条件不会改变每个桶拿到的数量。
 func (e *Engine) tradePNL(h history, book priceBook, start Valuation, from, to time.Time) ([]TradePNL, TradeTotals, error) {
 	m := new(arithmetic)
+	// 交易统计按日终价格口径估值。
+	dailyAge := time.Duration(e.rules.DailyPriceMaxAgeSeconds) * time.Second
+	// 每个币对一个独立统计桶；币对顺序固定用于确定性输出。
 	buckets := make(map[string]*TradePNL, len(e.rules.Symbols))
 	symbols := make([]string, 0, len(e.rules.Symbols))
 	for symbol, s := range e.rules.Symbols {
 		symbols = append(symbols, symbol)
-		buckets[symbol] = &TradePNL{Asset: s.Base, Symbol: symbol, BuyValue: amount(Decimal{}), Fees: make(map[string]Decimal), Issues: []Issue{}, RawQuote: &RawQuote{Asset: s.Quote}, BaseMarketValues: newMarketValues()}
+		buckets[symbol] = &TradePNL{
+			Asset:    s.Base,
+			Symbol:   symbol,
+			BuyValue: new(Decimal),
+			Fees:     make(map[string]Decimal),
+			Issues:   []Issue{},
+			RawQuote: &RawQuote{Asset: s.Quote},
+			BaseMarketValues: &BaseMarketValues{
+				BuyValue:  new(Decimal),
+				SellValue: new(Decimal),
+				Issues:    []Issue{},
+			},
+		}
 	}
 	sort.Strings(symbols)
+	// 查询期初的真实持仓按边界市值分给全部币对；必须先分配，再在领域查询中筛选。
+	// 期初分配只用于本次交易统计，不改变真实资产数量。
 	for _, p := range start.Items {
 		parts, err := e.allocate(p.Asset, p.Quantity, p.Value)
 		if err != nil {
@@ -48,11 +65,14 @@ func (e *Engine) tradePNL(h history, book priceBook, start Valuation, from, to t
 			}
 		}
 	}
+	// 周期内的 OPENING/转入计入统计买入，转出计入统计卖出。
+	// 这里使用申报成本或重置估值；资产收益视图使用的外部流市值另行累计。
 	for _, f := range h.flows {
 		if f.at.Before(from) || !f.at.Before(to) {
 			continue
 		}
-		parts, err := e.allocate(f.asset, f.quantity, amount(f.statistic))
+		flowValue := f.statistic
+		parts, err := e.allocate(f.asset, f.quantity, &flowValue)
 		if err != nil {
 			return nil, TradeTotals{}, err
 		}
@@ -71,6 +91,7 @@ func (e *Engine) tradePNL(h history, book priceBook, start Valuation, from, to t
 			}
 		}
 	}
+	// 实际成交只进入所属币对；原币成交额、USDT 换算值和基础币估值诊断分别保存。
 	for _, v := range h.trades {
 		if v.at.Before(from) || !v.at.Before(to) {
 			continue
@@ -79,7 +100,8 @@ func (e *Engine) tradePNL(h history, book priceBook, start Valuation, from, to t
 		row := buckets[t.Symbol]
 		if t.Side == "BUY" {
 			row.BuyQuantity = m.add(row.BuyQuantity, t.Quantity)
-			row.BuyValue = m.nullableSum(row.BuyValue, amount(v.quoteValue))
+			buyValue := v.quoteValue
+			row.BuyValue = m.nullableSum(row.BuyValue, &buyValue)
 			row.RawQuote.BuyAmount = m.add(row.RawQuote.BuyAmount, t.QuoteAmount)
 			row.BaseMarketValues.BuyValue = m.nullableSum(row.BaseMarketValues.BuyValue, v.baseValue)
 		} else {
@@ -98,10 +120,12 @@ func (e *Engine) tradePNL(h history, book priceBook, start Valuation, from, to t
 	rows := []TradePNL{}
 	for _, symbol := range symbols {
 		row := buckets[symbol]
+		// 没有买卖也没有任何费用的币对不输出，避免空行进入汇总。
 		if row.BuyQuantity.Sign() == 0 && row.SellQuantity.Sign() == 0 && row.FeeValue.Sign() == 0 {
 			continue
 		}
-		finishTrade(m, row, book, to, e.age(true))
+		// 桶内配对并计算均价/盈亏；不能借用其他币对的成本重新配对。
+		finishTrade(m, row, book, to, dailyAge)
 		rows = append(rows, *row)
 	}
 	if m.err != nil {
@@ -109,13 +133,13 @@ func (e *Engine) tradePNL(h history, book priceBook, start Valuation, from, to t
 	}
 	totals, _, err := SummarizeTrades(rows)
 	if totals.BaseMarketValues == nil {
-		totals.BaseMarketValues = newMarketValues()
+		totals.BaseMarketValues = &BaseMarketValues{BuyValue: new(Decimal), SellValue: new(Decimal), Issues: []Issue{}}
 	}
 	return rows, totals, err
 }
 
-// AggregateTradesByAsset sums already computed symbol PNL. Averages here are
-// display statistics; they never re-match quantities across symbol buckets.
+// AggregateTradesByAsset 汇总各币对已经算好的盈亏。
+// 汇总均价仅用于展示，不能跨币对重新配对买卖数量。
 func AggregateTradesByAsset(rows []TradePNL) ([]TradePNL, error) {
 	groups := make(map[string][]TradePNL)
 	for _, row := range rows {
@@ -135,7 +159,9 @@ func AggregateTradesByAsset(rows []TradePNL) ([]TradePNL, error) {
 			return nil, err
 		}
 		row := TradePNL{Asset: asset, BuyValue: totals.BuyValue, SellValue: totals.SellValue, Fees: map[string]Decimal{}, FeeValue: totals.FeeValue, PTFeeValue: totals.PTFeeValue, ClosingPNL: totals.ClosingPNL, UnrealizedPNL: totals.UnrealizedPNL, TotalPNL: totals.TotalPNL, ROI: totals.ROI, BaseMarketValues: totals.BaseMarketValues, Issues: issues, LastPrice: parts[0].LastPrice}
-		remaining := amount(Decimal{})
+		// 摊薄成本只在组内把已配对卖出的收入从总买入额中扣除，
+		// 再用剩余统计持有量求单位成本；任一子行缺买入估值则整组保持未知。
+		remaining := new(Decimal)
 		for _, p := range parts {
 			row.BuyQuantity = m.add(row.BuyQuantity, p.BuyQuantity)
 			row.SellQuantity = m.add(row.SellQuantity, p.SellQuantity)
@@ -154,17 +180,21 @@ func AggregateTradesByAsset(rows []TradePNL) ([]TradePNL, error) {
 					}
 					sold = m.mul(p.Matched, *p.AverageSell)
 				}
-				remaining = m.nullableSum(remaining, amount(m.sub(*p.BuyValue, sold)))
+				remainingValue := m.sub(*p.BuyValue, sold)
+				remaining = m.nullableSum(remaining, &remainingValue)
 			}
 		}
 		if row.BuyQuantity.Sign() > 0 && row.BuyValue != nil {
-			row.AverageBuy = amount(m.quo(*row.BuyValue, row.BuyQuantity))
+			averageBuy := m.quo(*row.BuyValue, row.BuyQuantity)
+			row.AverageBuy = &averageBuy
 		}
 		if row.SellQuantity.Sign() > 0 {
-			row.AverageSell = amount(m.quo(row.SellValue, row.SellQuantity))
+			averageSell := m.quo(row.SellValue, row.SellQuantity)
+			row.AverageSell = &averageSell
 		}
 		if row.Holding.Sign() > 0 && remaining != nil {
-			row.DilutedCost = amount(m.quo(*remaining, row.Holding))
+			dilutedCost := m.quo(*remaining, row.Holding)
+			row.DilutedCost = &dilutedCost
 		}
 		result = append(result, row)
 	}

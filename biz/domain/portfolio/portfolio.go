@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
+
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
 )
 
@@ -22,11 +23,11 @@ type Limits struct {
 
 func DefaultLimits() Limits { return Limits{100, 500, 1000, 10000, 100000, 100000} }
 
-// Error carries business classification, never an HTTP status or driver message.
+// 领域错误只携带业务分类，不包含 HTTP 状态或数据库驱动消息。
 type Error = errorx.Error
 
-func problem(code, reason, field, id string) error { return errorx.New(code, reason, field, id) }
-
+// classify 把仓储/计算内核错误归并为稳定的领域错误码。
+// 已经带业务分类的错误原样返回，上下文取消也保留，其余统一映射为内部或可用性错误。
 func classify(err error) error {
 	if err == nil {
 		return nil
@@ -97,18 +98,20 @@ var accountSyntax = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 
 func checkAccount(id string) error {
 	if !accountSyntax.MatchString(id) {
-		return problem("INVALID_REQUEST", "INVALID_ACCOUNT_ID", "account_id", "")
+		return errorx.New("INVALID_REQUEST", "INVALID_ACCOUNT_ID", "account_id", "")
 	}
 	return nil
 }
 func (s *PortfolioDomain) clock() (time.Time, error) {
 	t := s.now().UTC().Truncate(time.Microsecond)
 	if t.Year() < 1000 || t.Year() > 9999 {
-		return time.Time{}, problem("UNAVAILABLE", "INVALID_CLOCK", "", "")
+		return time.Time{}, errorx.New("UNAVAILABLE", "INVALID_CLOCK", "", "")
 	}
 	return t, nil
 }
 
+// CreateAccount 幂等创建账户：仓储原子处理同 ID 重试和全局数量上限，
+// 领域层只校验标识/名称并确认新快照已达到可查询状态。
 func (s *PortfolioDomain) CreateAccount(ctx context.Context, id, name string) (Account, bool, error) {
 	if err := ctx.Err(); err != nil {
 		return Account{}, false, err
@@ -118,7 +121,7 @@ func (s *PortfolioDomain) CreateAccount(ctx context.Context, id, name string) (A
 	}
 	name = strings.TrimSpace(name)
 	if !utf8.ValidString(name) || utf8.RuneCountInString(name) < 1 || utf8.RuneCountInString(name) > 128 {
-		return Account{}, false, problem("INVALID_REQUEST", "INVALID_ACCOUNT_NAME", "name", "")
+		return Account{}, false, errorx.New("INVALID_REQUEST", "INVALID_ACCOUNT_NAME", "name", "")
 	}
 	now, err := s.clock()
 	if err != nil {
@@ -147,39 +150,44 @@ func (s *PortfolioDomain) ListAccounts(ctx context.Context) ([]Account, error) {
 }
 func (s *PortfolioDomain) readyAccount(account Account, id string) error {
 	if account.ID != id {
-		return problem("INTERNAL_ERROR", "INVALID_SNAPSHOT", "account_id", "")
+		return errorx.New("INTERNAL_ERROR", "INVALID_SNAPSHOT", "account_id", "")
 	}
 	if account.DataVersion != account.ProjectedVersion || account.RulesVersion != s.rulesVersion || account.RulesDigest != s.rulesDigest {
-		return problem("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
+		return errorx.New("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
 	}
 	return nil
 }
+
+// ready 校验账户是否可安全查询：投影版本必须追平数据版本，
+// 规则身份必须与当前进程一致；稀疏投影还要求每个已配置资产都有初始边界状态。
 func (s *PortfolioDomain) ready(snapshot Snapshot, id string) error {
 	if err := s.readyAccount(snapshot.Account, id); err != nil {
 		return err
 	}
 	if snapshot.Projection.From != nil {
 		if snapshot.Projection.SchemaVersion != 2 {
-			return problem("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
+			return errorx.New("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
 		}
 		if snapshot.Sparse {
 			initial := map[string]bool{}
 			for _, v := range snapshot.AssetStates {
 				if _, ok := s.rules.Assets[v.Asset]; !ok {
-					return problem("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
+					return errorx.New("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
 				}
 				if v.State.AsOf.Equal(*snapshot.Projection.From) {
 					initial[v.Asset] = true
 				}
 			}
 			if len(initial) != len(s.rules.Assets) {
-				return problem("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
+				return errorx.New("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
 			}
 		}
 
 	}
 	return nil
 }
+
+// snapshot 是所有读取路径的统一入口；仓储负责一致性读取，这里补业务就绪校验。
 func (s *PortfolioDomain) snapshot(ctx context.Context, id string) (Snapshot, error) {
 	if err := checkAccount(id); err != nil {
 		return Snapshot{}, err
@@ -193,6 +201,9 @@ func (s *PortfolioDomain) snapshot(ctx context.Context, id string) (Snapshot, er
 	}
 	return snap, nil
 }
+
+// rawInput 把已存记录和本批新增记录摊平成纯计算输入；
+// 它只读取内容，不改变记录顺序或身份。
 func rawInput(snapshot Snapshot, events []EventRecord, prices []PriceRecord) ([]pnl.Event, []pnl.Price) {
 	ev := make([]pnl.Event, 0, len(snapshot.Events)+len(events))
 	for _, r := range snapshot.Events {

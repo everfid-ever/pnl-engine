@@ -7,15 +7,19 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
+	"github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql/internal/ledger"
+	"github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql/internal/rowcodec"
 )
 
 var _ portfolio.IAppendRepository = (*Store)(nil)
 
+// UpdateAppend 在同一 RR 事务内完成增量发布。执行策略依次降级：
+// append（检查点续算）→ tail_replay（历史尾部重算）→ full_replay（完整回放）；
+// 纯重复输入进入 duplicate，只做完整性审计，不写入也不推进版本。
 func (s *Store) UpdateAppend(ctx context.Context, id string, events []portfolio.EventRecord, prices []portfolio.PriceRecord, fn func(portfolio.AppendSnapshot) (portfolio.Change, error), full func(portfolio.Snapshot) (portfolio.Change, error)) (_ portfolio.WriteResult, err error) {
 	if err = s.Check(ctx); err != nil {
 		return portfolio.WriteResult{}, err
@@ -26,19 +30,24 @@ func (s *Store) UpdateAppend(ctx context.Context, id string, events []portfolio.
 		return portfolio.WriteResult{}, err
 	}
 	defer tx.Rollback()
+	// 先锁账户发布头，再按同一事务读取范围数据，避免候选计算与并发版本混用。
 	snap, m, err := loadHeader(ctx, tx, id, true)
 	if err != nil {
 		return portfolio.WriteResult{}, err
 	}
 	stats := &portfolio.ExecutionStats{Mode: "append"}
+	// 读取本批命中的身份、可信检查点和受影响范围；读取过程已校验输入摘要与检查点链。
 	partial, err := loadAppendSnapshot(ctx, tx, snap, m, events, prices, stats)
 	if err != nil {
 		return portfolio.WriteResult{}, err
 	}
+	// 领域回调只做内存计算，通过 FallbackReason/TailPlan 指示下一步策略。
 	c, err := fn(partial)
 	if err != nil {
 		return portfolio.WriteResult{}, err
 	}
+	// 若无法直接追加，但领域给出了安全的历史起点，则重读该尾段后再算一次；
+	// 读不到安全点或仍无法追加时，下面会退回完整回放。
 	if c.TailPlan != nil && partial.FallbackReason == "" {
 		plan := *c.TailPlan
 		historical, reason, readErr := loadHistoricalTail(ctx, tx, snap, m, partial, plan, stats)
@@ -61,6 +70,7 @@ func (s *Store) UpdateAppend(ctx context.Context, id string, events []portfolio.
 			c.FallbackReason = reason
 		}
 	}
+	// 可信条件不足时，在原事务和账户锁内完整读取并回放；不拼接另一快照的历史。
 	if c.FallbackReason != "" {
 		stats.Mode, stats.FallbackReason = "full_replay", c.FallbackReason
 		snap, err = loadSnapshot(ctx, tx, id, false, true)
@@ -79,9 +89,11 @@ func (s *Store) UpdateAppend(ctx context.Context, id string, events []portfolio.
 	}
 	added := len(c.Events) + len(c.Prices)
 	if added == 0 {
+		// 纯重复输入只能返回当前版本；不能借重试修复投影或切换规则。
 		if c.ReplaceProjection || c.TargetVersion != snap.Account.DataVersion || c.RulesVersion != snap.Account.RulesVersion || c.Duplicates < 0 {
-			return portfolio.WriteResult{}, corrupt("append no-op")
+			return portfolio.WriteResult{}, rowcodec.Corrupt("append no-op")
 		}
+		// 纯重复也校验已存内容，但不写结果、不修复坏状态、不推进发布版本。
 		if stats.Mode == "append" {
 			audit, err := loadSnapshot(ctx, tx, id, false, true)
 			if err != nil {
@@ -93,22 +105,28 @@ func (s *Store) UpdateAppend(ctx context.Context, id string, events []portfolio.
 		}
 		stats.Mode = "duplicate"
 	} else {
+		// 新增输入必须恰好推进一个版本，且投影规则摘要与账户发布头一致；
+		// 任何一项不符都说明领域结果与持久化状态不一致。
 		if c.TargetVersion != snap.Account.DataVersion+1 || !c.ReplaceProjection || c.RulesVersion != snap.Account.RulesVersion || c.Projection.RulesDigest != snap.Account.RulesDigest {
-			return portfolio.WriteResult{}, corrupt("append publication version")
+			return portfolio.WriteResult{}, rowcodec.Corrupt("append publication version")
 		}
 		for _, v := range c.Events {
 			if v.DataVersion != c.TargetVersion {
-				return portfolio.WriteResult{}, corrupt("append event version")
+				return portfolio.WriteResult{}, rowcodec.Corrupt("append event version")
 			}
 		}
 		for _, v := range c.Prices {
 			if v.DataVersion != c.TargetVersion {
-				return portfolio.WriteResult{}, corrupt("append price version")
+				return portfolio.WriteResult{}, rowcodec.Corrupt("append price version")
 			}
 		}
-		if err = appendInputs(ctx, tx, id, c); err != nil {
+		// 本批输入、受影响结果、检查点链和账户发布头共用一次提交。
+		// 其中任意一步失败，事务回滚，不能只发布成功的一部分。
+		if err = ledger.Append(ctx, tx, id, c.Events, c.Prices); err != nil {
 			return portfolio.WriteResult{}, err
 		}
+		// 增量/尾部模式只替换检查点之后的受影响行并复用前缀；
+		// 完整回放模式整体替换投影和检查点链。
 		if stats.Mode == "append" || stats.Mode == "tail_replay" {
 			err = writeAppendProjection(ctx, tx, snap, m, partial, c, stats)
 			stats.AppliedEvents = effectiveEventCount(partial.Events, c.Events)
@@ -133,11 +151,14 @@ func (s *Store) UpdateAppend(ctx context.Context, id string, events []portfolio.
 	if err = ctx.Err(); err != nil {
 		return portfolio.WriteResult{}, err
 	}
+	// 只有 COMMIT 返回成功才报告本次写入成功；响应丢失时由相同输入重试确认幂等结果。
 	if err = tx.Commit(); err != nil {
 		return portfolio.WriteResult{}, err
 	}
 	return portfolio.WriteResult{Added: added, Duplicates: c.Duplicates, DataVersion: c.TargetVersion, RulesVersion: c.RulesVersion, Execution: stats}, nil
 }
+
+// effectiveEventCount 统计最新修订中未被 VOID 的事件数量，仅用于执行统计。
 func effectiveEventCount(before, after []portfolio.EventRecord) int {
 	latest := map[string]portfolio.EventRecord{}
 	for _, group := range [][]portfolio.EventRecord{before, after} {
@@ -155,33 +176,15 @@ func effectiveEventCount(before, after []portfolio.EventRecord) int {
 	}
 	return count
 }
+
+// loadAppendSnapshot 组装增量计算所需的受限快照：本批命中的身份、
+// 可信检查点、最后事件以及检查点之后的范围内输入。
+// 发布头未初始化或任一校验失败时返回 FallbackReason，而不是强行续算。
 func loadAppendSnapshot(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, m manifest, events []portfolio.EventRecord, prices []portfolio.PriceRecord, stats *portfolio.ExecutionStats) (portfolio.AppendSnapshot, error) {
 	p := portfolio.AppendSnapshot{Account: snap.Account, Projection: snap.Projection, EventRecords: m.events, PriceRecords: m.prices}
-	known := portfolio.Snapshot{Account: snap.Account}
-	if len(events) > 0 {
-		terms := []string{}
-		args := []any{snap.Account.ID}
-		for _, v := range events {
-			terms = append(terms, "(e.event_id=? AND (e.revision=? OR e.revision=(SELECT MAX(z.revision) FROM events z WHERE z.account_id=e.account_id AND z.event_id=e.event_id)))")
-			args = append(args, v.Event.ID, v.Event.Revision)
-		}
-		if err := queryEvents(ctx, tx, &known, "SELECT "+eventColumns+" FROM events e WHERE e.account_id=? AND ("+strings.Join(terms, " OR ")+") ORDER BY e.event_id,e.revision", args...); err != nil {
-			return p, err
-		}
-	}
-	if len(prices) > 0 {
-		terms := []string{}
-		args := []any{snap.Account.ID}
-		for _, v := range prices {
-			terms = append(terms, "(p.asset=? AND p.observed_at=? AND (p.revision=? OR p.revision=(SELECT MAX(z.revision) FROM prices z WHERE z.account_id=p.account_id AND z.asset=p.asset AND z.observed_at=p.observed_at)))")
-			args = append(args, v.Price.Asset, v.Price.ObservedAt, v.Price.Revision)
-		}
-		if err := queryPrices(ctx, tx, &known, "SELECT "+priceColumns+" FROM prices p WHERE p.account_id=? AND ("+strings.Join(terms, " OR ")+") ORDER BY p.asset,p.observed_at,p.revision", args...); err != nil {
-			return p, err
-		}
-	}
-	if !portfolio.VerifyInputHashes(known) {
-		return p, corrupt("append identity hash")
+	known, err := ledger.LoadIdentities(ctx, tx, snap.Account, events, prices)
+	if err != nil {
+		return p, err
 	}
 	p.KnownEvents, p.KnownPrices = known.Events, known.Prices
 	stats.EventIdentityRows = len(known.Events)
@@ -191,7 +194,7 @@ func loadAppendSnapshot(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot
 		return p, nil
 	}
 	if !bytes.Equal(publicationHash(snap.Account, m), m.hash) {
-		return p, corrupt("publication checksum")
+		return p, rowcodec.Corrupt("publication checksum")
 	}
 	p.InputRoot, p.AcceptedAt = hex.EncodeToString(m.inputRoot), m.accepted.Time
 	cp, reason, err := loadAppendHead(ctx, tx, snap, m, stats)
@@ -203,26 +206,29 @@ func loadAppendSnapshot(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot
 	if reason != "" {
 		return p, nil
 	}
-	var last pnl.EventCursor
-	err = tx.QueryRowContext(ctx, `SELECT event_id,revision,occurred_at,event_order FROM events FORCE INDEX (idx_event_boundary) WHERE account_id=? AND occurred_at IS NOT NULL ORDER BY occurred_at DESC,event_order DESC LIMIT 1`, snap.Account.ID).Scan(&last.ID, &last.Revision, &last.At, &last.Sequence)
-	if err == nil {
-		p.LastEvent = &last
-		stats.EventIdentityRows++
-	} else if !errors.Is(err, sql.ErrNoRows) {
+	last, err := ledger.LastEvent(ctx, tx, snap.Account.ID)
+	if err != nil {
 		return p, err
 	}
+	if last != nil {
+		p.LastEvent = last
+		stats.EventIdentityRows++
+	}
 	tail := portfolio.Snapshot{Account: snap.Account}
-	if err = loadEffectiveRange(ctx, tx, &tail, cp.AsOf); err != nil {
+	if err = ledger.LoadEffectiveRange(ctx, tx, &tail, cp.AsOf); err != nil {
 		return p, err
 	}
 	if !portfolio.VerifyInputHashes(tail) {
-		return p, corrupt("append range input hash")
+		return p, rowcodec.Corrupt("append range input hash")
 	}
 	p.Events, p.Prices = tail.Events, tail.Prices
 	stats.EventRows = len(tail.Events)
 	stats.PriceRows = len(tail.Prices)
 	return p, nil
 }
+
+// loadAppendHead 读取发布头指向的最新检查点，并验证其摘要、来源身份、
+// 输入覆盖计数和前序链。返回空 reason 才表示该检查点可用于续算。
 func loadAppendHead(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, m manifest, stats *portfolio.ExecutionStats) (*pnl.Checkpoint, string, error) {
 	if !m.from.Valid || !m.through.Valid || m.checkpoints == 0 {
 		return nil, "NO_CHECKPOINT", nil
@@ -244,7 +250,7 @@ func loadAppendHead(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, m 
 	}
 	stats.CheckpointRows++
 	cp := pnl.Checkpoint{}
-	if size > pnl.MaxCheckpointBytes*2 || decode(state, &cp) != nil {
+	if size > pnl.MaxCheckpointBytes*2 || rowcodec.Decode(state, &cp) != nil {
 		return nil, "CHECKPOINT_JSON", nil
 	}
 	want, n, err := pnl.CheckpointDigest(cp)
@@ -276,14 +282,14 @@ func loadAppendHead(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, m 
 	return &cp, "", nil
 }
 
-// marshalCheckpoint checks metadata only; financial validation belongs to Engine.
+// marshalCheckpoint 只校验状态元数据，金融语义由 Engine 校验。
 func marshalCheckpoint(cp pnl.Checkpoint) ([]byte, int, error) {
 	digest, size, err := pnl.CheckpointDigest(cp)
 	if err != nil {
 		return nil, 0, err
 	}
 	if digest != cp.Digest || size > pnl.MaxCheckpointBytes {
-		return nil, 0, corrupt("checkpoint size/checksum")
+		return nil, 0, rowcodec.Corrupt("checkpoint size/checksum")
 	}
 	b, err := json.Marshal(cp)
 	return b, size, err

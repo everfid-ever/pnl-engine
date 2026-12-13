@@ -3,7 +3,6 @@ package pnl
 import (
 	"fmt"
 	"regexp"
-	"sort"
 	"time"
 )
 
@@ -19,7 +18,7 @@ type SymbolRules struct {
 
 const FixedWeightV1 = "FIXED_WEIGHT_V1"
 
-// TradeAllocation is a versioned statistical policy, not a wallet balance split.
+// TradeAllocation 是带版本的统计归因策略，不改变真实资产余额。
 type TradeAllocation struct {
 	Policy        string                      `json:"policy"`
 	WeightsByBase map[string]map[string]int64 `json:"weights_by_base"`
@@ -40,39 +39,16 @@ func DefaultRules() Rules {
 		PriceMaxAgeSeconds: 300, DailyPriceMaxAgeSeconds: 900, TradeAllocation: &TradeAllocation{Policy: FixedWeightV1, WeightsByBase: map[string]map[string]int64{}}}
 }
 
-type Engine struct {
-	rules  Rules
-	assets []string
-}
-
 var assetSyntax = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,15}$`)
-var eventSyntax = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$`)
 
-// New validates and normalizes rules for the shared reference and persistence engine.
-func New(r Rules) (*Engine, error) {
-	normalized, err := NormalizedRules(r)
-	if err != nil {
-		return nil, err
-	}
-	return newEngine(normalized), nil
-}
-
-func newEngine(r Rules) *Engine {
-	e := &Engine{rules: CloneRules(r)}
-	for asset := range r.Assets {
-		e.assets = append(e.assets, asset)
-	}
-	sort.Strings(e.assets)
-	return e
-}
-
-// ValidateRules checks the current fixed-weight rule contract independently of I/O.
+// ValidateRules 只校验当前固定权重规则，不执行外部读写。
 func ValidateRules(r Rules) error {
 	if r.Version == "" || len(r.Version) > 64 || len(r.Assets) == 0 || len(r.Assets) > 100 ||
 		r.PriceMaxAgeSeconds <= 0 || r.DailyPriceMaxAgeSeconds <= 0 ||
 		r.PriceMaxAgeSeconds > (1<<63-1)/int64(time.Second) || r.DailyPriceMaxAgeSeconds > (1<<63-1)/int64(time.Second) {
 		return fmt.Errorf("invalid calculation rules")
 	}
+	// 资产名和数量精度必须有界；USDT 是估值单位，BTC 是基准资产，二者必须存在。
 	for name, a := range r.Assets {
 		if !assetSyntax.MatchString(name) || a.QuantityScale > 18 {
 			return fmt.Errorf("invalid asset %s", name)
@@ -84,6 +60,8 @@ func ValidateRules(r Rules) error {
 	if _, ok := r.Assets["BTC"]; !ok {
 		return fmt.Errorf("BTC must be configured for the benchmark")
 	}
+	// 币对名必须严格等于 Base-Quote，基础币不能是 USDT；同时按 base 分组，
+	// 稍后校验多币对权重。
 	groups := make(map[string]map[string]bool)
 	for name, symbol := range r.Symbols {
 		_, baseOK := r.Assets[symbol.Base]
@@ -96,6 +74,8 @@ func ValidateRules(r Rules) error {
 		}
 		groups[symbol.Base][name] = true
 	}
+	// 分配策略必须显式声明；旧版 zeng-pnl-v1 不允许原地加入分配字段，
+	// 必须使用新规则版本并显式重建派生数据。
 	if r.TradeAllocation == nil {
 		return fmt.Errorf("trade_allocation is required; use current rules and rebuild derived data")
 	}
@@ -107,6 +87,8 @@ func ValidateRules(r Rules) error {
 	if policy.Policy != FixedWeightV1 {
 		return fmt.Errorf("invalid allocation policy")
 	}
+	// 每个 base 的权重集合必须与该 base 的币对集合完全一致，
+	// 权重有界且至少一个为正，否则分配无法守恒。
 	for base, weights := range policy.WeightsByBase {
 		symbols, ok := groups[base]
 		if !ok || len(weights) != len(symbols) {
@@ -123,6 +105,7 @@ func ValidateRules(r Rules) error {
 			return fmt.Errorf("allocation weights must include a positive value for %s", base)
 		}
 	}
+	// 同一 base 有多个币对时必须显式配置权重；单币对在 NormalizedRules 中补 1。
 	for base, symbols := range groups {
 		if len(symbols) > 1 {
 			if _, ok := policy.WeightsByBase[base]; !ok {
@@ -133,7 +116,7 @@ func ValidateRules(r Rules) error {
 	return nil
 }
 
-// CloneRules transfers ownership of all mutable maps, including nested weights.
+// CloneRules 深拷贝全部可变映射，包括嵌套权重，避免配置别名修改影响计算。
 func CloneRules(r Rules) Rules {
 	c := r
 	c.Assets = make(map[string]AssetRules, len(r.Assets))
@@ -157,7 +140,8 @@ func CloneRules(r Rules) Rules {
 	return c
 }
 
-// NormalizedRules expands the unique-symbol default without mutating input.
+// NormalizedRules 为唯一币对补权重 1，使单币与多币走同一计算路径；
+// 返回深拷贝，不修改调用方传入的配置。
 func NormalizedRules(r Rules) (Rules, error) {
 	if err := ValidateRules(r); err != nil {
 		return Rules{}, err
@@ -170,16 +154,4 @@ func NormalizedRules(r Rules) (Rules, error) {
 	}
 
 	return c, nil
-}
-
-func validTime(t, now time.Time) bool {
-	_, offset := t.Zone()
-	return t.Year() >= 1000 && t.Year() <= 9999 && offset == 0 && t.Nanosecond()%1000 == 0 && !t.After(now)
-}
-func day(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
-func (e *Engine) age(daily bool) time.Duration {
-	if daily {
-		return time.Duration(e.rules.DailyPriceMaxAgeSeconds) * time.Second
-	}
-	return time.Duration(e.rules.PriceMaxAgeSeconds) * time.Second
 }

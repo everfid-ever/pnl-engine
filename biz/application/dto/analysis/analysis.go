@@ -2173,7 +2173,7 @@ func (p *Summary) String() string {
 
 }
 
-// Raw execution quote amounts only; opening/transfers are not invented quote trades.
+// 仅记录实际成交的原始计价币数量，期初和充提不虚构为计价币成交。
 type RawQuote struct {
 	Asset      string `thrift:"asset,1" json:"asset" form:"asset" query:"asset"`
 	BuyAmount  string `thrift:"buy_amount,2" json:"buy_amount" form:"buy_amount" query:"buy_amount"`
@@ -2406,7 +2406,7 @@ func (p *RawQuote) String() string {
 
 }
 
-// Object absent in v1. In v2, nullable values preserve missing market observations.
+// 单币和多币均提供基础币估值诊断；缺失市场观测时保留 null，不以零代替未知。
 type BaseMarketValues struct {
 	BuyValueUsdt  *string  `thrift:"buy_value_usdt,1,optional" json:"buy_value_usdt" form:"buy_value_usdt" query:"buy_value_usdt"`
 	SellValueUsdt *string  `thrift:"sell_value_usdt,2,optional" json:"sell_value_usdt" form:"sell_value_usdt" query:"sell_value_usdt"`

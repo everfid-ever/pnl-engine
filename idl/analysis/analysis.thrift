@@ -49,14 +49,14 @@ struct Summary {
     10: list<Issue> issues (go.tag = 'json:"issues"'),
 }
 
-// Raw execution quote amounts only; opening/transfers are not invented quote trades.
+// 仅记录实际成交的原始计价币数量，期初和充提不虚构为计价币成交。
 struct RawQuote {
     1: string asset (go.tag = 'json:"asset"'),
     2: string buy_amount (go.tag = 'json:"buy_amount"'),
     3: string sell_amount (go.tag = 'json:"sell_amount"'),
 }
 
-// Object absent in v1. In v2, nullable values preserve missing market observations.
+// 单币和多币均提供基础币估值诊断；缺失市场观测时保留 null，不以零代替未知。
 struct BaseMarketValues {
     1: optional string buy_value_usdt (go.tag = 'json:"buy_value_usdt"'),
     2: optional string sell_value_usdt (go.tag = 'json:"sell_value_usdt"'),

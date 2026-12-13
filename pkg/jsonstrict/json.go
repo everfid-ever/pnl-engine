@@ -8,6 +8,9 @@ import (
 	"unicode/utf8"
 )
 
+// Validate 校验单个 JSON 值：UTF-8 合法、嵌套不超过 64 层、
+// 对象键不重复、没有尾随内容；allowNull 控制顶层 null 是否可接受。
+// 它不负责字段模式，严格字段集由 Decode/Object 继续检查。
 func Validate(b []byte, allowNull bool) error {
 	if !utf8.Valid(b) {
 		return fmt.Errorf("invalid UTF-8 JSON")
@@ -67,6 +70,8 @@ func Validate(b []byte, allowNull bool) error {
 	return nil
 }
 
+// Decode 在严格校验通过后解码到结构体，并拒绝未知字段，
+// 避免拼写错误或协议升级被静默忽略。
 func Decode(b []byte, v any) error {
 	if err := Validate(b, false); err != nil {
 		return err
@@ -76,7 +81,7 @@ func Decode(b []byte, v any) error {
 	return d.Decode(v)
 }
 
-// Object enforces case-sensitive names after the outer document was validated.
+// Object 在外层文档已校验后，继续强制字段名大小写精确匹配。
 func Object(b []byte, allowed, required []string) (map[string]json.RawMessage, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(b, &fields); err != nil || fields == nil {

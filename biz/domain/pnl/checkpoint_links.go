@@ -1,16 +1,18 @@
 package pnl
 
-// Link products start at the first projection boundary; API queries retain
-// their own requested origin and do not read these products yet.
+// 检查点收益链接从投影初始边界开始累计。
+// 接口查询保留自己的区间起点，不直接复用这里的累计乘积。
 type checkpointLinks struct {
 	account *Decimal
 	assets  map[string]*Decimal
 }
 
 func newCheckpointLinks(assets []string) *checkpointLinks {
-	l := &checkpointLinks{amount(one()), make(map[string]*Decimal, len(assets))}
+	accountProduct := One()
+	l := &checkpointLinks{&accountProduct, make(map[string]*Decimal, len(assets))}
 	for _, a := range assets {
-		l.assets[a] = amount(one())
+		assetProduct := One()
+		l.assets[a] = &assetProduct
 	}
 	return l
 }
@@ -21,6 +23,9 @@ func (l *checkpointLinks) exact() CheckpointLinks {
 	}
 	return s
 }
+
+// advance 按日推进收益链接：资产链接只使用该资产自身估值和外部流，
+// 账户链接使用汇总权益；两者独立累计，不能互相推导。
 func (l *checkpointLinks) advance(m *arithmetic, previous *Valuation, current Valuation, before, after map[string]projectionFlows) {
 	if previous == nil {
 		return

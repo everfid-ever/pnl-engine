@@ -8,13 +8,15 @@ import (
 	"time"
 )
 
-// effective validates immutable history, then selects latest BEFORE removing voids.
+// effective 先校验不可变修订历史，再选最高修订，最后排除撤销项，避免旧记录复活。
 func (e *Engine) effective(input Input) ([]Event, map[string][]Price, error) {
+	// 第一步：按事件身份和修订号建立历史；同身份同修订内容不同即输入冲突。
 	events := make(map[string]map[uint32]Event)
 	for _, event := range input.Events {
 		if err := e.ValidateEvent(event, input.Now); err != nil {
 			return nil, nil, err
 		}
+		// 省略费用分类统一补成 STANDARD，确保同一语义产生同一规范和摘要。
 		if event.Type == TradeEvent && event.Trade.FeeCategory == "" {
 			t := *event.Trade
 			t.FeeCategory = "STANDARD"
@@ -28,6 +30,8 @@ func (e *Engine) effective(input Input) ([]Event, map[string][]Price, error) {
 		}
 		events[event.ID][event.Revision] = event
 	}
+	// 第二步：每个身份取最高修订；修订必须从 1 连续，首个修订不能是 VOID，
+	// 最新修订是 VOID 表示该事件被整体撤销，不进入有效集合。
 	ordered := make([]Event, 0, len(events))
 	for id, history := range events {
 		if err := continuous(history); err != nil {
@@ -42,6 +46,7 @@ func (e *Engine) effective(input Input) ([]Event, map[string][]Price, error) {
 			ordered = append(ordered, latest)
 		}
 	}
+	// 有效事件按发生时间、序号排序；同一时刻重复序号会破坏回放确定性。
 	sort.Slice(ordered, func(i, j int) bool {
 		if ordered[i].OccurredAt.Equal(ordered[j].OccurredAt) {
 			return ordered[i].Sequence < ordered[j].Sequence
@@ -49,6 +54,7 @@ func (e *Engine) effective(input Input) ([]Event, map[string][]Price, error) {
 		return ordered[i].OccurredAt.Before(ordered[j].OccurredAt)
 	})
 	for i, event := range ordered {
+		// 期初持仓只能出现在全局第一条；否则无法定义“之前”的余额。
 		if event.Type == Opening && i != 0 {
 			return nil, nil, invalid("INVALID_OPENING", event.ID, "")
 		}
@@ -56,6 +62,8 @@ func (e *Engine) effective(input Input) ([]Event, map[string][]Price, error) {
 			return nil, nil, invalid("AMBIGUOUS_EVENT_ORDER", event.ID, "sequence")
 		}
 	}
+	// 价格同理：身份是 asset/observed_at，修订必须连续；
+	// 最新修订为 VOID 表示该观测作废，不进入价格簿。
 	type priceKey struct {
 		asset string
 		at    time.Time
@@ -74,6 +82,7 @@ func (e *Engine) effective(input Input) ([]Event, map[string][]Price, error) {
 		}
 		histories[key][price.Revision] = price
 	}
+	// 每个资产只保留最新非撤销观测，并按观测时间排序供二分查找。
 	book := make(map[string][]Price)
 	for key, history := range histories {
 		if err := continuous(history); err != nil || history[1].Voided {
@@ -91,7 +100,7 @@ func (e *Engine) effective(input Input) ([]Event, map[string][]Price, error) {
 }
 
 func continuous[T any](history map[uint32]T) error {
-	// Iterating physical record count avoids looping to an attacker-supplied revision.
+	// 按实际记录数校验连续修订，避免按外部传入的大修订号执行无界循环。
 	for i := 1; i <= len(history); i++ {
 		if _, ok := history[uint32(i)]; !ok {
 			return fmt.Errorf("non-contiguous revisions")
@@ -128,11 +137,12 @@ func (e *Engine) validateHolding(h Holding, id string) error {
 	return nil
 }
 
-// ValidateEvent checks one record's semantics. History/solvency are checked by Project.
+// ValidateEvent 校验单条事件语义；修订历史与余额合法性由 Project 统一校验。
 func (e *Engine) ValidateEvent(event Event, now time.Time) error {
 	if !eventSyntax.MatchString(event.ID) || event.Revision == 0 {
 		return invalid("INVALID_EVENT", event.ID, "identity")
 	}
+	// VOID 只表示撤销身份，不能携带发生时间、序号或任何业务载荷。
 	if event.Type == Void {
 		if !event.OccurredAt.IsZero() || event.Sequence != 0 || len(event.Opening) > 0 || event.Transfer != nil || event.Trade != nil {
 			return invalid("INVALID_EVENT", event.ID, "VOID")
@@ -184,6 +194,8 @@ func (e *Engine) ValidateEvent(event Event, now time.Time) error {
 		if !ok || t.FeeAmount.Sign() < 0 || !businessNumber(t.FeeAmount, feeAsset.QuantityScale) || (t.FeeCategory != "" && t.FeeCategory != "STANDARD" && t.FeeCategory != "PT") {
 			return invalid("INVALID_FEE", event.ID, "")
 		}
+		// quote_amount 必须等于 quantity × price 按结算精度格式化后的值，
+		// 避免同一成交出现两套互相矛盾的数量/金额。
 		product, err := t.Quantity.Mul(t.Price)
 		if err != nil {
 			return err
@@ -201,7 +213,7 @@ func (e *Engine) ValidateEvent(event Event, now time.Time) error {
 	return nil
 }
 
-// ValidatePrice checks a record without requiring events or a query period.
+// ValidatePrice 校验单条价格，不要求账户已有事件或提供查询区间。
 func (e *Engine) ValidatePrice(price Price, now time.Time) error {
 	if _, ok := e.rules.Assets[price.Asset]; !ok || price.Asset == "USDT" {
 		return invalid("UNSUPPORTED_ASSET", "", price.Asset)
@@ -218,10 +230,13 @@ func (e *Engine) ValidatePrice(price Price, now time.Time) error {
 type priceBook map[string][]Price
 
 func (book priceBook) lookup(asset string, at time.Time, maxAge time.Duration) (*Decimal, *time.Time, string) {
+	// USDT 是统一估值单位，无需外部行情，也不受价格年龄限制。
 	if asset == "USDT" {
-		return amount(one()), nil, "COMPLETE"
+		value := One()
+		return &value, nil, "COMPLETE"
 	}
 	prices := book[asset]
+	// 取目标时刻之前或恰好同一时刻的最新有效观测，再判断价格年龄；不向未来取价。
 	i := sort.Search(len(prices), func(i int) bool { return prices[i].ObservedAt.After(at) }) - 1
 	if i < 0 {
 		return nil, nil, "MISSING_PRICE"
@@ -232,7 +247,8 @@ func (book priceBook) lookup(asset string, at time.Time, maxAge time.Duration) (
 	if at.Sub(p.ObservedAt) > maxAge {
 		status = "STALE_PRICE"
 	}
-	return amount(*p.Value), &stamp, status
+	mark := *p.Value
+	return &mark, &stamp, status
 }
 
 func businessNumber(d Decimal, scale uint32) bool {

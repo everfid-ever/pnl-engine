@@ -75,36 +75,36 @@ Z01–Z40逐项核对：31项在明确列出的M2/继承后端范围PASS，9项N
 | 标准 | 结果及范围 | 核对结论 | 代表性依据/测试 |
 |---|---|---|---|
 | Z01 | PASS（M2范围） | R/A/D来源、金融版本、接口与实现映射；A06–A08继续保留后续目标 | [依据](zeng-alignment.md) |
-| Z02 | PASS（继承M0/M1） | 周期聚合及买卖交错独立预期保持 | [依据](../biz/domain/pnl/analyze_test.go)；`TestTradeAggregateGoldenCases` |
-| Z03 | PASS（继承并扩展） | 费用不资本化、独立扣除一次，PT为子集 | [依据](../biz/domain/pnl/multi_quote_test.go)；`TestMultiQuoteHistoricalDependencies` |
-| Z04 | PASS（继承并扩展） | 充提统计与市值流量独立，撤必需价拒绝 | [依据](../biz/infra/mapper/mysql/tail_integration_test.go)；`TestHistoricalTailRequiredPriceAndBalanceErrorsAreAtomic` |
-| Z05 | PASS（继承并扩展） | OPENING申报价值与账户外部市值不同 | [依据](../biz/domain/pnl/multi_quote_test.go)；`TestMultiQuoteRevisionsAndBoundaries` |
-| Z06 | PASS（继承并扩展） | 按查询期初持仓/估值分配，过滤不重分配 | [依据](../biz/domain/pnl/multi_quote_test.go)；`TestD05AllocationExamples` |
-| Z07 | PASS（继承M1） | 单资产不扣J，账户汇总符合固定G | [依据](../tests/integration/m1_contract_test.go)；`TestM1APIContractsMySQL` |
-| Z08 | PASS（M2扩展） | 无交易日完整输出，稀疏状态不省略查询日 | [依据](../tests/integration/sparse_integration_test.go)；`TestSparseCSVHTTPDailyValuationAndGapLinkContract` |
-| Z09 | PASS（M2扩展） | 原日链接公式；缺价后不自动修复同窗口累计率 | [依据](../biz/domain/pnl/sparse_test.go)；`TestSparseDailyFillRevaluesEveryBoundaryAndPreservesUnknownLinks` |
-| Z10 | PASS（继承并扩展） | 0与null、零分母与缺价分别保持 | [依据](../biz/domain/pnl/analyze_test.go)；`TestOpeningTransfersAndZeroCost` |
-| Z11 | PASS（继承并扩展） | ROI/摊薄/统计holding及先币对后资产聚合 | [依据](../biz/domain/pnl/multi_quote_test.go)；`TestMultiQuoteD05CompleteAccount` |
-| Z12 | PASS（继承并扩展） | BTC独立基准，缺价原因完整 | [依据](../tests/integration/sparse_integration_test.go)；`TestSparseCSVHTTPDailyValuationAndGapLinkContract` |
-| Z13 | PASS（继承并扩展） | 实际数量/估值/占比与完整参考一致 | [依据](../tests/integration/multi_quote_persistence_test.go)；`TestMultiQuoteHTTPMySQLContractsAndCSV` |
-| Z14 | PASS（M2核心） | 固定权重守恒、最小单位、原币/换算/诊断、过滤与归集 | [依据](../biz/domain/pnl/multi_quote_test.go)；`TestD05AllocationExamples` |
-| Z15 | PASS（M2核心） | base/quote/第三币费用、PT、余额与独立估值 | [依据](../biz/domain/pnl/multi_quote_test.go)；`TestMixedCurrencyWalletConservation` |
-| Z16 | PASS（M2扩展） | UTC微秒、半开事件、<=价格及300/900s多1us边界 | [依据](../biz/domain/pnl/sparse_test.go)；`TestM2AuditSparsePriceAgesAtOneMicrosecondResolution` |
-| Z17 | PASS（M2核心） | 已知数量、0仓、陈旧价、缺价链接及新窗口重算 | [依据](../biz/domain/pnl/sparse_test.go)；`TestSparseDailyFillRevaluesEveryBoundaryAndPreservesUnknownLinks` |
-| Z18 | PASS（M2扩展） | 最高修订后排除VOID，移动/重新生效及价格撤销 | [依据](../biz/infra/mapper/mysql/m2_audit_integration_test.go)；`TestM2AuditSparseStateRoundTripMatchesReferenceAfterMixedCorrections` |
-| Z19 | PASS（M2扩展） | 原canonical、幂等/版本、重复不修复不采用 | [依据](../biz/infra/mapper/mysql/sparse_integration_test.go)；`TestSparseAdoptionKeepsDenseCompatibilityAndRequiresPublication` |
-| Z20 | PASS（M2扩展） | 事务、各写边界失败、取消、未知提交重试保持原子性 | [依据](../biz/infra/mapper/mysql/tail_integration_test.go)；`TestHistoricalTailDeletionPublicationAndCancellationRollBack` |
-| Z21 | PASS（M2单进程/真实SQL） | 并发修订与账户锁/隔离；跨实例部分M4另验 | [依据](../biz/infra/mapper/mysql/tail_integration_test.go)；`TestHistoricalTailSerializesWithAppendAndRetriesUnknownCommit` |
-| Z22 | PASS（M2扩展） | 读v2暂停、历史提交v3后仍读v2，下次v3；规则/分页保留 | [依据](../biz/infra/mapper/mysql/m2_audit_integration_test.go)；`TestM2AuditSparseQueryKeepsOneVersionAcrossConcurrentHistoricalCommit` |
-| Z23 | PASS（M2保护配置） | 默认保护值/物理修订/投影/检查点预算保持；最终规模M4另验 | [依据](../biz/domain/portfolio/service_test.go)；`TestRecordAndProjectionLimitsAllowPureRetries` |
-| Z24 | PASS（M2兼容） | 严格JSON、金额字符串/精度/错误、Decimal80及显示边界 | [依据](../biz/domain/portfolio/canonical_test.go)；`TestCanonicalV1IndependentBytesAndHashes` |
-| Z25 | PASS（M2兼容） | 14REST、未启用stream、默认/显式窗口与完整JSON | [依据](../tests/integration/multi_quote_persistence_test.go)；`TestMultiQuoteHTTPMySQLContractsAndCSV` |
-| Z26 | PASS（M2兼容） | 真实CSV经REST，行号/批次/重试/失败原子性保持 | [依据](../tests/integration/csv_integration_test.go)；`TestCSVRealHTTPRetryCorrectionAndBatchFailure` |
+| Z02 | PASS（继承M0/M1） | 周期聚合及买卖交错独立预期保持 | `TestTradeAggregateGoldenCases` |
+| Z03 | PASS（继承并扩展） | 费用不资本化、独立扣除一次，PT为子集 | `TestMultiQuoteHistoricalDependencies` |
+| Z04 | PASS（继承并扩展） | 充提统计与市值流量独立，撤必需价拒绝 | `TestHistoricalTailRequiredPriceAndBalanceErrorsAreAtomic` |
+| Z05 | PASS（继承并扩展） | OPENING申报价值与账户外部市值不同 | `TestMultiQuoteRevisionsAndBoundaries` |
+| Z06 | PASS（继承并扩展） | 按查询期初持仓/估值分配，过滤不重分配 | `TestD05AllocationExamples` |
+| Z07 | PASS（继承M1） | 单资产不扣J，账户汇总符合固定G | `TestM1APIContractsMySQL` |
+| Z08 | PASS（M2扩展） | 无交易日完整输出，稀疏状态不省略查询日 | `TestSparseCSVHTTPDailyValuationAndGapLinkContract` |
+| Z09 | PASS（M2扩展） | 原日链接公式；缺价后不自动修复同窗口累计率 | `TestSparseDailyFillRevaluesEveryBoundaryAndPreservesUnknownLinks` |
+| Z10 | PASS（继承并扩展） | 0与null、零分母与缺价分别保持 | `TestOpeningTransfersAndZeroCost` |
+| Z11 | PASS（继承并扩展） | ROI/摊薄/统计holding及先币对后资产聚合 | `TestMultiQuoteD05CompleteAccount` |
+| Z12 | PASS（继承并扩展） | BTC独立基准，缺价原因完整 | `TestSparseCSVHTTPDailyValuationAndGapLinkContract` |
+| Z13 | PASS（继承并扩展） | 实际数量/估值/占比与完整参考一致 | `TestMultiQuoteHTTPMySQLContractsAndCSV` |
+| Z14 | PASS（M2核心） | 固定权重守恒、最小单位、原币/换算/诊断、过滤与归集 | `TestD05AllocationExamples` |
+| Z15 | PASS（M2核心） | base/quote/第三币费用、PT、余额与独立估值 | `TestMixedCurrencyWalletConservation` |
+| Z16 | PASS（M2扩展） | UTC微秒、半开事件、<=价格及300/900s多1us边界 | `TestM2AuditSparsePriceAgesAtOneMicrosecondResolution` |
+| Z17 | PASS（M2核心） | 已知数量、0仓、陈旧价、缺价链接及新窗口重算 | `TestSparseDailyFillRevaluesEveryBoundaryAndPreservesUnknownLinks` |
+| Z18 | PASS（M2扩展） | 最高修订后排除VOID，移动/重新生效及价格撤销 | `TestM2AuditSparseStateRoundTripMatchesReferenceAfterMixedCorrections` |
+| Z19 | PASS（M2扩展） | 原canonical、幂等/版本、重复不修复不采用 | `TestSparseAdoptionKeepsDenseCompatibilityAndRequiresPublication` |
+| Z20 | PASS（M2扩展） | 事务、各写边界失败、取消、未知提交重试保持原子性 | `TestHistoricalTailDeletionPublicationAndCancellationRollBack` |
+| Z21 | PASS（M2单进程/真实SQL） | 并发修订与账户锁/隔离；跨实例部分M4另验 | `TestHistoricalTailSerializesWithAppendAndRetriesUnknownCommit` |
+| Z22 | PASS（M2扩展） | 读v2暂停、历史提交v3后仍读v2，下次v3；规则/分页保留 | `TestM2AuditSparseQueryKeepsOneVersionAcrossConcurrentHistoricalCommit` |
+| Z23 | PASS（M2保护配置） | 默认保护值/物理修订/投影/检查点预算保持；最终规模M4另验 | `TestRecordAndProjectionLimitsAllowPureRetries` |
+| Z24 | PASS（M2兼容） | 严格JSON、金额字符串/精度/错误、Decimal80及显示边界 | `TestCanonicalV1IndependentBytesAndHashes` |
+| Z25 | PASS（M2兼容） | 14REST、未启用stream、默认/显式窗口与完整JSON | `TestMultiQuoteHTTPMySQLContractsAndCSV` |
+| Z26 | PASS（M2兼容） | 真实CSV经REST，行号/批次/重试/失败原子性保持 | `TestCSVRealHTTPRetryCorrectionAndBatchFailure` |
 | Z27 | NOT_RUN（跨仓库页面） | 后端JSON/版本契约已验；独立前端展示及联调不在M2验收内 | [依据](frontend-design.md) |
-| Z28 | PASS（M2启动部分） | 全新Compose/认证/就绪/缺价与规则切换；M3依赖另验 | [启动与就绪测试](../biz/adaptor/httpcompat/api_test.go) |
-| Z29 | PASS（M2扩展） | schema2、80位SQL状态、重建/重启及两类结果 | [依据](../biz/infra/mapper/mysql/append_integration_test.go)；`TestExactAllocatedFlowsSurviveAppendAndHistoricalSQLContinuation` |
-| Z30 | PASS（M2核心） | 真实范围写、可信恢复、稀疏状态、最近数量与每日估值；查询全量摘要边界明确 | [依据](../tests/integration/sparse_performance_test.go)；`TestSparseQuietYearPerformance` |
-| Z31 | PASS（M2核心） | 历史日期/币对/费币/VOID/行情修订撤回，原子尾部替换与参考一致 | [依据](../biz/infra/mapper/mysql/tail_integration_test.go)；`TestHistoricalTailRevisionsMatchIndependentFinancialAndFullReference` |
+| Z28 | PASS（M2启动部分） | 全新Compose/认证/就绪/缺价与规则切换；M3依赖另验 | 启动与就绪测试 |
+| Z29 | PASS（M2扩展） | schema2、80位SQL状态、重建/重启及两类结果 | `TestExactAllocatedFlowsSurviveAppendAndHistoricalSQLContinuation` |
+| Z30 | PASS（M2核心） | 真实范围写、可信恢复、稀疏状态、最近数量与每日估值；查询全量摘要边界明确 | `TestSparseQuietYearPerformance` |
+| Z31 | PASS（M2核心） | 历史日期/币对/费币/VOID/行情修订撤回，原子尾部替换与参考一致 | `TestHistoricalTailRevisionsMatchIndependentFinancialAndFullReference` |
 | Z32 | NOT_RUN（M3） | Kafka提交/重复/分区消费尚未实现，保持目标 | [实施计划](implementation-plan.md) |
 | Z33 | NOT_RUN（M3） | WS提交后通知和断线恢复尚未实现，保持目标 | [实施计划](implementation-plan.md) |
 | Z34 | NOT_RUN（M3） | Redis/ClickHouse一致/降级未实现，保持目标 | [实施计划](implementation-plan.md) |
@@ -112,7 +112,7 @@ Z01–Z40逐项核对：31项在明确列出的M2/继承后端范围PASS，9项N
 | Z36 | NOT_RUN（M4） | 至少两个Go实例/共享发布/网关未验，保持目标 | [依据](acceptance-criteria.md) |
 | Z37 | NOT_RUN（M4） | 多来源映射、身份归并策略未验，保持目标 | [依据](acceptance-criteria.md) |
 | Z38 | NOT_RUN（M4） | 最终运行指标和故障演练未验，保持目标 | [依据](acceptance-criteria.md) |
-| Z39 | PASS（M2本地负载） | 1k/10k、追加/历史更正、365日稀疏查询预算；最终吞吐并发M4另验 | [稀疏规模测试](../tests/integration/sparse_performance_test.go) |
+| Z39 | PASS（M2本地负载） | 1k/10k、追加/历史更正、365日稀疏查询预算；最终吞吐并发M4另验 | 稀疏规模测试 |
 | Z40 | NOT_RUN（M4完整备份恢复） | 本轮已验全新Compose/进程及MySQL重启/重建；完整冷备异库恢复等最终步骤仍待M4 | [依据](acceptance-criteria.md) |
 
 ### 需求与来源追踪
@@ -139,7 +139,7 @@ A01–A04对应后端金融及指标输出通过；A05的M2累计/最近状态/�
 
 2026-12-13在现行统一实现上完成Thrift/Wire生成一致性、Go竞态、vet/build、真实MySQL两包670测试/子测试（75个顶层）、单币内存/MySQL各107场景及多币39场景完整JSON、全部既有性能预算及标准Dockerfile全新Compose闭环。新增默认单币的实际append→稀疏查询→完整参考差分→可信恢复→旧schema拒绝→显式重建闭环；单/多币均只发布state/checkpoint schema2与format3。
 
-完整JSON的字段变化见[接口](api.md)；独立结构审查确认6,652个既有值保持，金融golden没有由实际输出重采。规则指纹与canonical独立算例继续通过，001–004迁移原字节保持。完整预期见[单币契约](../testdata/contract/m1)和[多币契约](../testdata/contract/multi-quote.json)，命令与产物规则见[验证与复现](verification.md)。
+完整JSON的字段变化见[接口](api.md)；独立结构审查确认6,652个既有值保持，金融golden没有由实际输出重采。规则指纹与canonical独立算例继续通过，001–004迁移原字节保持。单币和多币契约样例随本地自测副本维护。验证方式见[验证与复现](verification.md)。
 
 ### 规模与性能复核
 

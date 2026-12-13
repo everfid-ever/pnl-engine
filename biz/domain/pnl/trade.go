@@ -1,11 +1,13 @@
 package pnl
 
-import "time"
+import (
+	"time"
+)
 
-// SummarizeTrades applies the same amount/ROI rules to a selected scope.
+// SummarizeTrades 对筛选后的范围应用统一金额汇总与 ROI 规则。
 func SummarizeTrades(rows []TradePNL) (TradeTotals, []Issue, error) {
 	m := new(arithmetic)
-	totals := TradeTotals{BuyValue: amount(Decimal{}), ClosingPNL: amount(Decimal{}), UnrealizedPNL: amount(Decimal{}), TotalPNL: amount(Decimal{})}
+	totals := TradeTotals{BuyValue: new(Decimal), ClosingPNL: new(Decimal), UnrealizedPNL: new(Decimal), TotalPNL: new(Decimal)}
 	issues := []Issue{}
 	for _, row := range rows {
 		totals.BuyValue = m.nullableSum(totals.BuyValue, row.BuyValue)
@@ -18,54 +20,67 @@ func SummarizeTrades(rows []TradePNL) (TradeTotals, []Issue, error) {
 		issues = mergeIssues(issues, row.Issues)
 		sumMarketValues(m, &totals.BaseMarketValues, row.BaseMarketValues)
 	}
+	// 汇总 ROI 用总盈亏除以总买入估值，不能对各币对 ROI 求平均。
 	if totals.TotalPNL != nil && totals.BuyValue != nil && totals.BuyValue.Sign() > 0 {
-		totals.ROI = amount(m.quo(*totals.TotalPNL, *totals.BuyValue))
+		roi := m.quo(*totals.TotalPNL, *totals.BuyValue)
+		totals.ROI = &roi
 	}
 	return totals, issues, m.err
 }
 
-// finishTrade computes per-symbol PNL after opening balances and flows are allocated.
+// finishTrade 在期初和充提已经分配之后，计算单个币对的统计盈亏。
 func finishTrade(m *arithmetic, row *TradePNL, book priceBook, to time.Time, age time.Duration) {
 	asset := row.Asset
 	if row.BuyQuantity.Sign() > 0 && row.BuyValue != nil {
-		row.AverageBuy = amount(m.quo(*row.BuyValue, row.BuyQuantity))
+		averageBuy := m.quo(*row.BuyValue, row.BuyQuantity)
+		row.AverageBuy = &averageBuy
 	}
 	if row.SellQuantity.Sign() > 0 {
-		row.AverageSell = amount(m.quo(row.SellValue, row.SellQuantity))
+		averageSell := m.quo(row.SellValue, row.SellQuantity)
+		row.AverageSell = &averageSell
 	}
+	// 配对量取统计买卖数量的较小值；剩余量是统计持有量，不等于扣费后的真实余额。
+	// 单桶卖出量超过买入量时，也不能借用其他币对的成本重新配对。
 	row.Matched = row.BuyQuantity
 	if row.SellQuantity.Cmp(row.Matched) < 0 {
 		row.Matched = row.SellQuantity
 	}
 	row.Holding = m.sub(row.BuyQuantity, row.Matched)
+	// 费用从已实现盈亏独立扣一次，不并入买入均价；没有配对卖出时仍须确认费用。
 	if row.Matched.Sign() == 0 {
-		row.ClosingPNL = amount(m.sub(Decimal{}, row.FeeValue))
+		closingPNL := m.sub(Decimal{}, row.FeeValue)
+		row.ClosingPNL = &closingPNL
 	} else if row.AverageBuy != nil && row.AverageSell != nil {
-		row.ClosingPNL = amount(m.sub(m.mul(row.Matched, m.sub(*row.AverageSell, *row.AverageBuy)), row.FeeValue))
+		closingPNL := m.sub(m.mul(row.Matched, m.sub(*row.AverageSell, *row.AverageBuy)), row.FeeValue)
+		row.ClosingPNL = &closingPNL
 	}
 	mark, _, status := book.lookup(asset, to, age)
 	if status == "COMPLETE" {
 		row.LastPrice = mark
 	}
 	if row.Holding.Sign() == 0 {
-		row.UnrealizedPNL = amount(Decimal{})
+		row.UnrealizedPNL = new(Decimal)
 	} else {
 		if status != "COMPLETE" {
 			row.Issues = mergeIssues(row.Issues, []Issue{{asset, to, status}})
 		}
 		if row.AverageBuy != nil && status == "COMPLETE" {
-			row.UnrealizedPNL = amount(m.mul(m.sub(*mark, *row.AverageBuy), row.Holding))
+			unrealizedPNL := m.mul(m.sub(*mark, *row.AverageBuy), row.Holding)
+			row.UnrealizedPNL = &unrealizedPNL
 		}
 		if row.BuyValue != nil {
 			sellPart := Decimal{}
 			if row.Matched.Sign() > 0 {
 				sellPart = m.mul(row.Matched, *row.AverageSell)
 			}
-			row.DilutedCost = amount(m.quo(m.sub(*row.BuyValue, sellPart), row.Holding))
+			// 摊薄成本反映扣除已配对卖出收入后的剩余统计成本，不把费用再次资本化。
+			dilutedCost := m.quo(m.sub(*row.BuyValue, sellPart), row.Holding)
+			row.DilutedCost = &dilutedCost
 		}
 	}
 	row.TotalPNL = m.nullableSum(row.ClosingPNL, row.UnrealizedPNL)
 	if row.TotalPNL != nil && row.BuyValue != nil && row.BuyValue.Sign() > 0 {
-		row.ROI = amount(m.quo(*row.TotalPNL, *row.BuyValue))
+		roi := m.quo(*row.TotalPNL, *row.BuyValue)
+		row.ROI = &roi
 	}
 }

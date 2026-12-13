@@ -38,7 +38,7 @@ httpx.PostProcess(ctx, c, &req, resp, err)
 
 - Controller 从 Provider 取得已注入 Service；不创建 Service/数据库/HTTP 客户端，不查询数据、实现金融规则或组装业务 DTO。
 - 认证公共入口、request_id、日志、健康特例与 net/http 生命周期在 `biz/adaptor/httpcompat`。此处实际调用 Hertz 引擎和生成的 Router，没有保留第二套业务 handler。
-- 常规接口统一使用 `pkg/httpx.PostProcess`。固定响应协议遵守现行API契约的 HTTP 状态、错误信封、字段名、字符串金额、null 和空数组；专用兼容适配放 `pkg/httpx`，不得分散到 Controller。
+- 常规接口统一使用 `httpx.PostProcess`。固定响应协议遵守现行API契约的 HTTP 状态、错误信封、字段名、字符串金额、null 和空数组；专用兼容适配放 `biz/adaptor/internal/httpx`，不得分散到 Controller。
 - Controller与就绪检查统一使用 `provider.Get().<Feature>Service`。HTTP入口在启动时初始化进程Provider；请求上下文只传取消、超时等请求信息，不承载Provider。Service/Domain禁止反查。
 - 真正流式接口只在 Controller 保留响应头、writer/hijack 等 HTTP 细节，业务编排仍进入 Service；当前 stream 仅返回原 M3 未启用声明。
 
@@ -48,32 +48,36 @@ httpx.PostProcess(ctx, c, &req, resp, err)
 
 ## 3. Application Service：用例编排与 DTO 组装
 
-目录 `biz/application/service/`，每个业务组包含 `I<Feature>Service`、`<Feature>Service`、`<Feature>ServiceSet` 和接口实现断言。通过 `wire.Struct`、`wire.Bind` 注入字段，参照 Account/Config/Ingest/Analysis。
+`biz/application/service/` 下按 `account`、`analysis`、`config`、`ingest`、`maintenance`、`offline` 组织。每个业务包包含 `I<Feature>Service`、`<Feature>Service`、`<Feature>ServiceSet` 和接口实现断言。通过 `wire.Struct`、`wire.Bind` 注入字段，由 Provider 汇总各包的 Wire Set。
 
+- 业务包之间保持独立。跨用例的严格请求解析、金额显示、UTC 和读取元数据统一放在 `biz/application/internal`。分析查询参数和诊断映射归 `analysis`，导入正文与历史记录归 `ingest`。
 - HTTP 方法统一接收/返回生成的 `*<业务包>.<Method>Req/Resp`。不得再为同一 HTTP 接口创建字段镜像 Application DTO 或强制每个方法一个空接口/目录。
 - Service 负责参数业务校验、输入转换、调用 Domain/Mapper/Client、组装生成响应 DTO，返回 Go error。Controller 不按错误内容决策。
 - 依赖必须字段注入；业务路径不得 new 其他 Service/创建客户端，不导入 Controller/Hertz/request/writer，不反查 Provider。
 - 简单 CRUD 可以直接编排已注入 Mapper/Client。已有领域规则必须扩展其 Domain；不能因“层次完整”增加空 Domain，也不能重复已有规则。
 - PNL 的账户隔离、修订/幂等、完整候选校验、版本和原子发布已归 PortfolioDomain，多个接口共用，应继续扩展现有 Domain。
-- Maintenance/Offline 是非 HTTP 用例，使用现有业务值对象，不强造 HTTP Req/Resp；同样定义接口和 Wire Set。生产入口直接使用Wire生成的 `NewProvider` 或 `NewOfflineService`，不新增同名转发包装或聚合Services。测试装配集中在 `tests/testutil`。
+- Maintenance/Offline 是非 HTTP 用例，使用现有业务值对象，不强造 HTTP Req/Resp；同样定义接口和 Wire Set。生产入口直接使用Wire生成的 `NewProvider` 或 `NewOfflineService`，不新增同名转发包装或聚合Services。测试装配在仓库外的自测副本维护。
 
 ### DTO组装与函数拆分
 
 - 一次性响应对象在所属Service用例内直接构造；列表在循环内填充生成DTO字段，不再拆成“列表转换→单项转换→返回字面量”的调用链。
-- 不增加仅转调同名公共函数的包装，直接调用已有实现；Service边界需要的转发直接return结果。筛选校验显式传正则，不用字符串选择策略。
+- 按职责和边界判断拆分，不按行数或调用次数机械决定。Decimal的零值/不可变性/精度、严格输入校验、事务/持久化信任校验和接口/生命周期端口承载独立约定，即使方法很短也应保留；不把这些规则散回调用处。
+- 同一职责内的纯转发、一次性被动映射和重复查找应合并；不增加仅转调同名公共函数且不形成独立边界的包装。Service端口、Wire构造和实现协议的方法按真实依赖保留，Service边界需要的转发直接return结果。筛选校验显式传入匹配函数。
+- 不为取址、同参数转发或一次性字面量组装创建辅助函数；直接使用局部业务变量、字段取址或结构体字面量，不用泛型指针工具、临时切片或立即调用闭包替代。函数返回值不可直接取址时，先用有业务含义的局部变量承接，保留 nil 与零值、值复制与共享引用的差别。
 - 提取方法须有真实复用、独立规则或足够复杂的职责。字段一一对应、只被调用一次的映射不单独建方法；不为每个DTO机械配转换函数。
-- 共享的金额舍入/错误收集、UTC、费用/问题列表和可选诊断处理可以保留。跨用例统一的元数据直接组装，不再套基础元数据或临时领域对象转发。
+- 共享的金额舍入/错误收集、UTC、问题列表和可选诊断处理可以保留；仅一个用例使用的费用映射在该用例中组装。跨用例统一的元数据直接组装，不再套基础元数据或临时领域对象转发。
 - 字段较多时展开结构体字面量，采用具体业务变量名；不以压成一行或引入通用泛型/反射转换器减少代码。保留原nil/空集合、optional字段、省略规则、首个显示错误及全部金融口径。
 
 ### 账户参数与严格输入/显示边界
 
 Hertz 默认绑定无法保留重复键、未知键、原始数字形式和重复查询参数的诊断。`httpx.BindAndValidate` 先执行正文大小/媒体类型/严格 JSON 检查并完成 Hertz 类型绑定，将原始 query/body 放入生成 Req 的 `raw_query/raw_body` 私有元信息；Service 的同一套严格解析函数在任何写入前校验全部格式、字段和类型，并产生既有响应的 reason/field。框架绑定错误不代替这套兼容校验。直接调用 Service 也可以传正常的生成 Req，由同一解析函数处理。account_id是公共账户参数；RawQuery/RawBody元信息和 `http_status` 均为 `json:"-"`，不是新增公共 API 参数。
 
-Service 直接构造生成 DTO，不保留 `application/convert` 或镜像模型。纯金融值跨离线/HTTP 复用，在所属 Service 中直接组装生成 DTO；`presentation` 仅保留共用显示处理，统一应用 Decimal.Format(18)/UTC 约定；输入/状态/canonical 不从这个显示值反推。最终 HTTP 序列化由 httpx 完成；使用 encoding/json 保持既有 REST null/字符串行为。
+Service 直接构造生成 DTO，不保留 `application/convert` 或镜像模型。纯金融值跨离线/HTTP 复用，在所属 Service 中直接组装生成 DTO；`biz/application/internal` 统一应用 Decimal.Format(18)/UTC 约定；输入/状态/canonical 不从这个显示值反推。最终 HTTP 序列化由 httpx 完成；使用 encoding/json 保持既有 REST null/字符串行为。
 
 ## 4. Domain：按规则归属复用
 
 - Domain 暴露 `I<Feature>Domain` 和 `<Feature>DomainSet`，Service 消费接口；`portfolio.DomainSet` 负责现有 PortfolioDomain。纯计算器 `pnl.ICalculator` 供离线与领域复用。
+- `pnl.Decimal` 封装精确数值、舍入、业务输入和持久化状态解析。`pnl.Rules` 定义计算规则，其校验、规范化和指纹与引擎放在同一领域包内。回放、估值、投影和恢复共用该包的内部状态。
 - Domain 不依赖 Hertz、Controller、HTTP 状态/writer 或 Provider，不临时创建 SQL/Redis/HTTP 客户端；允许注入 Mapper/Client 接口。
 - 与模板一致，HTTP 业务域必要时可以直接使用生成 DTO 作为数据载体，禁止为“DTO 不能进 Domain”镜像重构。
 - 只有真实跨非 HTTP 入口复用、传输结构不适配或独立不变量时才保留领域输入/输出。PNL 的 Decimal、事件、精确状态和 Report 确实供离线 replay、SQL 状态及后续消息入口复用，继续保留；不把显示 DTO 用作金融状态。
@@ -84,6 +88,8 @@ Service 直接构造生成 DTO，不保留 `application/convert` 或镜像模型
 
 `biz/infra/mapper/mysql` 拥有 SQL 行、连接、索引、锁、事务、迁移及持久化状态适配；不调用金融计算器。Repository/Mapper 接口按真实消费需要定义，事务与连接不穿过接口。
 
+- MySQL 按事务职责组织。`Store` 持有连接池、锁和提交权，快照、范围读取、检查点与发布 SQL 共享同一事务。输入修订读写在 `mysql/internal/ledger`，共用的行编码在 `rowcodec`，迁移在 `migration`，稀疏投影压缩由 `mysql/projection_compact.go` 负责。事务入口与发布清单由 `mysql` 管理。包边界与验收条件见[MySQL 事务与拆包边界](technical-design.md#mysql-事务与拆包边界)。
+
 `provider/`保持独立，包含Provider及Wire入口。Provider直接持有Config、Mapper和各业务Service接口；不再同时持有聚合Services，ApplicationSet直接汇总各FeatureServiceSet。
 
 - HTTP启动顺序：`NewProvider(ctx, config)`生成装配图 → 检查error → `defer cleanup()` → `provider.Init(p)` → 创建HTTP适配器并监听。Init只在开始处理请求前调用；运行期间不替换Provider。
@@ -92,8 +98,6 @@ Service 直接构造生成 DTO，不保留 `application/convert` 或镜像模型
 - `ApplicationSet`、`DomainSet`、`InfrastructureSet`汇总真实Wire Set；配置规则/限额/时钟函数是Wire实际消费的构造依赖，保留。修改字段、依赖或Set后必须运行make wire，禁止手工伪造wire_gen.go。
 - Wire返回的cleanup负责关闭Mapper，后续构造失败也必须清理。cmd负责退出、超时和调用cleanup，Provider不再复制Close/Maintenance生命周期包装。
 - 与模板一致采用进程单例；本项目保留原子发布和未初始化检查。Init接收已生成的Provider，使启动配置、连接超时和cleanup显式保留在cmd；这部分是本项目的生命周期约定。
-
-内存/真实SQL测试在 `tests/testutil` 显式构造业务Service。需要在同一测试进程运行不同配置的服务器时，测试Handler在互斥锁内选择fixture的Provider并执行整次请求，避免互相串用；这种测试替换不进入生产请求链。该fixture只供测试导入，架构检查阻止生产依赖它。测试fixture的串行请求不作为生产并发能力证据，生产启动/并发能力另按实际进程与阶段目标验证。
 
 ## 6. 按业务拆分 Thrift 与原生 Hertz 生成
 
@@ -119,7 +123,7 @@ idl/
 
 输出为 `biz/application/dto/{base,account,config,ingest,analysis,pnl_api}/*.go`、`biz/adaptor/router/register.go`、`biz/adaptor/router/pnl_api/api.go`、middleware，以及 `biz/adaptor/controller/pnl_api/*_service.go`。标记 DO NOT EDIT 的文件禁止手改；已有 Controller 由开发者维护。新增或删除接口后必须核对差异、完成 Service 调用、检查残留实现，不得提交空 scaffold。
 
-运行时统一调用 `router.GeneratedRegister`。`router.Definitions` 仅保留原公开契约清单及用户的格式整理；健康、未启用 stream 与兜底为固定协议自定义入口，业务 RPC 均由生成 Router 注册。
+业务 RPC 由 `router.GeneratedRegister` 注册，路由定义以 Thrift 为准。健康检查、未启用的 stream 和兜底行为由 HTTP 适配层实现。契约路由清单由仓库外的自测副本维护。
 
 工具固定 hz v0.9.7、thriftgo v0.4.3、wire v0.7.0；Thrift 运行依赖 v0.13.0，与参考项目实际解析后的版本一致，详见 go.mod。先安装工具并加入 PATH：
 
@@ -144,14 +148,17 @@ HTTP 的 `BindAndValidate` 对生成请求做绑定，在 HTTP 边界用反射�
 ## 7. 错误、测试与全局维护
 
 - Service/Domain及HTTP适配直接使用共享pkg/errorx.Error（纯金融内核的pnl.Error由领域分类）。禁止再定义同字段requestError/apiError及Classification转接接口；固定状态码与错误信封集中在httpx，禁止按中文错误文本分类。
-- 保留全部现有金融、故障和事务断言，不重采金融金样例或删除测试；统一现行协议时，结构差异须逐项审查后更新完整契约，不能把数值差异归为接口变化。开发不要求机械增加单测，但原有检查必须通过。
-- M1逐接口请求、setup和完整预期响应在 `testdata/contract/m1`；内存及MySQL HTTP复用tests/testutil执行器。接口行为修改时逐项核对预期来源，禁止用实际输出自动覆盖金样例；完整JSON比对只规范化已校验的request_id；config的内存/SQL完整预期分别记录，唯一能力差异为incremental。报告见[M1接口验收](m1-api-acceptance.md)。
-- 仓库级分层与构造约束集中在 `tests/architecture_test.go`，使用tests测试包，随 `go test ./...` 执行；不单独设置根目录architecture目录。
-- Mapper 私有事务测试留原包；跨 HTTP/CSV/MySQL 测试位于 `tests/integration`，避免 Controller→Provider→Mapper 与内部测试构成导入环。测试造故障通过真实 SQL/测试连接完成，不在生产 Mapper 增加故障开关。
-- 修改后执行 gofmt、Go 单测/竞态、vet/build、生成一致性、真实 MySQL 集成、既有性能预算及全新 Compose；记录实际执行范围。集成未提供 DSN 时明确失败，只清理本次创建的库/卷。
+- Go 测试、测试辅助代码和固定样例在仓库外的自测副本维护。对照独立预期核验金融结果、API、并发和故障回滚，测试数据不作为生产运行的依赖。M1 与 M2 的验收范围见已有正式报告。
+- 工作树使用 `make check` 做静态检查和构建，IDL 变更时运行 `make check-generated`。竞态、真实 MySQL、性能及 Compose 在本地隔离环境执行，记录实际执行范围。
 - 按业务组拆文件，不堆 utils/common，不新增提前占位的 M3 空包。新增接口同步更新 API/技术方案/验收说明；活动规范只以本文为准；变更时同步正式文档，不新增阶段流水账。
-- 文档只维护需求、设计、规范和验收总结。测试fixture/独立预期放testdata；日志、响应副本、摘要清单及性能JSON放Git忽略的artifacts/，不在docs中建立evidence/examples目录，也不为每次验证新增报告文件。完整接口样例优先链接已有契约，复现命令统一见verification.md。
+- 文档只维护需求、设计、规范和验收总结。测试样例和独立预期在仓库外维护。日志、响应副本、摘要清单及性能JSON放Git忽略的artifacts/，不在docs中建立evidence/examples目录，也不为每次验证新增报告文件。本地检查方式见[验证与复现](verification.md)。
 - 保留用户未提交工作，不自动 commit。前端由用户单独实现，本仓库仅 API、CSV、离线/维护命令与 Compose。
+
+### 注释约定
+
+自行维护的 Go、测试、IDL、脚本和配置说明使用中文，必要时保留标识符、公式和通用缩写。重点说明业务目的、金融口径、边界条件和不变量；在分配守恒、费用估值、幂等修订、可信恢复、事务发布等关键决策附近解释原因，不逐行复述代码。
+
+IDL 的业务注释从源文件修改并重新生成 DTO。工具指令（如go:build/go:embed/go:generate、indirect）、生成器固定文本和标记保持工具要求；001–004迁移已按原始字节校验，不因翻译改写。数据库结构的中文说明维护在schema.sql。过时的包名、阶段占位和已失效的行为描述应按当前实现纠正。
 
 ## 8. 金融模型约束
 

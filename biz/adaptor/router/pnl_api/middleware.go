@@ -7,91 +7,91 @@ import (
 )
 
 func rootMw() []app.HandlerFunc {
-	// your code...
+
 	return nil
 }
 
 func _accountMw() []app.HandlerFunc {
-	// your code...
+
 	return nil
 }
 
 func _createaccountMw() []app.HandlerFunc {
-	// your code...
+
 	return nil
 }
 
 func _listaccountsMw() []app.HandlerFunc {
-	// your code...
+
 	return nil
 }
 
 func _analysisMw() []app.HandlerFunc {
-	// your code...
+
 	return nil
 }
 
 func _getallocationMw() []app.HandlerFunc {
-	// your code...
+
 	return nil
 }
 
 func _getdailyMw() []app.HandlerFunc {
-	// your code...
+
 	return nil
 }
 
 func _getsummaryMw() []app.HandlerFunc {
-	// your code...
+
 	return nil
 }
 
 func _getpositionsMw() []app.HandlerFunc {
-	// your code...
+
 	return nil
 }
 
 func _getbtcbenchmarkMw() []app.HandlerFunc {
-	// your code...
+
 	return nil
 }
 
 func _gettradepnlMw() []app.HandlerFunc {
-	// your code...
+
 	return nil
 }
 
 func _configMw() []app.HandlerFunc {
-	// your code...
+
 	return nil
 }
 
 func _getconfigMw() []app.HandlerFunc {
-	// your code...
+
 	return nil
 }
 
 func _eventMw() []app.HandlerFunc {
-	// your code...
+
 	return nil
 }
 
 func _importeventsMw() []app.HandlerFunc {
-	// your code...
+
 	return nil
 }
 
 func _geteventsMw() []app.HandlerFunc {
-	// your code...
+
 	return nil
 }
 
 func _valuation_priceMw() []app.HandlerFunc {
-	// your code...
+
 	return nil
 }
 
 func _importpricesMw() []app.HandlerFunc {
-	// your code...
+
 	return nil
 }

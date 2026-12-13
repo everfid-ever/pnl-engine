@@ -12,7 +12,6 @@ WORKDIR /app
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /out/ ./
 COPY config/rules.json ./config/rules.json
-COPY testdata/csv/ ./testdata/csv/
 USER 65532:65532
 ENV PNL_ADDR=0.0.0.0:8080 PNL_RULES_FILE=/app/config/rules.json
 EXPOSE 8080

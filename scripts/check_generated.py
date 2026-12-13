@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check native hz update reproducibility without changing the working tree."""
+"""在不修改工作树的情况下，核验原生 hz update 的生成一致性。"""
 import hashlib
 import os
 from pathlib import Path
@@ -35,7 +35,7 @@ def main():
             else:
                 shutil.copy2(source, target)
         before = snapshot(temp)
-        # Use exactly the project's normal generator entry, including the .hz config.
+        # 使用与项目完全一致的生成入口，并读取同一份 .hz 配置。
         hz = os.environ.get('HZ', 'hz')
         if '/' in hz:
             hz = str((ROOT / hz).resolve())

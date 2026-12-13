@@ -10,11 +10,13 @@ import (
 	"time"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
+
 	"github.com/everfid-ever/pnl-engine/pkg/jsonstrict"
 )
 
 const maxFileBytes = 32 << 20
 
+// readFile 读取离线输入并硬性限制 32MiB，防止误传超大文件耗尽内存。
 func readFile(path string) ([]byte, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -31,10 +33,7 @@ func readFile(path string) ([]byte, error) {
 	return b, nil
 }
 
-// Scan before decoding: encoding/json's unknown-field option does not reject
-// duplicate keys. Input nulls are forbidden; expected results can contain null.
-func validateJSON(b []byte, allowNull bool) error { return jsonstrict.Validate(b, allowNull) }
-func decodeStrict(b []byte, v any) error          { return jsonstrict.Decode(b, v) }
+// required 检查载荷中必须出现的顶层字段；额外字段由后续严格解码拒绝。
 func required(b []byte, names ...string) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(b, &fields); err != nil {
@@ -48,6 +47,8 @@ func required(b []byte, names ...string) error {
 	return nil
 }
 
+// parseTime 只接受以 Z 结尾的 UTC 时间，且小数位不超过微秒，
+// 与服务端持久化精度保持一致。
 func parseTime(s string) (time.Time, error) {
 	if !strings.HasSuffix(s, "Z") {
 		return time.Time{}, fmt.Errorf("time must end in Z: %s", s)
@@ -86,9 +87,11 @@ type replayInput struct {
 	Prices []priceInput `json:"prices"`
 }
 
+// parseInput 把离线回放 JSON 严格解析为纯计算输入。
+// 解析阶段只做形状/精度校验，金融规则校验由后续 pnl.Engine 执行。
 func parseInput(b []byte) (pnl.Input, error) {
 	var raw replayInput
-	if err := decodeStrict(b, &raw); err != nil {
+	if err := jsonstrict.Decode(b, &raw); err != nil {
 		return pnl.Input{}, err
 	}
 	var input pnl.Input
@@ -111,6 +114,7 @@ func parseInput(b []byte) (pnl.Input, error) {
 			return input, err
 		}
 	}
+	// VOID 只保留身份和修订；其他事件必须同时提供时点、序号和对应类型载荷。
 	for i, v := range raw.Events {
 		e := pnl.Event{ID: v.ID, Revision: v.Revision, Type: v.Type}
 		if v.Type == pnl.Void {
@@ -137,19 +141,19 @@ func parseInput(b []byte) (pnl.Input, error) {
 				var body struct {
 					Holdings []pnl.Holding `json:"holdings"`
 				}
-				err = decodeStrict(v.Payload, &body)
+				err = jsonstrict.Decode(v.Payload, &body)
 				e.Opening = body.Holdings
 			case pnl.TransferIn, pnl.TransferOut:
 				err = required(v.Payload, "asset", "quantity", "basis_mode")
 				if err == nil {
 					e.Transfer = new(pnl.Holding)
-					err = decodeStrict(v.Payload, e.Transfer)
+					err = jsonstrict.Decode(v.Payload, e.Transfer)
 				}
 			case pnl.TradeEvent:
 				err = required(v.Payload, "symbol", "side", "quantity", "price", "quote_amount", "fee_asset", "fee_amount")
 				if err == nil {
 					e.Trade = new(pnl.Trade)
-					err = decodeStrict(v.Payload, e.Trade)
+					err = jsonstrict.Decode(v.Payload, e.Trade)
 				}
 			default:
 				return input, fmt.Errorf("events[%d]: unsupported type", i)
@@ -160,6 +164,8 @@ func parseInput(b []byte) (pnl.Input, error) {
 		}
 		input.Events = append(input.Events, e)
 	}
+	// 价格身份是 asset/observed_at；作废修订必须没有价格值，
+	// 非作废修订必须提供可解析的精确十进制。
 	for i, v := range raw.Prices {
 		p := pnl.Price{Asset: v.Asset, Revision: v.Revision, Voided: v.Voided}
 		p.ObservedAt, err = parseTime(v.At)

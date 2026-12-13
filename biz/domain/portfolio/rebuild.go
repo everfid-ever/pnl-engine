@@ -5,15 +5,17 @@ import (
 	"time"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
+	"github.com/everfid-ever/pnl-engine/pkg/errorx"
 )
 
-// IProjectionRepository is the explicit maintenance boundary. It reads immutable
-// inputs under the account lock even when existing projection rows are damaged.
-// Only derived rows/rules change; data_version and all input records stay intact.
+// IProjectionRepository 是显式重建边界，在账户锁内读取不可变输入，
+// 即使旧派生结果已经损坏也可重建；只更新派生结果和规则，保留输入与 data_version。
 type IProjectionRepository interface {
 	RebuildProjection(context.Context, string, string, func(Snapshot) (pnl.Projection, error)) (WriteResult, error)
 }
 
+// RebuildProjection 在账户锁内用当前规则完整重算派生结果，保留权威输入和 data_version。
+// 即使旧派生行已损坏也可以重建，但输入哈希和规则版本复用仍会被校验。
 func (s *PortfolioDomain) RebuildProjection(ctx context.Context, id string) (WriteResult, error) {
 	if err := ctx.Err(); err != nil {
 		return WriteResult{}, err
@@ -23,7 +25,7 @@ func (s *PortfolioDomain) RebuildProjection(ctx context.Context, id string) (Wri
 	}
 	storage, ok := s.storage.(IProjectionRepository)
 	if !ok {
-		return WriteResult{}, problem("UNAVAILABLE", "REBUILD_UNSUPPORTED", "", "")
+		return WriteResult{}, errorx.New("UNAVAILABLE", "REBUILD_UNSUPPORTED", "", "")
 	}
 	now, err := s.clock()
 	if err != nil {
@@ -31,10 +33,11 @@ func (s *PortfolioDomain) RebuildProjection(ctx context.Context, id string) (Wri
 	}
 	result, err := storage.RebuildProjection(ctx, id, s.rulesVersion, func(snap Snapshot) (pnl.Projection, error) {
 		if snap.Account.ID != id {
-			return pnl.Projection{}, problem("INTERNAL_ERROR", "INVALID_SNAPSHOT", "account_id", "")
+			return pnl.Projection{}, errorx.New("INTERNAL_ERROR", "INVALID_SNAPSHOT", "account_id", "")
 		}
+		// 同名规则不能偷偷改变内容；显式重建也不能绕过规则版本复用校验。
 		if snap.Account.RulesVersion == s.rulesVersion && snap.Account.RulesDigest != "" && snap.Account.RulesDigest != s.rulesDigest {
-			return pnl.Projection{}, problem("VALIDATION_FAILED", "RULES_VERSION_REUSED", "rules_version", "")
+			return pnl.Projection{}, errorx.New("VALIDATION_FAILED", "RULES_VERSION_REUSED", "rules_version", "")
 		}
 		if err := ctx.Err(); err != nil {
 			return pnl.Projection{}, err
@@ -63,7 +66,7 @@ func (s *PortfolioDomain) RebuildProjection(ctx context.Context, id string) (Wri
 	return result, classify(err)
 }
 
-// No clock reads in callbacks: a waiting request may see a newer accepted input.
+// 回调不读取时钟：等待账户锁的请求可能读到比自身捕获时刻更新的已接受输入。
 func acceptedTime(now time.Time, snap Snapshot) time.Time {
 	if snap.Account.CreatedAt.After(now) {
 		now = snap.Account.CreatedAt
