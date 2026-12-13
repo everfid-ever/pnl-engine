@@ -37,7 +37,7 @@ httpx.PostProcess(ctx, c, &req, resp, err)
 ```
 
 - Controller 从 Provider 取得已注入 Service；不创建 Service/数据库/HTTP 客户端，不查询数据、实现金融规则或组装业务 DTO。
-- 认证公共入口、request_id、日志、健康特例与 net/http 生命周期在 `biz/adaptor/httpcompat`。此处实际调用 Hertz 引擎和生成的 Router，没有保留第二套业务 handler。
+- 认证、request_id、日志、健康特例与请求校验在 `biz/adaptor/middleware`、`biz/adaptor/controller` 和根 `router.go`；服务器直接使用 Hertz 引擎和生成的 Router，不保留 net/http 兼容层或第二套业务 handler。
 - 常规接口统一使用 `httpx.PostProcess`。固定响应协议遵守现行API契约的 HTTP 状态、错误信封、字段名、字符串金额、null 和空数组；专用兼容适配放 `pkg/httpx`，不得分散到 Controller。
 - Controller与就绪检查统一使用 `provider.Get().<Feature>Service`。HTTP入口在启动时初始化进程Provider；请求上下文只传取消、超时等请求信息，不承载Provider。Service/Domain禁止反查。
 - 真正流式接口只在 Controller 保留响应头、writer/hijack 等 HTTP 细节，业务编排仍进入 Service；当前 stream 仅返回原 M3 未启用声明。

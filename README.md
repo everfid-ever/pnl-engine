@@ -99,7 +99,7 @@ go run ./cmd/pnl-db rebuild --account demo --rules etc/rules.json
 ```bash
 export PNL_MYSQL_DSN='pnl:YOUR_PASSWORD@tcp(127.0.0.1:3306)/pnl_engine'
 export PNL_OPERATOR_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
-go run ./cmd/pnl-engine
+go run .
 ```
 
 默认127.0.0.1:8080；/healthz、/readyz无需Token，业务接口使用Authorization: Bearer。Token为32–256位字符，不放进URL；配置示例见[.env.example](.env.example)，程序不会自动读取该文件。服务不自动迁移或重建。

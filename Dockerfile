@@ -3,7 +3,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -o /out/pnl-engine ./cmd/pnl-engine \
+RUN CGO_ENABLED=0 go build -trimpath -o /out/pnl-engine . \
  && CGO_ENABLED=0 go build -trimpath -o /out/pnl-db ./cmd/pnl-db \
  && CGO_ENABLED=0 go build -trimpath -o /out/pnl-cli ./cmd/pnl-cli
 

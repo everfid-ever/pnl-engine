@@ -1,9 +1,7 @@
 package httpx
 
 import (
-	"io"
 	"mime"
-	"net/http"
 	"reflect"
 	"strings"
 
@@ -17,11 +15,13 @@ const BodyBytes int64 = 2 << 20
 
 func invalid(field string) error { return errorx.New("INVALID_REQUEST", "INVALID_FORMAT", field, "") }
 
-func readBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
-	if len(r.Header.Values("Content-Type")) != 1 || (r.Header.Get("Content-Encoding") != "" && r.Header.Get("Content-Encoding") != "identity") {
+func readBody(c *app.RequestContext) ([]byte, error) {
+	contentTypes := c.Request.Header.PeekAll("Content-Type")
+	encoding := string(c.Request.Header.Peek("Content-Encoding"))
+	if len(contentTypes) != 1 || (encoding != "" && encoding != "identity") {
 		return nil, invalid("Content-Type/Content-Encoding")
 	}
-	media, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	media, params, err := mime.ParseMediaType(string(contentTypes[0]))
 	if err != nil || media != "application/json" {
 		return nil, invalid("Content-Type")
 	}
@@ -30,38 +30,28 @@ func readBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 			return nil, invalid("Content-Type")
 		}
 	}
-	if r.ContentLength > BodyBytes {
+	if c.Request.Header.ContentLength() > int(BodyBytes) {
 		return nil, errorx.New("BATCH_TOO_LARGE", "BODY_BYTES", "body", "")
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, BodyBytes)
-	defer r.Body.Close()
-	b, err := io.ReadAll(r.Body)
-	if err != nil {
-		if _, ok := err.(*http.MaxBytesError); ok {
-			return nil, errorx.New("BATCH_TOO_LARGE", "BODY_BYTES", "body", "")
-		}
+	body := c.Request.Body()
+	if int64(len(body)) > BodyBytes {
+		return nil, errorx.New("BATCH_TOO_LARGE", "BODY_BYTES", "body", "")
+	}
+	if err := jsonstrict.Validate(body, false); err != nil {
 		return nil, invalid("body")
 	}
-	if err := jsonstrict.Validate(b, false); err != nil {
-		return nil, invalid("body")
-	}
-	return b, nil
+	return body, nil
 }
 
 func BindAndValidate(c *app.RequestContext, message any) error {
-	source, ok := c.Get("source_request")
-	if !ok {
-		return invalid("body")
-	}
-	r := source.(*http.Request)
-	if r.Method == "GET" && (r.ContentLength != 0 || len(r.TransferEncoding) > 0) {
+	if string(c.Request.Method()) == "GET" &&
+		(len(c.Request.Body()) != 0 || len(c.Request.Header.Peek("Transfer-Encoding")) > 0) {
 		return invalid("body")
 	}
 	var body []byte
-	if r.Method == "POST" {
-		w, _ := c.Get("source_writer")
+	if string(c.Request.Method()) == "POST" {
 		var err error
-		body, err = readBody(w.(http.ResponseWriter), r)
+		body, err = readBody(c)
 		if err != nil {
 			return err
 		}
@@ -84,7 +74,7 @@ func BindAndValidate(c *app.RequestContext, message any) error {
 	if account := value.FieldByName("AccountID"); account.IsValid() && account.Kind() == reflect.String {
 		c.Set("account_id", account.String())
 	}
-	query.SetString(r.URL.RawQuery)
+	query.SetString(string(c.Request.URI().QueryString()))
 	raw.SetBytes(body)
 	return nil
 }

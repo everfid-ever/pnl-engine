@@ -28,13 +28,15 @@ M1/M2是里程碑，规则版本、协议修订、state/checkpoint/publication�
 
 ```text
 .hz                               # hz 生成的目录配置
+main.go / router.go / router_gen.go # Hertz 入口与自定义路由
 idl/                              # api.thrift 聚合 + base.thrift + 四组业务模型/*_svc.thrift
-cmd/                              # pnl-engine / pnl-cli / pnl-db
+cmd/                              # pnl-cli / pnl-db
 biz/
   adaptor/
     controller/pnl_api/            # *_service.go：account/config/ingest/analysis 薄 Controller
+    controller/                    # 健康检查与通知流自定义 handler
+    middleware/                   # 认证、request_id、日志、超时与恢复
     router/pnl_api/                # Hertz 生成 Router 与 middleware scaffold
-    httpcompat/                   # v0.3 net/http 生命周期/认证/日志 → Hertz
     csvimport/                    # 有界 CSV → HTTP
   application/
     dto/{base,account,config,ingest,analysis,pnl_api}/ # 真实 Thrift 生成代码
@@ -201,7 +203,7 @@ go run ./cmd/pnl-db migrate
 # target-rules.json 由操作者按目标规则提供。
 go run ./cmd/pnl-db rebuild --account ACCOUNT_ID --rules ./target-rules.json
 go run ./cmd/pnl-db verify-recovery --account ACCOUNT_ID --rules ./target-rules.json
-PNL_RULES_FILE=./target-rules.json go run ./cmd/pnl-engine
+PNL_RULES_FILE=./target-rules.json go run .
 ```
 
 维护命令默认2分钟超时，支持--timeout；migrate输出schema_version=4。默认使用etc/rules.json的zeng-pnl-v3固定权重规则；更换资产集合必须新规则版本和显式重建。重建只更新派生状态/规则及发布头，不改变输入和data_version。完整启动和导入命令见[README](../README.md)。
