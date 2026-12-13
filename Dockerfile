@@ -11,8 +11,8 @@ FROM alpine:3.23.0
 WORKDIR /app
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /out/ ./
-COPY config/rules.json ./config/rules.json
+COPY etc/rules.json ./etc/rules.json
 USER 65532:65532
-ENV PNL_ADDR=0.0.0.0:8080 PNL_RULES_FILE=/app/config/rules.json
+ENV PNL_ADDR=0.0.0.0:8080 PNL_RULES_FILE=/app/etc/rules.json
 EXPOSE 8080
 ENTRYPOINT ["/app/pnl-engine"]

@@ -11,7 +11,7 @@ import (
 )
 
 // Decimal 是不可变数值，零值表示零，不向调用方暴露可变的 apd 对象。
-type Decimal struct{
+type Decimal struct {
 	value *apd.Decimal
 }
 

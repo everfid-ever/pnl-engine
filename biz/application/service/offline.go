@@ -1,4 +1,4 @@
-package offline
+package service
 
 import (
 	"github.com/google/wire"

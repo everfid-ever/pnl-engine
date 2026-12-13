@@ -8,12 +8,7 @@ package provider
 
 import (
 	"context"
-	"github.com/everfid-ever/pnl-engine/biz/application/service/account"
-	"github.com/everfid-ever/pnl-engine/biz/application/service/analysis"
-	"github.com/everfid-ever/pnl-engine/biz/application/service/config"
-	"github.com/everfid-ever/pnl-engine/biz/application/service/ingest"
-	"github.com/everfid-ever/pnl-engine/biz/application/service/maintenance"
-	"github.com/everfid-ever/pnl-engine/biz/application/service/offline"
+	"github.com/everfid-ever/pnl-engine/biz/application/service"
 	"github.com/everfid-ever/pnl-engine/biz/conf"
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
@@ -34,19 +29,19 @@ func NewProvider(ctx context.Context, c conf.Config) (*Provider, func(), error) 
 		cleanup()
 		return nil, nil, err
 	}
-	accountService := &account.AccountService{
+	accountService := &service.AccountService{
 		PortfolioDomain: portfolioDomain,
 	}
-	configService := &config.ConfigService{
+	configService := &service.ConfigService{
 		PortfolioDomain: portfolioDomain,
 	}
-	ingestService := &ingest.IngestService{
+	ingestService := &service.IngestService{
 		PortfolioDomain: portfolioDomain,
 	}
-	analysisService := &analysis.AnalysisService{
+	analysisService := &service.AnalysisService{
 		PortfolioDomain: portfolioDomain,
 	}
-	maintenanceService := &maintenance.MaintenanceService{
+	maintenanceService := &service.MaintenanceService{
 		Domain:   portfolioDomain,
 		Database: store,
 	}
@@ -64,12 +59,12 @@ func NewProvider(ctx context.Context, c conf.Config) (*Provider, func(), error) 
 	}, nil
 }
 
-func NewOfflineService(r pnl.Rules) (offline.IOfflineService, error) {
+func NewOfflineService(r pnl.Rules) (service.IOfflineService, error) {
 	engine, err := pnl.New(r)
 	if err != nil {
 		return nil, err
 	}
-	offlineService := &offline.OfflineService{
+	offlineService := &service.OfflineService{
 		Calculator: engine,
 	}
 	return offlineService, nil

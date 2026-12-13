@@ -35,12 +35,10 @@ biz/
     controller/pnl_api/            # *_service.go：account/config/ingest/analysis 薄 Controller
     router/pnl_api/                # Hertz 生成 Router 与 middleware scaffold
     httpcompat/                   # v0.3 net/http 生命周期/认证/日志 → Hertz
-    internal/httpx/               # Controller 与 HTTP 入口共用的绑定和响应
     csvimport/                    # 有界 CSV → HTTP
   application/
     dto/{base,account,config,ingest,analysis,pnl_api}/ # 真实 Thrift 生成代码
-    service/{account,analysis,config,ingest,maintenance,offline}/
-    internal/                     # 应用层共用的请求校验和响应规则
+    service/                      # 单一 package service：account/analysis/config/ingest/maintenance/offline
   domain/
     portfolio/                    # IPortfolioDomain / DomainSet / 输入修订与发布
     pnl/                          # 跨离线与 HTTP 复用的纯金融内核
@@ -49,9 +47,10 @@ biz/
     internal/rowcodec/            # 持久化行与事件载荷编码
     internal/migration/           # 版本化 SQL、迁移校验与执行
   conf/                           # 配置读取与规则验证
+etc/rules.json                    # 运行规则文件
 provider/                         # Provider / wire.go / wire_gen.go
-pkg/{errorx,jsonstrict,authn}/
-scripts/check_generated.py        # 只读核验：复制后执行相同的 make update
+pkg/{errorx,jsonstrict,authn,httpx}/
+script/check_generated.py        # 只读核验：复制后执行相同的 make update
 Makefile                          # 直接 hz update / wire / check-generated / check
 ```
 
@@ -205,7 +204,7 @@ go run ./cmd/pnl-db verify-recovery --account ACCOUNT_ID --rules ./target-rules.
 PNL_RULES_FILE=./target-rules.json go run ./cmd/pnl-engine
 ```
 
-维护命令默认2分钟超时，支持--timeout；migrate输出schema_version=4。默认使用config/rules.json的zeng-pnl-v3固定权重规则；更换资产集合必须新规则版本和显式重建。重建只更新派生状态/规则及发布头，不改变输入和data_version。完整启动和导入命令见[README](../README.md)。
+维护命令默认2分钟超时，支持--timeout；migrate输出schema_version=4。默认使用etc/rules.json的zeng-pnl-v3固定权重规则；更换资产集合必须新规则版本和显式重建。重建只更新派生状态/规则及发布头，不改变输入和data_version。完整启动和导入命令见[README](../README.md)。
 
 CSV在adaptor/csvimport有界读取、保留物理行号，再经同一REST/Service/Domain导入；CLI不直写SQL或复制金融算法。事件500/价格1000/正文2MiB，同身份下一修订另起批；单文件32MiB。格式/服务端失败停止，已提交批次保留，按原身份重试；不承诺整文件原子性。
 

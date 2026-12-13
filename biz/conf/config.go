@@ -57,7 +57,7 @@ func Load(getenv func(string) string) (Config, error) {
 	// 两处都通过才说明该规则可作为本进程的运行身份。
 	file := getenv("PNL_RULES_FILE")
 	if file == "" {
-		file = "config/rules.json"
+		file = "etc/rules.json"
 	}
 	f, err := os.Open(file)
 	if err != nil {

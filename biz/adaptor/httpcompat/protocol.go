@@ -3,7 +3,7 @@ package httpcompat
 import (
 	"net/http"
 
-	"github.com/everfid-ever/pnl-engine/biz/adaptor/internal/httpx"
+	"github.com/everfid-ever/pnl-engine/pkg/httpx"
 )
 
 // failure 把错误转换为统一 JSON 响应，并把错误分类回填到日志 writer。

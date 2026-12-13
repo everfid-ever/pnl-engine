@@ -7,8 +7,8 @@ import (
 
 	"github.com/cloudwego/hertz/pkg/app"
 
-	"github.com/everfid-ever/pnl-engine/biz/adaptor/internal/httpx"
 	analysis1 "github.com/everfid-ever/pnl-engine/biz/application/dto/analysis"
+	"github.com/everfid-ever/pnl-engine/pkg/httpx"
 	"github.com/everfid-ever/pnl-engine/provider"
 )
 

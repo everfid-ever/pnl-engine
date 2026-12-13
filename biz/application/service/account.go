@@ -1,4 +1,4 @@
-package account
+package service
 
 import (
 	"context"
@@ -8,7 +8,6 @@ import (
 
 	api "github.com/everfid-ever/pnl-engine/biz/application/dto/account"
 	"github.com/everfid-ever/pnl-engine/biz/application/dto/base"
-	"github.com/everfid-ever/pnl-engine/biz/application/internal"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 )
 
@@ -24,22 +23,22 @@ var _ IAccountService = (*AccountService)(nil)
 var AccountServiceSet = wire.NewSet(wire.Struct(new(AccountService), "*"), wire.Bind(new(IAccountService), new(*AccountService)))
 
 func (s *AccountService) CreateAccount(ctx context.Context, req *api.CreateAccountReq) (*api.CreateAccountResp, error) {
-	if _, err := internal.Parameters(req, ""); err != nil {
+	if _, err := parameters(req, ""); err != nil {
 		return nil, err
 	}
-	b, err := internal.Body(req)
+	b, err := body(req)
 	if err != nil {
 		return nil, err
 	}
-	m, err := internal.Object(b, "account_id name", "account_id name", "")
+	m, err := object(b, "account_id name", "account_id name", "")
 	if err != nil {
 		return nil, err
 	}
-	id, err := internal.StringField(m, "account_id", "")
+	id, err := stringField(m, "account_id", "")
 	if err != nil {
 		return nil, err
 	}
-	name, err := internal.StringField(m, "name", "")
+	name, err := stringField(m, "name", "")
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +65,7 @@ func (s *AccountService) CreateAccount(ctx context.Context, req *api.CreateAccou
 			AccountID:   account.ID,
 			Name:        account.Name,
 			DataVersion: strconv.FormatUint(account.DataVersion, 10),
-			CreatedAt:   internal.UTC(account.CreatedAt),
+			CreatedAt:   utc(account.CreatedAt),
 		},
 		Meta:       meta,
 		HTTPStatus: status,
@@ -74,7 +73,7 @@ func (s *AccountService) CreateAccount(ctx context.Context, req *api.CreateAccou
 }
 
 func (s *AccountService) ListAccounts(ctx context.Context, req *api.ListAccountsReq) (*api.ListAccountsResp, error) {
-	if _, err := internal.Parameters(req, ""); err != nil {
+	if _, err := parameters(req, ""); err != nil {
 		return nil, err
 	}
 	accounts, err := s.PortfolioDomain.ListAccounts(ctx)
@@ -87,7 +86,7 @@ func (s *AccountService) ListAccounts(ctx context.Context, req *api.ListAccounts
 			AccountID:   account.ID,
 			Name:        account.Name,
 			DataVersion: strconv.FormatUint(account.DataVersion, 10),
-			CreatedAt:   internal.UTC(account.CreatedAt),
+			CreatedAt:   utc(account.CreatedAt),
 		})
 	}
 	return &api.ListAccountsResp{Data: &api.AccountListData{Items: items}, Meta: &base.Meta{}}, nil

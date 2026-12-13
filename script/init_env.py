@@ -11,7 +11,7 @@ password, root_password, token = (secrets.token_hex(32) for _ in range(3))
 content = (f"MYSQL_ROOT_PASSWORD={root_password}\nMYSQL_PASSWORD={password}\n"
            f"PNL_OPERATOR_TOKEN={token}\nPNL_HTTP_PORT=8080\n"
            f"PNL_MYSQL_DSN='pnl:{password}@tcp(127.0.0.1:3306)/pnl_engine'\n"
-           "PNL_ADDR=127.0.0.1:8080\nPNL_RULES_FILE=config/rules.json\n"
+           "PNL_ADDR=127.0.0.1:8080\nPNL_RULES_FILE=etc/rules.json\n"
            "PNL_REQUEST_TIMEOUT=30s\nPNL_SHUTDOWN_TIMEOUT=10s\n")
 try:
     fd = os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)

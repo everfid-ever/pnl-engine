@@ -13,7 +13,7 @@ M0–M2本地后端已验：完整金融指标、MySQL原子发布、14 REST、C
 ## 快速启动（Compose）
 
 ```bash
-python3 scripts/init_env.py
+python3 script/init_env.py
 docker compose up --build --detach --wait
 ```
 
@@ -72,7 +72,7 @@ go run ./cmd/pnl-cli replay --input ./portfolio.json --expect ./expected.json
 
 回放结果输出为 JSON。提供预期文件时，校验信息输出到 stderr，不符时以非零状态退出。
 
-输入文件显式提供now、from_date、to_date和完整events/prices历史；at可选，默认now。`--at`可覆盖持仓/占比截止点，期间指标仍使用日期区间。规则默认由纯函数提供，也可使用`--rules config/rules.json`；规则文件通过CLI读取，不由计算核心加载。
+输入文件显式提供now、from_date、to_date和完整events/prices历史；at可选，默认now。`--at`可覆盖持仓/占比截止点，期间指标仍使用日期区间。规则默认由纯函数提供，也可使用`--rules etc/rules.json`；规则文件通过CLI读取，不由计算核心加载。
 
 默认规则为`zeng-pnl-v3`（BTC/ETH各一个USDT币对，权重1），单币与多币共用FIXED_WEIGHT_V1计算；独立多币fixture仍使用其既有`zeng-pnl-v2`规则与指纹。版本代表完整规则身份，不代表里程碑。输入文件上限32MiB，单个JSON值、禁止重复/未知字段和null，嵌套最多64层。多计价币及第三币费用见[需求](docs/requirements.md)，HTTP/CSV导入限额不变。
 
@@ -85,7 +85,7 @@ go run ./cmd/pnl-cli replay --input ./portfolio.json --expect ./expected.json
 ```bash
 export PNL_MYSQL_DSN='pnl:YOUR_PASSWORD@tcp(127.0.0.1:3306)/pnl_engine'
 go run ./cmd/pnl-db migrate
-go run ./cmd/pnl-db rebuild --account demo --rules config/rules.json
+go run ./cmd/pnl-db rebuild --account demo --rules etc/rules.json
 ```
 
 迁移至004，建立原五张业务表、projection_checkpoints派生表和schema_migrations运维表；重复迁移校验版本/checksum，部分DDL失败保留dirty并拒绝继续。重建仅替换现有账户的派生结果/规则，保持输入和data_version；规则改变必须使用新版本。迁移、重建及恢复校验命令均支持--timeout，默认2分钟。

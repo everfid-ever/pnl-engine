@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/everfid-ever/pnl-engine/biz/adaptor/internal/httpx"
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
+	"github.com/everfid-ever/pnl-engine/pkg/httpx"
 	"github.com/everfid-ever/pnl-engine/provider"
 )
 

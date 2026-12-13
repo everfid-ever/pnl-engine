@@ -1,4 +1,4 @@
-package analysis
+package service
 
 import (
 	"context"
@@ -6,7 +6,6 @@ import (
 	"github.com/google/wire"
 
 	api "github.com/everfid-ever/pnl-engine/biz/application/dto/analysis"
-	"github.com/everfid-ever/pnl-engine/biz/application/internal"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 )
 
@@ -27,7 +26,7 @@ var _ IAnalysisService = (*AnalysisService)(nil)
 var AnalysisServiceSet = wire.NewSet(wire.Struct(new(AnalysisService), "*"), wire.Bind(new(IAnalysisService), new(*AnalysisService)))
 
 func (s *AnalysisService) GetPositions(ctx context.Context, req *api.GetPositionsReq) (*api.GetPositionsResp, error) {
-	v, err := internal.Parameters(req, "account_id at")
+	v, err := parameters(req, "account_id at")
 	if err != nil {
 		return nil, err
 	}
@@ -45,8 +44,8 @@ func (s *AnalysisService) GetPositions(ctx context.Context, req *api.GetPosition
 	m := new(presentation)
 	valuation := result.Valuation
 	data := &api.Valuation{
-		At:         internal.UTC(valuation.At),
-		EquityUsdt: m.FormatOptionalAmount(valuation.Equity),
+		At:         utc(valuation.At),
+		EquityUsdt: m.formatOptionalAmount(valuation.Equity),
 		Issues:     m.issues(valuation.Issues),
 	}
 	if valuation.Items != nil {
@@ -54,27 +53,27 @@ func (s *AnalysisService) GetPositions(ctx context.Context, req *api.GetPosition
 		for i, position := range valuation.Items {
 			var markAt *string
 			if position.MarkAt != nil {
-				at := internal.UTC(*position.MarkAt)
+				at := utc(*position.MarkAt)
 				markAt = &at
 			}
 			data.Items[i] = &api.Position{
 				Asset:           position.Asset,
-				Quantity:        m.FormatAmount(position.Quantity),
-				MarketValueUsdt: m.FormatOptionalAmount(position.Value),
-				MarkPriceUsdt:   m.FormatOptionalAmount(position.Mark),
+				Quantity:        m.formatAmount(position.Quantity),
+				MarketValueUsdt: m.formatOptionalAmount(position.Value),
+				MarkPriceUsdt:   m.formatOptionalAmount(position.Mark),
 				MarkAt:          markAt,
 				ValuationStatus: position.Status,
 			}
 		}
 	}
-	if m.Err != nil {
-		return nil, m.Err
+	if m.err != nil {
+		return nil, m.err
 	}
-	return &api.GetPositionsResp{Data: data, Meta: internal.ReadMeta(result.Meta, "ZENG_ASSET_CHANGE")}, nil
+	return &api.GetPositionsResp{Data: data, Meta: readMeta(result.Meta, "ZENG_ASSET_CHANGE")}, nil
 }
 
 func (s *AnalysisService) GetSummary(ctx context.Context, req *api.GetSummaryReq) (*api.GetSummaryResp, error) {
-	v, err := internal.Parameters(req, "account_id from_date to_date")
+	v, err := parameters(req, "account_id from_date to_date")
 	if err != nil {
 		return nil, err
 	}
@@ -94,23 +93,23 @@ func (s *AnalysisService) GetSummary(ctx context.Context, req *api.GetSummaryReq
 	data := &api.Summary{
 		FromDate:          summary.From,
 		ToDate:            summary.To,
-		StartEquityUsdt:   m.FormatOptionalAmount(summary.Opening),
-		EndEquityUsdt:     m.FormatOptionalAmount(summary.Closing),
-		ExternalInUsdt:    m.FormatAmount(summary.In),
-		ExternalOutUsdt:   m.FormatAmount(summary.Out),
-		PnlUsdt:           m.FormatOptionalAmount(summary.PNL),
-		CumulativePnlRate: m.FormatOptionalAmount(summary.CumulativeRate),
+		StartEquityUsdt:   m.formatOptionalAmount(summary.Opening),
+		EndEquityUsdt:     m.formatOptionalAmount(summary.Closing),
+		ExternalInUsdt:    m.formatAmount(summary.In),
+		ExternalOutUsdt:   m.formatAmount(summary.Out),
+		PnlUsdt:           m.formatOptionalAmount(summary.PNL),
+		CumulativePnlRate: m.formatOptionalAmount(summary.CumulativeRate),
 		RateMethod:        summary.RateMethod,
 		Issues:            m.issues(summary.Issues),
 	}
-	if m.Err != nil {
-		return nil, m.Err
+	if m.err != nil {
+		return nil, m.err
 	}
-	return &api.GetSummaryResp{Data: data, Meta: internal.ReadMeta(result.Meta, "ZENG_ASSET_CHANGE")}, nil
+	return &api.GetSummaryResp{Data: data, Meta: readMeta(result.Meta, "ZENG_ASSET_CHANGE")}, nil
 }
 
 func (s *AnalysisService) GetDaily(ctx context.Context, req *api.GetDailyReq) (*api.GetDailyResp, error) {
-	v, err := internal.Parameters(req, "account_id from_date to_date asset")
+	v, err := parameters(req, "account_id from_date to_date asset")
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +118,7 @@ func (s *AnalysisService) GetDaily(ctx context.Context, req *api.GetDailyReq) (*
 		return nil, err
 	}
 	// asset 只切换返回的日序列维度，不改变账户级汇总口径。
-	asset, err := internal.Filter(v, "asset", internal.MatchAsset)
+	asset, err := filter(v, "asset", matchAsset)
 	if err != nil {
 		return nil, err
 	}
@@ -135,25 +134,25 @@ func (s *AnalysisService) GetDaily(ctx context.Context, req *api.GetDailyReq) (*
 		for i, day := range result.Items {
 			data.Items[i] = &api.DailyPoint{
 				Date:              day.Date,
-				OpeningValueUsdt:  m.FormatOptionalAmount(day.Opening),
-				ClosingValueUsdt:  m.FormatOptionalAmount(day.Closing),
-				ExternalInUsdt:    m.FormatAmount(day.In),
-				ExternalOutUsdt:   m.FormatAmount(day.Out),
-				PnlUsdt:           m.FormatOptionalAmount(day.PNL),
-				DailyPnlRate:      m.FormatOptionalAmount(day.Rate),
-				CumulativePnlRate: m.FormatOptionalAmount(day.CumulativeRate),
+				OpeningValueUsdt:  m.formatOptionalAmount(day.Opening),
+				ClosingValueUsdt:  m.formatOptionalAmount(day.Closing),
+				ExternalInUsdt:    m.formatAmount(day.In),
+				ExternalOutUsdt:   m.formatAmount(day.Out),
+				PnlUsdt:           m.formatOptionalAmount(day.PNL),
+				DailyPnlRate:      m.formatOptionalAmount(day.Rate),
+				CumulativePnlRate: m.formatOptionalAmount(day.CumulativeRate),
 				Issues:            m.issues(day.Issues),
 			}
 		}
 	}
-	if m.Err != nil {
-		return nil, m.Err
+	if m.err != nil {
+		return nil, m.err
 	}
-	return &api.GetDailyResp{Data: data, Meta: internal.ReadMeta(result.Meta, "ZENG_ASSET_CHANGE")}, nil
+	return &api.GetDailyResp{Data: data, Meta: readMeta(result.Meta, "ZENG_ASSET_CHANGE")}, nil
 }
 
 func (s *AnalysisService) GetTradePNL(ctx context.Context, req *api.GetTradePNLReq) (*api.GetTradePNLResp, error) {
-	v, err := internal.Parameters(req, "account_id from_date to_date asset symbol mode")
+	v, err := parameters(req, "account_id from_date to_date asset symbol mode")
 	if err != nil {
 		return nil, err
 	}
@@ -168,15 +167,15 @@ func (s *AnalysisService) GetTradePNL(ctx context.Context, req *api.GetTradePNLR
 		case "cumulative":
 			q.Cumulative = true
 		default:
-			return nil, internal.Invalid("mode")
+			return nil, invalid("mode")
 		}
 	}
 	// asset 与 symbol 互斥：前者看单资产跨币对，后者看单币对跨资产。
-	asset, err := internal.Filter(v, "asset", internal.MatchAsset)
+	asset, err := filter(v, "asset", matchAsset)
 	if err != nil {
 		return nil, err
 	}
-	symbol, err := internal.Filter(v, "symbol", internal.MatchSymbol)
+	symbol, err := filter(v, "symbol", matchSymbol)
 	if err != nil {
 		return nil, err
 	}
@@ -193,36 +192,36 @@ func (s *AnalysisService) GetTradePNL(ctx context.Context, req *api.GetTradePNLR
 			if trade.RawQuote != nil {
 				rawQuote = &api.RawQuote{
 					Asset:      trade.RawQuote.Asset,
-					BuyAmount:  m.FormatAmount(trade.RawQuote.BuyAmount),
-					SellAmount: m.FormatAmount(trade.RawQuote.SellAmount),
+					BuyAmount:  m.formatAmount(trade.RawQuote.BuyAmount),
+					SellAmount: m.formatAmount(trade.RawQuote.SellAmount),
 				}
 			}
 			item := &api.TradePNL{
 				RawQuote:             rawQuote,
 				BaseMarketValues:     m.baseMarketValues(trade.BaseMarketValues),
-				TotalBuyBaseAmount:   m.FormatAmount(trade.BuyQuantity),
-				TotalBuyValueUsdt:    m.FormatOptionalAmount(trade.BuyValue),
-				TotalSellBaseAmount:  m.FormatAmount(trade.SellQuantity),
-				TotalSellValueUsdt:   m.FormatAmount(trade.SellValue),
-				AverageBuyPriceUsdt:  m.FormatOptionalAmount(trade.AverageBuy),
-				AverageSellPriceUsdt: m.FormatOptionalAmount(trade.AverageSell),
-				MatchedBaseAmount:    m.FormatAmount(trade.Matched),
-				HoldingBaseAmount:    m.FormatAmount(trade.Holding),
+				TotalBuyBaseAmount:   m.formatAmount(trade.BuyQuantity),
+				TotalBuyValueUsdt:    m.formatOptionalAmount(trade.BuyValue),
+				TotalSellBaseAmount:  m.formatAmount(trade.SellQuantity),
+				TotalSellValueUsdt:   m.formatAmount(trade.SellValue),
+				AverageBuyPriceUsdt:  m.formatOptionalAmount(trade.AverageBuy),
+				AverageSellPriceUsdt: m.formatOptionalAmount(trade.AverageSell),
+				MatchedBaseAmount:    m.formatAmount(trade.Matched),
+				HoldingBaseAmount:    m.formatAmount(trade.Holding),
 			}
 			if trade.Fees != nil {
 				item.FeeByAsset = make(map[string]string, len(trade.Fees))
 				for asset, fee := range trade.Fees {
-					item.FeeByAsset[asset] = m.FormatAmount(fee)
+					item.FeeByAsset[asset] = m.formatAmount(fee)
 				}
 			}
-			item.TotalFeeValueUsdt = m.FormatAmount(trade.FeeValue)
-			item.PtFeeValueUsdt = m.FormatAmount(trade.PTFeeValue)
-			item.ClosingPnlUsdt = m.FormatOptionalAmount(trade.ClosingPNL)
-			item.UnrealizedPnlUsdt = m.FormatOptionalAmount(trade.UnrealizedPNL)
-			item.TotalPnlUsdt = m.FormatOptionalAmount(trade.TotalPNL)
-			item.Roi = m.FormatOptionalAmount(trade.ROI)
-			item.DilutedCostUsdt = m.FormatOptionalAmount(trade.DilutedCost)
-			item.LastPriceUsdt = m.FormatOptionalAmount(trade.LastPrice)
+			item.TotalFeeValueUsdt = m.formatAmount(trade.FeeValue)
+			item.PtFeeValueUsdt = m.formatAmount(trade.PTFeeValue)
+			item.ClosingPnlUsdt = m.formatOptionalAmount(trade.ClosingPNL)
+			item.UnrealizedPnlUsdt = m.formatOptionalAmount(trade.UnrealizedPNL)
+			item.TotalPnlUsdt = m.formatOptionalAmount(trade.TotalPNL)
+			item.Roi = m.formatOptionalAmount(trade.ROI)
+			item.DilutedCostUsdt = m.formatOptionalAmount(trade.DilutedCost)
+			item.LastPriceUsdt = m.formatOptionalAmount(trade.LastPrice)
 			item.Issues = m.issues(trade.Issues)
 			if result.Scope == "asset" {
 				item.Asset = &trade.Asset
@@ -236,26 +235,26 @@ func (s *AnalysisService) GetTradePNL(ctx context.Context, req *api.GetTradePNLR
 	totals := result.Totals
 	data.Totals = &api.TradeTotals{
 		BaseMarketValues:   m.baseMarketValues(totals.BaseMarketValues),
-		TotalBuyValueUsdt:  m.FormatOptionalAmount(totals.BuyValue),
-		TotalSellValueUsdt: m.FormatAmount(totals.SellValue),
-		TotalFeeValueUsdt:  m.FormatAmount(totals.FeeValue),
-		PtFeeValueUsdt:     m.FormatAmount(totals.PTFeeValue),
-		ClosingPnlUsdt:     m.FormatOptionalAmount(totals.ClosingPNL),
-		UnrealizedPnlUsdt:  m.FormatOptionalAmount(totals.UnrealizedPNL),
-		TotalPnlUsdt:       m.FormatOptionalAmount(totals.TotalPNL),
-		Roi:                m.FormatOptionalAmount(totals.ROI),
+		TotalBuyValueUsdt:  m.formatOptionalAmount(totals.BuyValue),
+		TotalSellValueUsdt: m.formatAmount(totals.SellValue),
+		TotalFeeValueUsdt:  m.formatAmount(totals.FeeValue),
+		PtFeeValueUsdt:     m.formatAmount(totals.PTFeeValue),
+		ClosingPnlUsdt:     m.formatOptionalAmount(totals.ClosingPNL),
+		UnrealizedPnlUsdt:  m.formatOptionalAmount(totals.UnrealizedPNL),
+		TotalPnlUsdt:       m.formatOptionalAmount(totals.TotalPNL),
+		Roi:                m.formatOptionalAmount(totals.ROI),
 	}
 	data.Issues = m.issues(result.Issues)
-	if m.Err != nil {
-		return nil, m.Err
+	if m.err != nil {
+		return nil, m.err
 	}
-	meta := internal.ReadMeta(result.Meta, "ZENG_PERIOD_AGGREGATE")
+	meta := readMeta(result.Meta, "ZENG_PERIOD_AGGREGATE")
 	meta.ValueBasis = "QUOTE_CONVERTED"
 	return &api.GetTradePNLResp{Data: data, Meta: meta}, nil
 }
 
 func (s *AnalysisService) GetAllocation(ctx context.Context, req *api.GetAllocationReq) (*api.GetAllocationResp, error) {
-	v, err := internal.Parameters(req, "account_id at")
+	v, err := parameters(req, "account_id at")
 	if err != nil {
 		return nil, err
 	}
@@ -268,28 +267,28 @@ func (s *AnalysisService) GetAllocation(ctx context.Context, req *api.GetAllocat
 	if err != nil {
 		return nil, err
 	}
-	data := &api.AllocationData{At: internal.UTC(result.At)}
+	data := &api.AllocationData{At: utc(result.At)}
 	m := new(presentation)
-	data.EquityUsdt = m.FormatOptionalAmount(result.Equity)
+	data.EquityUsdt = m.formatOptionalAmount(result.Equity)
 	if result.Items != nil {
 		data.Items = make([]*api.Allocation, len(result.Items))
 		for i, allocation := range result.Items {
 			data.Items[i] = &api.Allocation{
 				Asset:           allocation.Asset,
-				MarketValueUsdt: m.FormatOptionalAmount(allocation.Value),
-				Ratio:           m.FormatOptionalAmount(allocation.Ratio),
+				MarketValueUsdt: m.formatOptionalAmount(allocation.Value),
+				Ratio:           m.formatOptionalAmount(allocation.Ratio),
 			}
 		}
 	}
 	data.Issues = m.issues(result.Issues)
-	if m.Err != nil {
-		return nil, m.Err
+	if m.err != nil {
+		return nil, m.err
 	}
-	return &api.GetAllocationResp{Data: data, Meta: internal.ReadMeta(result.Meta, "ZENG_ASSET_CHANGE")}, nil
+	return &api.GetAllocationResp{Data: data, Meta: readMeta(result.Meta, "ZENG_ASSET_CHANGE")}, nil
 }
 
 func (s *AnalysisService) GetBTCBenchmark(ctx context.Context, req *api.GetBTCBenchmarkReq) (*api.GetBTCBenchmarkResp, error) {
-	v, err := internal.Parameters(req, "account_id from_date to_date")
+	v, err := parameters(req, "account_id from_date to_date")
 	if err != nil {
 		return nil, err
 	}
@@ -308,13 +307,13 @@ func (s *AnalysisService) GetBTCBenchmark(ctx context.Context, req *api.GetBTCBe
 	data := &api.BenchmarkData{
 		FromDate:       result.Report.Summary.From,
 		ToDate:         result.Report.Summary.To,
-		StartPriceUsdt: m.FormatOptionalAmount(benchmark.StartPrice),
-		EndPriceUsdt:   m.FormatOptionalAmount(benchmark.EndPrice),
-		BtcReturnRate:  m.FormatOptionalAmount(benchmark.Rate),
+		StartPriceUsdt: m.formatOptionalAmount(benchmark.StartPrice),
+		EndPriceUsdt:   m.formatOptionalAmount(benchmark.EndPrice),
+		BtcReturnRate:  m.formatOptionalAmount(benchmark.Rate),
 		Issues:         m.issues(benchmark.Issues),
 	}
-	if m.Err != nil {
-		return nil, m.Err
+	if m.err != nil {
+		return nil, m.err
 	}
-	return &api.GetBTCBenchmarkResp{Data: data, Meta: internal.ReadMeta(result.Meta, "ZENG_ASSET_CHANGE")}, nil
+	return &api.GetBTCBenchmarkResp{Data: data, Meta: readMeta(result.Meta, "ZENG_ASSET_CHANGE")}, nil
 }

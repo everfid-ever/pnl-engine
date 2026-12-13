@@ -1,4 +1,4 @@
-package internal
+package service
 
 import (
 	"encoding/json"
@@ -15,40 +15,40 @@ var assetSyntax = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,15}$`)
 var symbolSyntax = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,15}-[A-Z][A-Z0-9]{0,15}$`)
 var timestamp = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?Z$`)
 
-func MatchAsset(s string) bool  { return assetSyntax.MatchString(s) }
-func MatchSymbol(s string) bool { return symbolSyntax.MatchString(s) }
+func matchAsset(s string) bool  { return assetSyntax.MatchString(s) }
+func matchSymbol(s string) bool { return symbolSyntax.MatchString(s) }
 
-func Invalid(field string) error {
+func invalid(field string) error {
 	return errorx.New("INVALID_REQUEST", "INVALID_FORMAT", field, "")
 }
-func Object(b []byte, allowed, required string, field string) (map[string]json.RawMessage, error) {
+func object(b []byte, allowed, required string, field string) (map[string]json.RawMessage, error) {
 	m, err := jsonstrict.Object(b, strings.Fields(allowed), strings.Fields(required))
 	if err != nil {
-		return nil, Invalid(field)
+		return nil, invalid(field)
 	}
 	return m, nil
 }
-func StringField(m map[string]json.RawMessage, k, field string) (string, error) {
+func stringField(m map[string]json.RawMessage, k, field string) (string, error) {
 	var v string
 	if len(m[k]) == 0 || json.Unmarshal(m[k], &v) != nil {
-		return "", Invalid(field + "/" + k)
+		return "", invalid(field + "/" + k)
 	}
 	return v, nil
 }
-func ParseTime(s, field string) (time.Time, error) {
+func parseTime(s, field string) (time.Time, error) {
 	if !timestamp.MatchString(s) {
-		return time.Time{}, Invalid(field)
+		return time.Time{}, invalid(field)
 	}
 	v, err := time.Parse(time.RFC3339Nano, s)
 	if err != nil || v.Year() < 1000 {
-		return time.Time{}, Invalid(field)
+		return time.Time{}, invalid(field)
 	}
 	return v.UTC(), nil
 }
-func Parameters(req requestSource, names string) (url.Values, error) {
+func parameters(req requestSource, names string) (url.Values, error) {
 	v, err := requestValues(req)
 	if err != nil {
-		return nil, Invalid("query")
+		return nil, invalid("query")
 	}
 	allowed := make(map[string]bool)
 	for _, k := range strings.Fields(names) {
@@ -56,21 +56,21 @@ func Parameters(req requestSource, names string) (url.Values, error) {
 	}
 	for k, values := range v {
 		if !allowed[k] || len(values) != 1 {
-			return nil, Invalid("query")
+			return nil, invalid("query")
 		}
 	}
 	if allowed["account_id"] && v.Get("account_id") == "" {
-		return nil, Invalid("account_id")
+		return nil, invalid("account_id")
 	}
 	return v, nil
 }
-func Filter(v url.Values, name string, match func(string) bool) (string, error) {
+func filter(v url.Values, name string, match func(string) bool) (string, error) {
 	s, ok := v[name]
 	if !ok {
 		return "", nil
 	}
 	if !match(s[0]) {
-		return "", Invalid(name)
+		return "", invalid(name)
 	}
 	return s[0], nil
 }

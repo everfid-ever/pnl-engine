@@ -15,7 +15,7 @@ update:
 generate update-macos: update
 
 check-generated:
-	HZ="$(HZ)" IDL_DIR="$(abspath $(IDL_DIR))" python3 scripts/check_generated.py
+	HZ="$(HZ)" IDL_DIR="$(abspath $(IDL_DIR))" python3 script/check_generated.py
 
 wire:
 	$(WIRE) ./provider

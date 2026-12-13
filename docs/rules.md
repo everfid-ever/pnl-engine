@@ -8,7 +8,7 @@
 
 ## 1. 配置校验
 
-默认配置见[规则文件](../config/rules.json)。trade_allocation含policy和weights_by_base，两个键都必须提供；policy精确为FIXED_WEIGHT_V1。按已配置symbol的base分组：
+默认配置见[规则文件](../etc/rules.json)。trade_allocation含policy和weights_by_base，两个键都必须提供；policy精确为FIXED_WEIGHT_V1。按已配置symbol的base分组：
 
 | 条件 | 校验/规范化 |
 |---|---|

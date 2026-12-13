@@ -1,4 +1,4 @@
-package ingest
+package service
 
 import (
 	"encoding/json"
@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/everfid-ever/pnl-engine/biz/application/internal"
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
@@ -24,12 +23,12 @@ func business(reason, field string) error {
 // decimalField 先用正则限制十进制文本形式，再解析为定点数；
 // 全程不经过 float，避免精度和科学计数法带来的歧义。
 func decimalField(m map[string]json.RawMessage, k, field string) (pnl.Decimal, error) {
-	s, err := internal.StringField(m, k, field)
+	s, err := stringField(m, k, field)
 	if err != nil {
 		return pnl.Decimal{}, err
 	}
 	if !ordinary.MatchString(s) {
-		return pnl.Decimal{}, internal.Invalid(field + "/" + k)
+		return pnl.Decimal{}, invalid(field + "/" + k)
 	}
 	d, err := pnl.ParseDecimal(s)
 	if err != nil {
@@ -41,11 +40,11 @@ func decimalField(m map[string]json.RawMessage, k, field string) (pnl.Decimal, e
 // unsigned 只接受纯数字串；修订号、序号等业务标识不允许前导零或符号。
 func unsigned(s, field string, bits int, zero bool) (uint64, error) {
 	if !digits.MatchString(s) {
-		return 0, internal.Invalid(field)
+		return 0, invalid(field)
 	}
 	v, err := strconv.ParseUint(s, 10, bits)
 	if err != nil || (!zero && v == 0) {
-		return 0, internal.Invalid(field)
+		return 0, invalid(field)
 	}
 	return v, nil
 }
@@ -54,9 +53,9 @@ func revision(b []byte, field string) (uint32, error) {
 	return uint32(v), err
 }
 func codedString(m map[string]json.RawMessage, k, field string, match func(string) bool) (string, error) {
-	s, err := internal.StringField(m, k, field)
+	s, err := stringField(m, k, field)
 	if err == nil && !match(s) {
-		err = internal.Invalid(field + "/" + k)
+		err = invalid(field + "/" + k)
 	}
 	return s, err
 }
@@ -64,12 +63,12 @@ func codedString(m map[string]json.RawMessage, k, field string, match func(strin
 // holding 解析期初/充提共用的持仓结构；total_cost_usdt 可选，
 // 其含义由 basis_mode 决定，解析阶段不做金融解释。
 func holding(b []byte, field string) (pnl.Holding, error) {
-	m, err := internal.Object(b, "asset quantity basis_mode total_cost_usdt", "asset quantity basis_mode", field)
+	m, err := object(b, "asset quantity basis_mode total_cost_usdt", "asset quantity basis_mode", field)
 	if err != nil {
 		return pnl.Holding{}, err
 	}
 	h := pnl.Holding{}
-	h.Asset, err = codedString(m, "asset", field, internal.MatchAsset)
+	h.Asset, err = codedString(m, "asset", field, matchAsset)
 	if err != nil {
 		return h, err
 	}
@@ -77,7 +76,7 @@ func holding(b []byte, field string) (pnl.Holding, error) {
 	if err != nil {
 		return h, err
 	}
-	s, err := internal.StringField(m, "basis_mode", field)
+	s, err := stringField(m, "basis_mode", field)
 	if err != nil {
 		return h, err
 	}
@@ -95,16 +94,16 @@ func holding(b []byte, field string) (pnl.Holding, error) {
 // trade 保留原始成交数量/金额、quote 换算值和费用分类；
 // 费用资产可以与交易资产不同，估值由后续计算统一处理。
 func trade(b []byte, field string) (pnl.Trade, error) {
-	m, err := internal.Object(b, "symbol side quantity price quote_amount fee_asset fee_amount fee_category", "symbol side quantity price quote_amount fee_asset fee_amount", field)
+	m, err := object(b, "symbol side quantity price quote_amount fee_asset fee_amount fee_category", "symbol side quantity price quote_amount fee_asset fee_amount", field)
 	if err != nil {
 		return pnl.Trade{}, err
 	}
 	t := pnl.Trade{}
-	t.Symbol, err = codedString(m, "symbol", field, internal.MatchSymbol)
+	t.Symbol, err = codedString(m, "symbol", field, matchSymbol)
 	if err != nil {
 		return t, err
 	}
-	t.Side, err = internal.StringField(m, "side", field)
+	t.Side, err = stringField(m, "side", field)
 	if err != nil {
 		return t, err
 	}
@@ -120,7 +119,7 @@ func trade(b []byte, field string) (pnl.Trade, error) {
 	if err != nil {
 		return t, err
 	}
-	t.FeeAsset, err = codedString(m, "fee_asset", field, internal.MatchAsset)
+	t.FeeAsset, err = codedString(m, "fee_asset", field, matchAsset)
 	if err != nil {
 		return t, err
 	}
@@ -129,7 +128,7 @@ func trade(b []byte, field string) (pnl.Trade, error) {
 		return t, err
 	}
 	if _, ok := m["fee_category"]; ok {
-		t.FeeCategory, err = internal.StringField(m, "fee_category", field)
+		t.FeeCategory, err = stringField(m, "fee_category", field)
 	}
 	return t, err
 }
@@ -137,7 +136,7 @@ func trade(b []byte, field string) (pnl.Trade, error) {
 // event 按类型解析载荷：VOID 只允许身份和修订，OPENING/充提/成交
 // 各自有独立字段集；未知类型直接拒绝，避免宽松透传。
 func event(b []byte, field string) (pnl.Event, error) {
-	m, err := internal.Object(b, "event_id revision type occurred_at sequence payload", "event_id revision type", field)
+	m, err := object(b, "event_id revision type occurred_at sequence payload", "event_id revision type", field)
 	if err != nil {
 		return pnl.Event{}, err
 	}
@@ -150,7 +149,7 @@ func event(b []byte, field string) (pnl.Event, error) {
 	if err != nil {
 		return e, err
 	}
-	s, err := internal.StringField(m, "type", field)
+	s, err := stringField(m, "type", field)
 	if err != nil {
 		return e, err
 	}
@@ -158,19 +157,19 @@ func event(b []byte, field string) (pnl.Event, error) {
 	// 删除事件不携带发生时间/序号/载荷，防止同一删除被解释成不同业务时点。
 	if e.Type == pnl.Void {
 		if len(m) != 3 {
-			return e, internal.Invalid(field)
+			return e, invalid(field)
 		}
 		return e, nil
 	}
-	s, err = internal.StringField(m, "occurred_at", field)
+	s, err = stringField(m, "occurred_at", field)
 	if err != nil {
 		return e, err
 	}
-	e.OccurredAt, err = internal.ParseTime(s, field+"/occurred_at")
+	e.OccurredAt, err = parseTime(s, field+"/occurred_at")
 	if err != nil {
 		return e, err
 	}
-	s, err = internal.StringField(m, "sequence", field)
+	s, err = stringField(m, "sequence", field)
 	if err != nil {
 		return e, err
 	}
@@ -180,13 +179,13 @@ func event(b []byte, field string) (pnl.Event, error) {
 	}
 	switch e.Type {
 	case pnl.Opening:
-		v, err := internal.Object(m["payload"], "holdings", "holdings", field+"/payload")
+		v, err := object(m["payload"], "holdings", "holdings", field+"/payload")
 		if err != nil {
 			return e, err
 		}
 		var rows []json.RawMessage
 		if json.Unmarshal(v["holdings"], &rows) != nil {
-			return e, internal.Invalid(field + "/payload/holdings")
+			return e, invalid(field + "/payload/holdings")
 		}
 		// 期初持仓数量上限同时约束请求体大小和后续分配计算量。
 		if len(rows) > 100 {
@@ -219,20 +218,20 @@ func event(b []byte, field string) (pnl.Event, error) {
 
 // price 解析价格观测；voided=true 表示该观测作废，此时必须没有价格值。
 func price(b []byte, field string) (pnl.Price, error) {
-	m, err := internal.Object(b, "asset observed_at revision voided price_usdt", "asset observed_at revision", field)
+	m, err := object(b, "asset observed_at revision voided price_usdt", "asset observed_at revision", field)
 	if err != nil {
 		return pnl.Price{}, err
 	}
 	p := pnl.Price{}
-	p.Asset, err = codedString(m, "asset", field, internal.MatchAsset)
+	p.Asset, err = codedString(m, "asset", field, matchAsset)
 	if err != nil {
 		return p, err
 	}
-	s, err := internal.StringField(m, "observed_at", field)
+	s, err := stringField(m, "observed_at", field)
 	if err != nil {
 		return p, err
 	}
-	p.ObservedAt, err = internal.ParseTime(s, field+"/observed_at")
+	p.ObservedAt, err = parseTime(s, field+"/observed_at")
 	if err != nil {
 		return p, err
 	}
@@ -242,13 +241,13 @@ func price(b []byte, field string) (pnl.Price, error) {
 	}
 	if b, ok := m["voided"]; ok {
 		if json.Unmarshal(b, &p.Voided) != nil {
-			return p, internal.Invalid(field + "/voided")
+			return p, invalid(field + "/voided")
 		}
 	}
 	_, hasPrice := m["price_usdt"]
 	if p.Voided {
 		if hasPrice {
-			return p, internal.Invalid(field + "/price_usdt")
+			return p, invalid(field + "/price_usdt")
 		}
 	} else {
 		v, err := decimalField(m, "price_usdt", field)
@@ -263,20 +262,20 @@ func price(b []byte, field string) (pnl.Price, error) {
 // batch 提取 account_id 和记录数组，并执行批次数量上限检查；
 // 严格解析放在调用方逐条进行，便于返回精确的失败位置。
 func batch(b []byte, name string, limit int) (string, []json.RawMessage, error) {
-	m, err := internal.Object(b, "account_id "+name, name, "")
+	m, err := object(b, "account_id "+name, name, "")
 	if err != nil {
 		return "", nil, err
 	}
-	id, err := internal.StringField(m, "account_id", "")
+	id, err := stringField(m, "account_id", "")
 	if err != nil {
 		return "", nil, err
 	}
 	if id == "" {
-		return "", nil, internal.Invalid("/account_id")
+		return "", nil, invalid("/account_id")
 	}
 	var rows []json.RawMessage
 	if json.Unmarshal(m[name], &rows) != nil {
-		return "", nil, internal.Invalid("/" + name)
+		return "", nil, invalid("/" + name)
 	}
 	if len(rows) > limit {
 		return "", nil, errorx.New("BATCH_TOO_LARGE", strings.ToUpper(name), "/"+name, "")

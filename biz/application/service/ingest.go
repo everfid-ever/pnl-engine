@@ -1,4 +1,4 @@
-package ingest
+package service
 
 import (
 	"context"
@@ -9,7 +9,6 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/biz/application/dto/base"
 	api "github.com/everfid-ever/pnl-engine/biz/application/dto/ingest"
-	"github.com/everfid-ever/pnl-engine/biz/application/internal"
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 )
@@ -28,10 +27,10 @@ var _ IIngestService = (*IngestService)(nil)
 var IngestServiceSet = wire.NewSet(wire.Struct(new(IngestService), "*"), wire.Bind(new(IIngestService), new(*IngestService)))
 
 func (s *IngestService) ImportEvents(ctx context.Context, req *api.ImportEventsReq) (*api.ImportEventsResp, error) {
-	if _, err := internal.Parameters(req, ""); err != nil {
+	if _, err := parameters(req, ""); err != nil {
 		return nil, err
 	}
-	b, err := internal.Body(req)
+	b, err := body(req)
 	if err != nil {
 		return nil, err
 	}
@@ -59,19 +58,19 @@ func (s *IngestService) ImportEvents(ctx context.Context, req *api.ImportEventsR
 }
 
 func (s *IngestService) GetEvents(ctx context.Context, req *api.GetEventsReq) (*api.GetEventsResp, error) {
-	v, err := internal.Parameters(req, "account_id event_id history page page_size data_version")
+	v, err := parameters(req, "account_id event_id history page page_size data_version")
 	if err != nil {
 		return nil, err
 	}
 	// 默认只返回每条事件的最新修订；history=true 才展开完整修订历史。
 	q := portfolio.EventQuery{Page: 1, PageSize: 100}
-	q.ID, err = internal.Filter(v, "event_id", eventSyntax.MatchString)
+	q.ID, err = filter(v, "event_id", eventSyntax.MatchString)
 	if err != nil {
 		return nil, err
 	}
 	if s, ok := v["history"]; ok {
 		if s[0] != "true" && s[0] != "false" {
-			return nil, internal.Invalid("history")
+			return nil, invalid("history")
 		}
 		q.History = s[0] == "true"
 	}
@@ -101,7 +100,7 @@ func (s *IngestService) GetEvents(ctx context.Context, req *api.GetEventsReq) (*
 	if err != nil {
 		return nil, err
 	}
-	m := new(internal.Amounts)
+	m := new(amounts)
 	items := make([]*api.HistoryEvent, 0, len(page.Items))
 	for _, row := range page.Items {
 		e := row.Event
@@ -109,13 +108,13 @@ func (s *IngestService) GetEvents(ctx context.Context, req *api.GetEventsReq) (*
 			EventID:     e.ID,
 			Revision:    int64(e.Revision),
 			Type:        string(e.Type),
-			CreatedAt:   internal.UTC(row.CreatedAt),
+			CreatedAt:   utc(row.CreatedAt),
 			DataVersion: strconv.FormatUint(row.DataVersion, 10),
 			IsLatest:    row.IsLatest,
 		}
 		// VOID 只表示“删除该身份”，没有发生时间、序号和业务载荷。
 		if e.Type != pnl.Void {
-			at := internal.UTC(e.OccurredAt)
+			at := utc(e.OccurredAt)
 			seq := strconv.FormatUint(e.Sequence, 10)
 			item.OccurredAt = &at
 			item.Sequence = &seq
@@ -127,29 +126,29 @@ func (s *IngestService) GetEvents(ctx context.Context, req *api.GetEventsReq) (*
 					for i, holding := range e.Opening {
 						holdings[i] = &api.Holding{
 							Asset:         holding.Asset,
-							Quantity:      m.FormatAmount(holding.Quantity),
+							Quantity:      m.formatAmount(holding.Quantity),
 							BasisMode:     string(holding.BasisMode),
-							TotalCostUsdt: m.FormatOptionalAmount(holding.TotalCost),
+							TotalCostUsdt: m.formatOptionalAmount(holding.TotalCost),
 						}
 					}
 				}
 				item.Payload = &api.EventPayload{Holdings: holdings}
 			case pnl.TransferIn, pnl.TransferOut:
 				transfer := e.Transfer
-				quantity := m.FormatAmount(transfer.Quantity)
+				quantity := m.formatAmount(transfer.Quantity)
 				basisMode := string(transfer.BasisMode)
 				item.Payload = &api.EventPayload{
 					Asset:         &transfer.Asset,
 					Quantity:      &quantity,
 					BasisMode:     &basisMode,
-					TotalCostUsdt: m.FormatOptionalAmount(transfer.TotalCost),
+					TotalCostUsdt: m.formatOptionalAmount(transfer.TotalCost),
 				}
 			case pnl.TradeEvent:
 				trade := e.Trade
-				quantity := m.FormatAmount(trade.Quantity)
-				price := m.FormatAmount(trade.Price)
-				quoteAmount := m.FormatAmount(trade.QuoteAmount)
-				feeAmount := m.FormatAmount(trade.FeeAmount)
+				quantity := m.formatAmount(trade.Quantity)
+				price := m.formatAmount(trade.Price)
+				quoteAmount := m.formatAmount(trade.QuoteAmount)
+				feeAmount := m.formatAmount(trade.FeeAmount)
 				item.Payload = &api.EventPayload{
 					Symbol:      &trade.Symbol,
 					Side:        &trade.Side,
@@ -164,17 +163,17 @@ func (s *IngestService) GetEvents(ctx context.Context, req *api.GetEventsReq) (*
 		}
 		items = append(items, item)
 	}
-	if m.Err != nil {
-		return nil, m.Err
+	if m.err != nil {
+		return nil, m.err
 	}
-	return &api.GetEventsResp{Data: &api.EventsData{Items: items, Total: int32(page.Total), Page: int32(page.Page), PageSize: int32(page.PageSize)}, Meta: internal.ReadMeta(page.Meta, "")}, nil
+	return &api.GetEventsResp{Data: &api.EventsData{Items: items, Total: int32(page.Total), Page: int32(page.Page), PageSize: int32(page.PageSize)}, Meta: readMeta(page.Meta, "")}, nil
 }
 
 func (s *IngestService) ImportPrices(ctx context.Context, req *api.ImportPricesReq) (*api.ImportPricesResp, error) {
-	if _, err := internal.Parameters(req, ""); err != nil {
+	if _, err := parameters(req, ""); err != nil {
 		return nil, err
 	}
-	b, err := internal.Body(req)
+	b, err := body(req)
 	if err != nil {
 		return nil, err
 	}

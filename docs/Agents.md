@@ -38,7 +38,7 @@ httpx.PostProcess(ctx, c, &req, resp, err)
 
 - Controller 从 Provider 取得已注入 Service；不创建 Service/数据库/HTTP 客户端，不查询数据、实现金融规则或组装业务 DTO。
 - 认证公共入口、request_id、日志、健康特例与 net/http 生命周期在 `biz/adaptor/httpcompat`。此处实际调用 Hertz 引擎和生成的 Router，没有保留第二套业务 handler。
-- 常规接口统一使用 `httpx.PostProcess`。固定响应协议遵守现行API契约的 HTTP 状态、错误信封、字段名、字符串金额、null 和空数组；专用兼容适配放 `biz/adaptor/internal/httpx`，不得分散到 Controller。
+- 常规接口统一使用 `httpx.PostProcess`。固定响应协议遵守现行API契约的 HTTP 状态、错误信封、字段名、字符串金额、null 和空数组；专用兼容适配放 `pkg/httpx`，不得分散到 Controller。
 - Controller与就绪检查统一使用 `provider.Get().<Feature>Service`。HTTP入口在启动时初始化进程Provider；请求上下文只传取消、超时等请求信息，不承载Provider。Service/Domain禁止反查。
 - 真正流式接口只在 Controller 保留响应头、writer/hijack 等 HTTP 细节，业务编排仍进入 Service；当前 stream 仅返回原 M3 未启用声明。
 
@@ -48,9 +48,9 @@ httpx.PostProcess(ctx, c, &req, resp, err)
 
 ## 3. Application Service：用例编排与 DTO 组装
 
-`biz/application/service/` 下按 `account`、`analysis`、`config`、`ingest`、`maintenance`、`offline` 组织。每个业务包包含 `I<Feature>Service`、`<Feature>Service`、`<Feature>ServiceSet` 和接口实现断言。通过 `wire.Struct`、`wire.Bind` 注入字段，由 Provider 汇总各包的 Wire Set。
+`biz/application/service/` 为单一 `package service`，按 `account`、`analysis`、`config`、`ingest`、`maintenance`、`offline` 分文件组织。每个业务定义 `I<Feature>Service`、`<Feature>Service`、`<Feature>ServiceSet` 和接口实现断言。通过 `wire.Struct`、`wire.Bind` 注入字段，由 Provider 汇总各业务的 Wire Set。
 
-- 业务包之间保持独立。跨用例的严格请求解析、金额显示、UTC 和读取元数据统一放在 `biz/application/internal`。分析查询参数和诊断映射归 `analysis`，导入正文与历史记录归 `ingest`。
+- 各业务共享同一 `service` 包。跨用例的严格请求解析、金额显示、UTC 和读取元数据作为同包非导出辅助函数（`request*.go`、`response.go`）；分析查询参数和诊断映射归 analysis 文件，导入正文与历史记录归 ingest 文件。
 - HTTP 方法统一接收/返回生成的 `*<业务包>.<Method>Req/Resp`。不得再为同一 HTTP 接口创建字段镜像 Application DTO 或强制每个方法一个空接口/目录。
 - Service 负责参数业务校验、输入转换、调用 Domain/Mapper/Client、组装生成响应 DTO，返回 Go error。Controller 不按错误内容决策。
 - 依赖必须字段注入；业务路径不得 new 其他 Service/创建客户端，不导入 Controller/Hertz/request/writer，不反查 Provider。
@@ -72,7 +72,7 @@ httpx.PostProcess(ctx, c, &req, resp, err)
 
 Hertz 默认绑定无法保留重复键、未知键、原始数字形式和重复查询参数的诊断。`httpx.BindAndValidate` 先执行正文大小/媒体类型/严格 JSON 检查并完成 Hertz 类型绑定，将原始 query/body 放入生成 Req 的 `raw_query/raw_body` 私有元信息；Service 的同一套严格解析函数在任何写入前校验全部格式、字段和类型，并产生既有响应的 reason/field。框架绑定错误不代替这套兼容校验。直接调用 Service 也可以传正常的生成 Req，由同一解析函数处理。account_id是公共账户参数；RawQuery/RawBody元信息和 `http_status` 均为 `json:"-"`，不是新增公共 API 参数。
 
-Service 直接构造生成 DTO，不保留 `application/convert` 或镜像模型。纯金融值跨离线/HTTP 复用，在所属 Service 中直接组装生成 DTO；`biz/application/internal` 统一应用 Decimal.Format(18)/UTC 约定；输入/状态/canonical 不从这个显示值反推。最终 HTTP 序列化由 httpx 完成；使用 encoding/json 保持既有 REST null/字符串行为。
+Service 直接构造生成 DTO，不保留 `application/convert` 或镜像模型。纯金融值跨离线/HTTP 复用，在所属 Service 中直接组装生成 DTO；`service` 包内的展示辅助统一应用 Decimal.Format(18)/UTC 约定；输入/状态/canonical 不从这个显示值反推。最终 HTTP 序列化由 httpx 完成；使用 encoding/json 保持既有 REST null/字符串行为。
 
 ## 4. Domain：按规则归属复用
 

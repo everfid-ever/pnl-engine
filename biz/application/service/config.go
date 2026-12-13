@@ -1,4 +1,4 @@
-package config
+package service
 
 import (
 	"context"
@@ -8,7 +8,6 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/biz/application/dto/base"
 	api "github.com/everfid-ever/pnl-engine/biz/application/dto/config"
-	"github.com/everfid-ever/pnl-engine/biz/application/internal"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
@@ -29,7 +28,7 @@ var _ IConfigService = (*ConfigService)(nil)
 var ConfigServiceSet = wire.NewSet(wire.Struct(new(ConfigService), "*"), wire.Bind(new(IConfigService), new(*ConfigService)))
 
 func (s *ConfigService) GetConfig(ctx context.Context, req *api.GetConfigReq) (*api.GetConfigResp, error) {
-	if _, err := internal.Parameters(req, ""); err != nil {
+	if _, err := parameters(req, ""); err != nil {
 		return nil, err
 	}
 	rules, limits := s.PortfolioDomain.Configuration()

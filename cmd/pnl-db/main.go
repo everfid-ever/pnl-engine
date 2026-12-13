@@ -37,7 +37,7 @@ func run(ctx context.Context, args []string, out, stderr io.Writer, getenv func(
 	var account, rulesPath string
 	if args[0] != "migrate" {
 		f.StringVar(&account, "account", "", "one account to rebuild or verify (required)")
-		f.StringVar(&rulesPath, "rules", "config/rules.json", "complete target rules file")
+		f.StringVar(&rulesPath, "rules", "etc/rules.json", "complete target rules file")
 	}
 	if err := f.Parse(args[1:]); err != nil {
 		return err

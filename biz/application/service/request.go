@@ -1,4 +1,4 @@
-package internal
+package service
 
 import (
 	"encoding/json"
@@ -94,23 +94,23 @@ func requestValues(req requestSource) (url.Values, error) {
 			values.Set("page_size", strconv.FormatInt(*v.PageSize, 10))
 		}
 	default:
-		return nil, Invalid("query")
+		return nil, invalid("query")
 	}
 	return values, nil
 }
 
-func Body(req requestSource) ([]byte, error) {
-	body := req.GetRawBody()
-	if body == nil {
+func body(req requestSource) ([]byte, error) {
+	rawBody := req.GetRawBody()
+	if rawBody == nil {
 		// 生成请求已用 json:"-" 排除运输元信息，此处只序列化业务字段。
 		var err error
-		body, err = json.Marshal(req)
+		rawBody, err = json.Marshal(req)
 		if err != nil {
 			return nil, err
 		}
 	}
-	if err := jsonstrict.Validate(body, false); err != nil {
-		return nil, Invalid("body")
+	if err := jsonstrict.Validate(rawBody, false); err != nil {
+		return nil, invalid("body")
 	}
-	return body, nil
+	return rawBody, nil
 }

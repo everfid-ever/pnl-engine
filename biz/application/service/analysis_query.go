@@ -1,10 +1,9 @@
-package analysis
+package service
 
 import (
 	"net/url"
 	"time"
 
-	"github.com/everfid-ever/pnl-engine/biz/application/internal"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 )
 
@@ -12,7 +11,7 @@ import (
 func date(s, field string) (time.Time, error) {
 	t, err := time.Parse(time.DateOnly, s)
 	if err != nil || t.Year() < 1000 || t.Format(time.DateOnly) != s {
-		return time.Time{}, internal.Invalid(field)
+		return time.Time{}, invalid(field)
 	}
 	return t, nil
 }
@@ -41,7 +40,7 @@ func dateQuery(v url.Values) (portfolio.Query, error) {
 // cutoff 解析持仓时点；缺省时由领域层使用请求捕获时钟作为截止点。
 func cutoff(v url.Values) (*time.Time, error) {
 	if s, ok := v["at"]; ok {
-		t, err := internal.ParseTime(s[0], "at")
+		t, err := parseTime(s[0], "at")
 		return &t, err
 	}
 	return nil, nil

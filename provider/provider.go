@@ -8,11 +8,7 @@ import (
 
 	"github.com/google/wire"
 
-	"github.com/everfid-ever/pnl-engine/biz/application/service/account"
-	"github.com/everfid-ever/pnl-engine/biz/application/service/analysis"
-	"github.com/everfid-ever/pnl-engine/biz/application/service/config"
-	"github.com/everfid-ever/pnl-engine/biz/application/service/ingest"
-	"github.com/everfid-ever/pnl-engine/biz/application/service/maintenance"
+	"github.com/everfid-ever/pnl-engine/biz/application/service"
 	"github.com/everfid-ever/pnl-engine/biz/conf"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
@@ -23,11 +19,11 @@ import (
 type Provider struct {
 	Config             conf.Config
 	Mapper             *mysql.Store
-	AccountService     account.IAccountService
-	ConfigService      config.IConfigService
-	IngestService      ingest.IIngestService
-	AnalysisService    analysis.IAnalysisService
-	MaintenanceService maintenance.IMaintenanceService
+	AccountService     service.IAccountService
+	ConfigService      service.IConfigService
+	IngestService      service.IIngestService
+	AnalysisService    service.IAnalysisService
+	MaintenanceService service.IMaintenanceService
 }
 
 var active atomic.Pointer[Provider]
@@ -59,7 +55,7 @@ func Rules(c conf.Config) pnl.Rules { return c.Rules }
 func Limits() portfolio.Limits      { return portfolio.DefaultLimits() }
 func Clock() func() time.Time       { return time.Now }
 
-var ApplicationSet = wire.NewSet(account.AccountServiceSet, config.ConfigServiceSet, ingest.IngestServiceSet, analysis.AnalysisServiceSet, maintenance.MaintenanceServiceSet)
+var ApplicationSet = wire.NewSet(service.AccountServiceSet, service.ConfigServiceSet, service.IngestServiceSet, service.AnalysisServiceSet, service.MaintenanceServiceSet)
 var DomainSet = portfolio.DomainSet
-var InfrastructureSet = wire.NewSet(OpenMapper, Rules, Limits, Clock, wire.Bind(new(portfolio.IPortfolioRepository), new(*mysql.Store)), wire.Bind(new(maintenance.IMaintenanceMapper), new(*mysql.Store)))
+var InfrastructureSet = wire.NewSet(OpenMapper, Rules, Limits, Clock, wire.Bind(new(portfolio.IPortfolioRepository), new(*mysql.Store)), wire.Bind(new(service.IMaintenanceMapper), new(*mysql.Store)))
 var AllProvider = wire.NewSet(ApplicationSet, DomainSet, InfrastructureSet, wire.Struct(new(Provider), "*"))

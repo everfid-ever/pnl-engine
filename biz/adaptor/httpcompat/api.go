@@ -12,10 +12,10 @@ import (
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/app/server"
 
-	"github.com/everfid-ever/pnl-engine/biz/adaptor/internal/httpx"
 	routes "github.com/everfid-ever/pnl-engine/biz/adaptor/router"
 	"github.com/everfid-ever/pnl-engine/pkg/authn"
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
+	"github.com/everfid-ever/pnl-engine/pkg/httpx"
 )
 
 type API struct {
