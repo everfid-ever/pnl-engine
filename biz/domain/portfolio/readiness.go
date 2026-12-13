@@ -13,7 +13,7 @@ type IReadinessRepository interface{ Check(context.Context) error }
 func (s *PortfolioDomain) Ready(ctx context.Context) error {
 	storage, ok := s.storage.(IReadinessRepository)
 	if !ok {
-		return errorx.New("UNAVAILABLE", "READINESS_UNSUPPORTED", "", "")
+		return errorx.New(errorx.CodeUnavailable, ReasonReadinessUnsupported, "", "")
 	}
 	if err := storage.Check(ctx); err != nil {
 		return classify(err)

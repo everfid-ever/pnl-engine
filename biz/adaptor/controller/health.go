@@ -12,6 +12,8 @@ import (
 	"github.com/everfid-ever/pnl-engine/provider"
 )
 
+const reasonM3Required = "M3_REQUIRED"
+
 // Healthz 返回进程存活状态；健康检查不接受查询参数。
 func Healthz(ctx context.Context, c *app.RequestContext) {
 	health(ctx, c, false)
@@ -24,7 +26,7 @@ func Readyz(ctx context.Context, c *app.RequestContext) {
 
 func health(ctx context.Context, c *app.RequestContext, ready bool) {
 	if string(c.Request.URI().QueryString()) != "" {
-		httpx.PostProcess(ctx, c, nil, nil, errorx.New("INVALID_REQUEST", "INVALID_FORMAT", "query", ""))
+		httpx.PostProcess(ctx, c, nil, nil, errorx.New(errorx.CodeInvalidRequest, errorx.ReasonInvalidFormat, "query", ""))
 		return
 	}
 	status, value := 200, "ok"
@@ -42,23 +44,23 @@ func health(ctx context.Context, c *app.RequestContext, ready bool) {
 // NotificationStream 是 M3 交付前的占位入口：校验请求形状后明确返回未启用。
 func NotificationStream(ctx context.Context, c *app.RequestContext) {
 	if c.Request.Header.ContentLength() != 0 || len(c.Request.Header.Peek("Transfer-Encoding")) > 0 {
-		httpx.PostProcess(ctx, c, nil, nil, errorx.New("INVALID_REQUEST", "INVALID_FORMAT", "body", ""))
+		httpx.PostProcess(ctx, c, nil, nil, errorx.New(errorx.CodeInvalidRequest, errorx.ReasonInvalidFormat, "body", ""))
 		return
 	}
 	if raw := string(c.Request.URI().QueryString()); raw != "" {
 		values, err := url.ParseQuery(raw)
 		if err != nil || len(values) > 1 || len(values["account_id"]) > 1 {
-			httpx.PostProcess(ctx, c, nil, nil, errorx.New("INVALID_REQUEST", "INVALID_FORMAT", "query", ""))
+			httpx.PostProcess(ctx, c, nil, nil, errorx.New(errorx.CodeInvalidRequest, errorx.ReasonInvalidFormat, "query", ""))
 			return
 		}
 		for key := range values {
 			if key != "account_id" {
-				httpx.PostProcess(ctx, c, nil, nil, errorx.New("INVALID_REQUEST", "INVALID_FORMAT", "query", ""))
+				httpx.PostProcess(ctx, c, nil, nil, errorx.New(errorx.CodeInvalidRequest, errorx.ReasonInvalidFormat, "query", ""))
 				return
 			}
 		}
 	}
-	httpx.PostProcess(ctx, c, nil, nil, errorx.New("FEATURE_UNAVAILABLE", "M3_REQUIRED", "", ""))
+	httpx.PostProcess(ctx, c, nil, nil, errorx.New(errorx.CodeFeatureUnavailable, reasonM3Required, "", ""))
 }
 
 func writeStatus(c *app.RequestContext, status int, value string) {

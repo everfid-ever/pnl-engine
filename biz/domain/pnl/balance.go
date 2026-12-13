@@ -47,8 +47,8 @@ func (e *Engine) replayFrom(events []Event, book priceBook, cutoffs []time.Time,
 		move := func(asset string, value Decimal) { delta[asset] = m.add(delta[asset], value) }
 		addFlow := func(holding Holding, in bool) error {
 			mark, _, status := book.lookup(holding.Asset, event.OccurredAt, intradayAge)
-			if status != "COMPLETE" {
-				return invalid("MISSING_HISTORICAL_PRICE", event.ID, holding.Asset)
+			if status != StatusComplete {
+				return invalid(ReasonMissingHistoricalPrice, event.ID, holding.Asset)
 			}
 			// 资产外部流按当时市值计量；交易统计可使用显式申报成本，两者不能混用。
 			market := m.mul(holding.Quantity, *mark)
@@ -81,7 +81,7 @@ func (e *Engine) replayFrom(events []Event, book priceBook, cutoffs []time.Time,
 			t := *event.Trade
 			s := e.rules.Symbols[t.Symbol]
 			q, g := t.Quantity, t.QuoteAmount
-			if t.Side == "BUY" {
+			if t.Side == SideBuy {
 				move(s.Base, q)
 				move(s.Quote, m.sub(Decimal{}, g))
 			} else {
@@ -108,7 +108,7 @@ func (e *Engine) replayFrom(events []Event, book priceBook, cutoffs []time.Time,
 			}
 			next := m.add(balances[asset], d)
 			if next.Sign() < 0 {
-				return invalid("INSUFFICIENT_BALANCE", event.ID, asset)
+				return invalid(ReasonInsufficientBalance, event.ID, asset)
 			}
 			balances[asset] = next
 		}
@@ -150,11 +150,11 @@ func (e *Engine) value(balances map[string]Decimal, book priceBook, at time.Time
 	}
 	for _, asset := range e.assets {
 		q := balances[asset]
-		p := Position{Asset: asset, Quantity: q, Value: new(Decimal), Status: "COMPLETE"}
+		p := Position{Asset: asset, Quantity: q, Value: new(Decimal), Status: StatusComplete}
 		// 零持仓不要求行情；USDT 作为计价单位恒为 1。
 		if q.Sign() != 0 || asset == "USDT" {
 			p.Mark, p.MarkAt, p.Status = book.lookup(asset, at, maxAge)
-			if p.Status == "COMPLETE" {
+			if p.Status == StatusComplete {
 				marketValue := m.mul(q, *p.Mark)
 				p.Value = &marketValue
 			} else {

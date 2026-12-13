@@ -77,7 +77,7 @@ func (s *PortfolioDomain) normalizeEvent(id string, event pnl.Event, now time.Ti
 		t := *event.Trade
 		// 省略费用分类等价于 STANDARD；先补默认值再摘要，避免同一语义产生两个身份。
 		if t.FeeCategory == "" {
-			t.FeeCategory = "STANDARD"
+			t.FeeCategory = pnl.FeeStandard
 		}
 		e.Trade = &t
 	}

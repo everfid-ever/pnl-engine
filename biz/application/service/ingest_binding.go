@@ -17,7 +17,7 @@ var digits = regexp.MustCompile(`^[0-9]+$`)
 var eventSyntax = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$`)
 
 func business(reason, field string) error {
-	return errorx.New("VALIDATION_FAILED", reason, field, "")
+	return errorx.New(errorx.CodeValidationFailed, reason, field, "")
 }
 
 // decimalField 先用正则限制十进制文本形式，再解析为定点数；
@@ -32,7 +32,7 @@ func decimalField(m map[string]json.RawMessage, k, field string) (pnl.Decimal, e
 	}
 	d, err := pnl.ParseDecimal(s)
 	if err != nil {
-		return pnl.Decimal{}, business("PRECISION_EXCEEDED", field+"/"+k)
+		return pnl.Decimal{}, business(pnl.ReasonPrecisionExceeded, field+"/"+k)
 	}
 	return d, nil
 }
@@ -189,7 +189,7 @@ func event(b []byte, field string) (pnl.Event, error) {
 		}
 		// 期初持仓数量上限同时约束请求体大小和后续分配计算量。
 		if len(rows) > 100 {
-			return e, business("INVALID_OPENING", field+"/payload/holdings")
+			return e, business(pnl.ReasonInvalidOpening, field+"/payload/holdings")
 		}
 		for i, b := range rows {
 			h, err := holding(b, fmt.Sprintf("%s/payload/holdings/%d", field, i))
@@ -211,7 +211,7 @@ func event(b []byte, field string) (pnl.Event, error) {
 		}
 		e.Trade = &t
 	default:
-		return e, business("INVALID_EVENT", field+"/type")
+		return e, business(pnl.ReasonInvalidEvent, field+"/type")
 	}
 	return e, nil
 }
@@ -278,7 +278,7 @@ func batch(b []byte, name string, limit int) (string, []json.RawMessage, error) 
 		return "", nil, invalid("/" + name)
 	}
 	if len(rows) > limit {
-		return "", nil, errorx.New("BATCH_TOO_LARGE", strings.ToUpper(name), "/"+name, "")
+		return "", nil, errorx.New(errorx.CodeBatchTooLarge, strings.ToUpper(name), "/"+name, "")
 	}
 	return id, rows, nil
 }

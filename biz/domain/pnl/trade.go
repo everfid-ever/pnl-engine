@@ -55,16 +55,16 @@ func finishTrade(m *arithmetic, row *TradePNL, book priceBook, to time.Time, age
 		row.ClosingPNL = &closingPNL
 	}
 	mark, _, status := book.lookup(asset, to, age)
-	if status == "COMPLETE" {
+	if status == StatusComplete {
 		row.LastPrice = mark
 	}
 	if row.Holding.Sign() == 0 {
 		row.UnrealizedPNL = new(Decimal)
 	} else {
-		if status != "COMPLETE" {
+		if status != StatusComplete {
 			row.Issues = mergeIssues(row.Issues, []Issue{{asset, to, status}})
 		}
-		if row.AverageBuy != nil && status == "COMPLETE" {
+		if row.AverageBuy != nil && status == StatusComplete {
 			unrealizedPNL := m.mul(m.sub(*mark, *row.AverageBuy), row.Holding)
 			row.UnrealizedPNL = &unrealizedPNL
 		}

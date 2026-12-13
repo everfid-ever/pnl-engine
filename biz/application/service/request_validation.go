@@ -19,7 +19,7 @@ func matchAsset(s string) bool  { return assetSyntax.MatchString(s) }
 func matchSymbol(s string) bool { return symbolSyntax.MatchString(s) }
 
 func invalid(field string) error {
-	return errorx.New("INVALID_REQUEST", "INVALID_FORMAT", field, "")
+	return errorx.New(errorx.CodeInvalidRequest, errorx.ReasonInvalidFormat, field, "")
 }
 func object(b []byte, allowed, required string, field string) (map[string]json.RawMessage, error) {
 	m, err := jsonstrict.Object(b, strings.Fields(allowed), strings.Fields(required))

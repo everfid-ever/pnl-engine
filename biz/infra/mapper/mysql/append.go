@@ -255,7 +255,7 @@ func loadAppendHead(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, m 
 	}
 	want, n, err := pnl.CheckpointDigest(cp)
 	if err != nil || n > pnl.MaxCheckpointBytes || want != cp.Digest || !bytes.Equal(hash, checkpointHash(snap.Account.ID, version, want)) || !bytes.Equal(hash, m.checkpointHead) {
-		return nil, "CHECKPOINT_CHECKSUM", nil
+		return nil, portfolio.ReasonCheckpointChecksum, nil
 	}
 	if schema != pnl.CheckpointSchema || cp.SchemaVersion != schema || cp.Source == nil || cp.Source.Version != version || cp.Source.BaseVersion == 0 || cp.Source.BaseVersion > version || cp.Source.Format != pnl.AppendCoverageFormat || version != snap.Account.DataVersion || rules != snap.Account.RulesVersion || digest != snap.Account.RulesDigest || cp.RulesVersion != rules || cp.RulesDigest != digest || cp.InputDigest != hex.EncodeToString(m.inputRoot) || cp.EventRecords != m.events || cp.PriceRecords != m.prices || !cp.AsOf.Equal(m.through.Time) || !cp.From.Equal(m.from.Time) {
 		return nil, "CHECKPOINT_IDENTITY", nil

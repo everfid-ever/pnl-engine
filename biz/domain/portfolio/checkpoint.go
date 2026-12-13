@@ -50,7 +50,7 @@ func (s *PortfolioDomain) VerifyRecovery(ctx context.Context, id string) (Recove
 	}
 	storage, ok := s.storage.(ICheckpointRepository)
 	if !ok {
-		return RecoveryResult{}, errorx.New("UNAVAILABLE", "RECOVERY_UNSUPPORTED", "", "")
+		return RecoveryResult{}, errorx.New(errorx.CodeUnavailable, ReasonRecoveryUnsupported, "", "")
 	}
 	read, err := storage.RecoverySnapshot(ctx, id)
 	if err != nil {
@@ -84,16 +84,16 @@ func (s *PortfolioDomain) VerifyRecovery(ctx context.Context, id string) (Recove
 		var err error
 		reference, matches := referenceCheckpoint(full, cp)
 		if !matches {
-			err = &pnl.Error{Reason: "INVALID_CHECKPOINT", Field: "reference_mismatch"}
+			err = &pnl.Error{Reason: pnl.ReasonInvalidCheckpoint, Field: "reference_mismatch"}
 		} else {
 			tail, err = s.engine.ResumeProjection(events, prices, now, s.limits.ProjectionRowsPerAccount, reference)
 		}
 		if err == nil && !reflect.DeepEqual(tail, projectionTail(full, cp.AsOf)) {
-			err = &pnl.Error{Reason: "INVALID_CHECKPOINT", Field: "reference_mismatch"}
+			err = &pnl.Error{Reason: pnl.ReasonInvalidCheckpoint, Field: "reference_mismatch"}
 		}
 		if err != nil {
 			var invalid *pnl.Error
-			if !errors.As(err, &invalid) || invalid.Reason != "INVALID_CHECKPOINT" {
+			if !errors.As(err, &invalid) || invalid.Reason != pnl.ReasonInvalidCheckpoint {
 				return RecoveryResult{}, classify(err)
 			}
 			at := cp.AsOf

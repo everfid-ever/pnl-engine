@@ -13,8 +13,8 @@ func (e *Engine) valueTrade(t Trade, event Event, book priceBook) (valuedTrade, 
 	// 先将原始计价币成交额换算为 USDT；USDT 自身由价格簿恒定返回 1。
 	// 计价币缺价会影响成交价值，因此整批拒绝，不能用基础币诊断价替代。
 	quote, _, status := book.lookup(s.Quote, event.OccurredAt, intradayAge)
-	if status != "COMPLETE" {
-		return valuedTrade{}, invalid("MISSING_HISTORICAL_PRICE", event.ID, s.Quote)
+	if status != StatusComplete {
+		return valuedTrade{}, invalid(ReasonMissingHistoricalPrice, event.ID, s.Quote)
 	}
 	v.quoteValue = m.mul(t.QuoteAmount, *quote)
 	if t.FeeAmount.Sign() != 0 {
@@ -26,14 +26,14 @@ func (e *Engine) valueTrade(t Trade, event Event, book priceBook) (valuedTrade, 
 			feePrice = &baseFeePrice
 		} else if t.FeeAsset != s.Quote {
 			feePrice, _, status = book.lookup(t.FeeAsset, event.OccurredAt, intradayAge)
-			if status != "COMPLETE" {
-				return valuedTrade{}, invalid("MISSING_HISTORICAL_PRICE", event.ID, t.FeeAsset)
+			if status != StatusComplete {
+				return valuedTrade{}, invalid(ReasonMissingHistoricalPrice, event.ID, t.FeeAsset)
 			}
 		}
 		v.feeValue = m.mul(t.FeeAmount, *feePrice)
 	}
 	base, _, status := book.lookup(s.Base, event.OccurredAt, intradayAge)
-	if status == "COMPLETE" {
+	if status == StatusComplete {
 		baseMarketValue := m.mul(t.Quantity, *base)
 		v.baseValue = &baseMarketValue
 	} else {

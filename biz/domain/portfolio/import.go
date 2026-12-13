@@ -18,10 +18,10 @@ func (s *PortfolioDomain) ImportEvents(ctx context.Context, id string, events []
 		return WriteResult{}, err
 	}
 	if len(events) == 0 {
-		return WriteResult{}, errorx.New("INVALID_REQUEST", "EMPTY_BATCH", "events", "")
+		return WriteResult{}, errorx.New(errorx.CodeInvalidRequest, ReasonEmptyBatch, "events", "")
 	}
 	if len(events) > s.limits.EventsPerBatch {
-		return WriteResult{}, errorx.New("BATCH_TOO_LARGE", "EVENTS", "events", "")
+		return WriteResult{}, errorx.New(errorx.CodeBatchTooLarge, ReasonEvents, "events", "")
 	}
 	now, err := s.clock()
 	if err != nil {
@@ -37,7 +37,7 @@ func (s *PortfolioDomain) ImportEvents(ctx context.Context, id string, events []
 			return WriteResult{}, err
 		}
 		if seen[row.Event.ID] {
-			return WriteResult{}, errorx.New("VALIDATION_FAILED", "DUPLICATE_BATCH_ID", "event_id", row.Event.ID)
+			return WriteResult{}, errorx.New(errorx.CodeValidationFailed, ReasonDuplicateBatchID, "event_id", row.Event.ID)
 		}
 		seen[row.Event.ID] = true
 		rows = append(rows, row)
@@ -68,10 +68,10 @@ func (s *PortfolioDomain) ImportPrices(ctx context.Context, id string, prices []
 		return WriteResult{}, err
 	}
 	if len(prices) == 0 {
-		return WriteResult{}, errorx.New("INVALID_REQUEST", "EMPTY_BATCH", "prices", "")
+		return WriteResult{}, errorx.New(errorx.CodeInvalidRequest, ReasonEmptyBatch, "prices", "")
 	}
 	if len(prices) > s.limits.PricesPerBatch {
-		return WriteResult{}, errorx.New("BATCH_TOO_LARGE", "PRICES", "prices", "")
+		return WriteResult{}, errorx.New(errorx.CodeBatchTooLarge, ReasonPrices, "prices", "")
 	}
 	now, err := s.clock()
 	if err != nil {
@@ -86,7 +86,7 @@ func (s *PortfolioDomain) ImportPrices(ctx context.Context, id string, prices []
 		}
 		identity := priceIdentity{row.Price.Asset, row.Price.ObservedAt}
 		if seen[identity] {
-			return WriteResult{}, errorx.New("VALIDATION_FAILED", "DUPLICATE_BATCH_ID", "observed_at", "")
+			return WriteResult{}, errorx.New(errorx.CodeValidationFailed, ReasonDuplicateBatchID, "observed_at", "")
 		}
 		seen[identity] = true
 		rows = append(rows, row)
@@ -111,17 +111,17 @@ func stageEvents(snapshot Snapshot, rows []EventRecord) ([]EventRecord, int, err
 		// 同一身份和修订的规范内容一致才算重复；内容变化是冲突，不允许覆盖旧输入。
 		if hash, ok := existing[eventKey{r.Event.ID, r.Event.Revision}]; ok {
 			if hash != r.ContentHash {
-				return nil, 0, errorx.New("INPUT_CONFLICT", "CONTENT_CHANGED", "event_id", r.Event.ID)
+				return nil, 0, errorx.New(errorx.CodeInputConflict, ReasonContentChanged, "event_id", r.Event.ID)
 			}
 			duplicates++
 			continue
 		}
 		// 只有新修订才进入候选集，且必须紧接已发布修订；同批身份已由入口去重。
 		if uint64(r.Event.Revision) != uint64(latest[r.Event.ID])+1 {
-			return nil, 0, errorx.New("REVISION_CONFLICT", "NON_CONTIGUOUS_REVISION", "revision", r.Event.ID)
+			return nil, 0, errorx.New(errorx.CodeRevisionConflict, ReasonNonContiguousRevision, "revision", r.Event.ID)
 		}
 		if latest[r.Event.ID] == 0 && r.Event.Type == pnl.Void {
-			return nil, 0, errorx.New("REVISION_CONFLICT", "VOID_WITHOUT_HISTORY", "revision", r.Event.ID)
+			return nil, 0, errorx.New(errorx.CodeRevisionConflict, ReasonVoidWithoutHistory, "revision", r.Event.ID)
 		}
 		added = append(added, r)
 	}
@@ -146,16 +146,16 @@ func stagePrices(snapshot Snapshot, rows []PriceRecord) ([]PriceRecord, int, err
 		identity := priceIdentity{r.Price.Asset, r.Price.ObservedAt}
 		if hash, ok := existing[priceKey{identity, r.Price.Revision}]; ok {
 			if hash != r.ContentHash {
-				return nil, 0, errorx.New("INPUT_CONFLICT", "CONTENT_CHANGED", "observed_at", "")
+				return nil, 0, errorx.New(errorx.CodeInputConflict, ReasonContentChanged, "observed_at", "")
 			}
 			duplicates++
 			continue
 		}
 		if uint64(r.Price.Revision) != uint64(latest[identity])+1 {
-			return nil, 0, errorx.New("REVISION_CONFLICT", "NON_CONTIGUOUS_REVISION", "revision", "")
+			return nil, 0, errorx.New(errorx.CodeRevisionConflict, ReasonNonContiguousRevision, "revision", "")
 		}
 		if latest[identity] == 0 && r.Price.Voided {
-			return nil, 0, errorx.New("REVISION_CONFLICT", "VOID_WITHOUT_HISTORY", "revision", "")
+			return nil, 0, errorx.New(errorx.CodeRevisionConflict, ReasonVoidWithoutHistory, "revision", "")
 		}
 		added = append(added, r)
 	}
@@ -187,13 +187,13 @@ func (s *PortfolioDomain) update(ctx context.Context, id string, now time.Time, 
 			return change, nil
 		}
 		if len(snapshot.Events) > s.limits.EventRecordsPerAccount-len(ev) {
-			return Change{}, errorx.New("LIMIT_EXCEEDED", "EVENT_RECORDS", "events", "")
+			return Change{}, errorx.New(errorx.CodeLimitExceeded, ReasonEventRecords, "events", "")
 		}
 		if len(snapshot.Prices) > s.limits.PriceRecordsPerAccount-len(pr) {
-			return Change{}, errorx.New("LIMIT_EXCEEDED", "PRICE_RECORDS", "prices", "")
+			return Change{}, errorx.New(errorx.CodeLimitExceeded, ReasonPriceRecords, "prices", "")
 		}
 		if snapshot.Account.DataVersion == ^uint64(0) {
-			return Change{}, errorx.New("LIMIT_EXCEEDED", "DATA_VERSION", "data_version", "")
+			return Change{}, errorx.New(errorx.CodeLimitExceeded, ReasonDataVersion, "data_version", "")
 		}
 		// 只有真正新增输入才推进版本；新增记录与目标版本、创建时间绑定后一起提交。
 		change.TargetVersion++
@@ -231,7 +231,7 @@ func (s *PortfolioDomain) update(ctx context.Context, id string, now time.Time, 
 	if storage, ok := s.storage.(IAppendRepository); ok {
 		result, err = storage.UpdateAppend(ctx, id, events, prices, func(snap AppendSnapshot) (Change, error) {
 			if snap.Account.ID != id {
-				return Change{}, errorx.New("INTERNAL_ERROR", "INVALID_SNAPSHOT", "account_id", "")
+				return Change{}, errorx.New(errorx.CodeInternalError, ReasonInvalidSnapshot, "account_id", "")
 			}
 			return s.incrementalChange(ctx, snap, now, events, prices)
 		}, full)

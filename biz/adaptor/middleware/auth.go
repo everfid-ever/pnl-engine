@@ -31,7 +31,7 @@ func Auth(tokenHash [32]byte) app.HandlerFunc {
 		}
 		if !authenticated {
 			c.Response.Header.Set("WWW-Authenticate", "Bearer")
-			httpx.PostProcess(ctx, c, nil, nil, errorx.New("UNAUTHORIZED", "", "", ""))
+			httpx.PostProcess(ctx, c, nil, nil, errorx.New(errorx.CodeUnauthorized, "", "", ""))
 			c.Abort()
 			return
 		}

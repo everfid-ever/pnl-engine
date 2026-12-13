@@ -25,7 +25,7 @@ func (s *PortfolioDomain) RebuildProjection(ctx context.Context, id string) (Wri
 	}
 	storage, ok := s.storage.(IProjectionRepository)
 	if !ok {
-		return WriteResult{}, errorx.New("UNAVAILABLE", "REBUILD_UNSUPPORTED", "", "")
+		return WriteResult{}, errorx.New(errorx.CodeUnavailable, ReasonRebuildUnsupported, "", "")
 	}
 	now, err := s.clock()
 	if err != nil {
@@ -33,11 +33,11 @@ func (s *PortfolioDomain) RebuildProjection(ctx context.Context, id string) (Wri
 	}
 	result, err := storage.RebuildProjection(ctx, id, s.rulesVersion, func(snap Snapshot) (pnl.Projection, error) {
 		if snap.Account.ID != id {
-			return pnl.Projection{}, errorx.New("INTERNAL_ERROR", "INVALID_SNAPSHOT", "account_id", "")
+			return pnl.Projection{}, errorx.New(errorx.CodeInternalError, ReasonInvalidSnapshot, "account_id", "")
 		}
 		// 同名规则不能偷偷改变内容；显式重建也不能绕过规则版本复用校验。
 		if snap.Account.RulesVersion == s.rulesVersion && snap.Account.RulesDigest != "" && snap.Account.RulesDigest != s.rulesDigest {
-			return pnl.Projection{}, errorx.New("VALIDATION_FAILED", "RULES_VERSION_REUSED", "rules_version", "")
+			return pnl.Projection{}, errorx.New(errorx.CodeValidationFailed, ReasonRulesVersionReused, "rules_version", "")
 		}
 		if err := ctx.Err(); err != nil {
 			return pnl.Projection{}, err

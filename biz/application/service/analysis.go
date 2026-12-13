@@ -6,7 +6,13 @@ import (
 	"github.com/google/wire"
 
 	api "github.com/everfid-ever/pnl-engine/biz/application/dto/analysis"
+	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
+)
+
+const (
+	modePeriod     = "period"
+	modeCumulative = "cumulative"
 )
 
 type IAnalysisService interface {
@@ -69,7 +75,7 @@ func (s *AnalysisService) GetPositions(ctx context.Context, req *api.GetPosition
 	if m.err != nil {
 		return nil, m.err
 	}
-	return &api.GetPositionsResp{Data: data, Meta: readMeta(result.Meta, "ZENG_ASSET_CHANGE")}, nil
+	return &api.GetPositionsResp{Data: data, Meta: readMeta(result.Meta, pnl.MetricBasisAssetChange)}, nil
 }
 
 func (s *AnalysisService) GetSummary(ctx context.Context, req *api.GetSummaryReq) (*api.GetSummaryResp, error) {
@@ -105,7 +111,7 @@ func (s *AnalysisService) GetSummary(ctx context.Context, req *api.GetSummaryReq
 	if m.err != nil {
 		return nil, m.err
 	}
-	return &api.GetSummaryResp{Data: data, Meta: readMeta(result.Meta, "ZENG_ASSET_CHANGE")}, nil
+	return &api.GetSummaryResp{Data: data, Meta: readMeta(result.Meta, pnl.MetricBasisAssetChange)}, nil
 }
 
 func (s *AnalysisService) GetDaily(ctx context.Context, req *api.GetDailyReq) (*api.GetDailyResp, error) {
@@ -127,7 +133,7 @@ func (s *AnalysisService) GetDaily(ctx context.Context, req *api.GetDailyReq) (*
 		return nil, err
 	}
 	// 累计收益率由每日收益率链接得到，因此链中任意一天未知都会向后传播。
-	data := &api.DailyData{FromDate: result.From, ToDate: result.To, Asset: result.Asset, RateMethod: "ZENG_DAILY_LINKED"}
+	data := &api.DailyData{FromDate: result.From, ToDate: result.To, Asset: result.Asset, RateMethod: pnl.RateMethodDailyLinked}
 	m := new(presentation)
 	if result.Items != nil {
 		data.Items = make([]*api.DailyPoint, len(result.Items))
@@ -148,7 +154,7 @@ func (s *AnalysisService) GetDaily(ctx context.Context, req *api.GetDailyReq) (*
 	if m.err != nil {
 		return nil, m.err
 	}
-	return &api.GetDailyResp{Data: data, Meta: readMeta(result.Meta, "ZENG_ASSET_CHANGE")}, nil
+	return &api.GetDailyResp{Data: data, Meta: readMeta(result.Meta, pnl.MetricBasisAssetChange)}, nil
 }
 
 func (s *AnalysisService) GetTradePNL(ctx context.Context, req *api.GetTradePNLReq) (*api.GetTradePNLResp, error) {
@@ -163,8 +169,8 @@ func (s *AnalysisService) GetTradePNL(ctx context.Context, req *api.GetTradePNLR
 	// mode 缺省为区间统计；cumulative 从投影起点累计到 to_date。
 	if mode, ok := v["mode"]; ok {
 		switch mode[0] {
-		case "period":
-		case "cumulative":
+		case modePeriod:
+		case modeCumulative:
 			q.Cumulative = true
 		default:
 			return nil, invalid("mode")
@@ -223,7 +229,7 @@ func (s *AnalysisService) GetTradePNL(ctx context.Context, req *api.GetTradePNLR
 			item.DilutedCostUsdt = m.formatOptionalAmount(trade.DilutedCost)
 			item.LastPriceUsdt = m.formatOptionalAmount(trade.LastPrice)
 			item.Issues = m.issues(trade.Issues)
-			if result.Scope == "asset" {
+			if result.Scope == portfolio.ScopeAsset {
 				item.Asset = &trade.Asset
 			} else {
 				item.Symbol = &trade.Symbol
@@ -248,8 +254,8 @@ func (s *AnalysisService) GetTradePNL(ctx context.Context, req *api.GetTradePNLR
 	if m.err != nil {
 		return nil, m.err
 	}
-	meta := readMeta(result.Meta, "ZENG_PERIOD_AGGREGATE")
-	meta.ValueBasis = "QUOTE_CONVERTED"
+	meta := readMeta(result.Meta, pnl.MetricBasisPeriodAggregate)
+	meta.ValueBasis = pnl.ValueBasisQuoteConverted
 	return &api.GetTradePNLResp{Data: data, Meta: meta}, nil
 }
 
@@ -284,7 +290,7 @@ func (s *AnalysisService) GetAllocation(ctx context.Context, req *api.GetAllocat
 	if m.err != nil {
 		return nil, m.err
 	}
-	return &api.GetAllocationResp{Data: data, Meta: readMeta(result.Meta, "ZENG_ASSET_CHANGE")}, nil
+	return &api.GetAllocationResp{Data: data, Meta: readMeta(result.Meta, pnl.MetricBasisAssetChange)}, nil
 }
 
 func (s *AnalysisService) GetBTCBenchmark(ctx context.Context, req *api.GetBTCBenchmarkReq) (*api.GetBTCBenchmarkResp, error) {
@@ -315,5 +321,5 @@ func (s *AnalysisService) GetBTCBenchmark(ctx context.Context, req *api.GetBTCBe
 	if m.err != nil {
 		return nil, m.err
 	}
-	return &api.GetBTCBenchmarkResp{Data: data, Meta: readMeta(result.Meta, "ZENG_ASSET_CHANGE")}, nil
+	return &api.GetBTCBenchmarkResp{Data: data, Meta: readMeta(result.Meta, pnl.MetricBasisAssetChange)}, nil
 }

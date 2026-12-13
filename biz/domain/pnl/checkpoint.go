@@ -86,7 +86,7 @@ func inputDigest(events []Event, prices []Price) (string, error) {
 		if e.Trade != nil {
 			t := *e.Trade
 			if t.FeeCategory == "" {
-				t.FeeCategory = "STANDARD"
+				t.FeeCategory = FeeStandard
 			}
 			e.Trade = &t
 		}
@@ -156,18 +156,18 @@ func (e *Engine) makeCheckpoint(p Projection, at time.Time, events []Event, even
 	}
 	for _, product := range cp.Links.Assets {
 		if product != nil && len(*product) > 1024 {
-			return Checkpoint{}, 0, invalid("CHECKPOINT_SIZE", "", "link_product")
+			return Checkpoint{}, 0, invalid(ReasonCheckpointSize, "", "link_product")
 		}
 	}
 	if cp.Links.Account != nil && len(*cp.Links.Account) > 1024 {
-		return Checkpoint{}, 0, invalid("CHECKPOINT_SIZE", "", "link_product")
+		return Checkpoint{}, 0, invalid(ReasonCheckpointSize, "", "link_product")
 	}
 	digest, size, err := CheckpointDigest(cp)
 	if err != nil {
 		return Checkpoint{}, 0, err
 	}
 	if size > MaxCheckpointBytes {
-		return Checkpoint{}, 0, invalid("CHECKPOINT_SIZE", "", "")
+		return Checkpoint{}, 0, invalid(ReasonCheckpointSize, "", "")
 	}
 	cp.Digest = digest
 	return cp, size, nil

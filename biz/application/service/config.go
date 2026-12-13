@@ -46,7 +46,7 @@ func (s *ConfigService) GetConfig(ctx context.Context, req *api.GetConfigReq) (*
 	resp := &api.GetConfigResp{
 		Data: &api.ConfigData{
 			Capabilities:   &api.Capabilities{RestOperations: 14, Csv: true, MultiQuote: true, Incremental: s.PortfolioDomain.SupportsIncremental()},
-			ValuationAsset: "USDT", RulesVersion: rules.Version, RateMethod: "ZENG_DAILY_LINKED",
+			ValuationAsset: "USDT", RulesVersion: rules.Version, RateMethod: pnl.RateMethodDailyLinked,
 			Assets: assets, Symbols: symbols, PriceMaxAgeSeconds: rules.PriceMaxAgeSeconds,
 			DailyPriceMaxAgeSeconds: rules.DailyPriceMaxAgeSeconds,
 			Limits: &api.Limits{

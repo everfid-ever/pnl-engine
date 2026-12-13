@@ -130,7 +130,7 @@ func writeAppendProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snaps
 		}
 		total += size
 		if total > pnl.MaxCheckpointTotalBytes {
-			return &pnl.Error{Reason: "CHECKPOINT_SIZE"}
+			return &pnl.Error{Reason: pnl.ReasonCheckpointSize}
 		}
 		if total < 0 {
 			return rowcodec.Corrupt("checkpoint total size")

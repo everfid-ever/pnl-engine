@@ -13,7 +13,9 @@ import (
 
 const BodyBytes int64 = 2 << 20
 
-func invalid(field string) error { return errorx.New("INVALID_REQUEST", "INVALID_FORMAT", field, "") }
+func invalid(field string) error {
+	return errorx.New(errorx.CodeInvalidRequest, errorx.ReasonInvalidFormat, field, "")
+}
 
 func readBody(c *app.RequestContext) ([]byte, error) {
 	contentTypes := c.Request.Header.PeekAll("Content-Type")
@@ -31,11 +33,11 @@ func readBody(c *app.RequestContext) ([]byte, error) {
 		}
 	}
 	if c.Request.Header.ContentLength() > int(BodyBytes) {
-		return nil, errorx.New("BATCH_TOO_LARGE", "BODY_BYTES", "body", "")
+		return nil, errorx.New(errorx.CodeBatchTooLarge, ReasonBodyBytes, "body", "")
 	}
 	body := c.Request.Body()
 	if int64(len(body)) > BodyBytes {
-		return nil, errorx.New("BATCH_TOO_LARGE", "BODY_BYTES", "body", "")
+		return nil, errorx.New(errorx.CodeBatchTooLarge, ReasonBodyBytes, "body", "")
 	}
 	if err := jsonstrict.Validate(body, false); err != nil {
 		return nil, invalid("body")
@@ -64,12 +66,12 @@ func BindAndValidate(c *app.RequestContext, message any) error {
 	// 反射仅在 HTTP 适配边界使用，不进入领域或金融结果转换。
 	value := reflect.ValueOf(message)
 	if value.Kind() != reflect.Pointer || value.IsNil() || value.Elem().Kind() != reflect.Struct {
-		return errorx.New("INTERNAL_ERROR", "", "", "")
+		return errorx.New(errorx.CodeInternalError, "", "", "")
 	}
 	value = value.Elem()
 	query, raw := value.FieldByName("RawQuery"), value.FieldByName("RawBody")
 	if !query.CanSet() || query.Kind() != reflect.String || !raw.CanSet() || raw.Type() != reflect.TypeOf([]byte(nil)) {
-		return errorx.New("INTERNAL_ERROR", "", "", "")
+		return errorx.New(errorx.CodeInternalError, "", "", "")
 	}
 	if account := value.FieldByName("AccountID"); account.IsValid() && account.Kind() == reflect.String {
 		c.Set(ContextAccountID, account.String())

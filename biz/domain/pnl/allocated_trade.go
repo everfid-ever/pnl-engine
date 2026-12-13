@@ -98,7 +98,7 @@ func (e *Engine) tradePNL(h history, book priceBook, start Valuation, from, to t
 		}
 		t := v.trade
 		row := buckets[t.Symbol]
-		if t.Side == "BUY" {
+		if t.Side == SideBuy {
 			row.BuyQuantity = m.add(row.BuyQuantity, t.Quantity)
 			buyValue := v.quoteValue
 			row.BuyValue = m.nullableSum(row.BuyValue, &buyValue)
@@ -113,7 +113,7 @@ func (e *Engine) tradePNL(h history, book priceBook, start Valuation, from, to t
 		row.BaseMarketValues.Issues = mergeIssues(row.BaseMarketValues.Issues, v.issues)
 		row.Fees[t.FeeAsset] = m.add(row.Fees[t.FeeAsset], t.FeeAmount)
 		row.FeeValue = m.add(row.FeeValue, v.feeValue)
-		if t.FeeCategory == "PT" {
+		if t.FeeCategory == FeePT {
 			row.PTFeeValue = m.add(row.PTFeeValue, v.feeValue)
 		}
 	}
@@ -176,7 +176,7 @@ func AggregateTradesByAsset(rows []TradePNL) ([]TradePNL, error) {
 				sold := Decimal{}
 				if p.Matched.Sign() > 0 {
 					if p.AverageSell == nil {
-						return nil, invalid("INVALID_TRADE_AGGREGATE", "", asset)
+						return nil, invalid(ReasonInvalidTradeAggregate, "", asset)
 					}
 					sold = m.mul(p.Matched, *p.AverageSell)
 				}

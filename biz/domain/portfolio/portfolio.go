@@ -41,27 +41,27 @@ func classify(err error) error {
 	}
 	var core *pnl.Error
 	if errors.As(err, &core) {
-		code := "VALIDATION_FAILED"
+		code := errorx.CodeValidationFailed
 		switch core.Reason {
-		case "INPUT_CONFLICT", "REVISION_CONFLICT":
+		case pnl.ReasonInputConflict, pnl.ReasonRevisionConflict:
 			code = core.Reason
-		case "INVALID_SPARSE_STATE":
-			code = "UNAVAILABLE"
-		case "PROJECTION_ROWS", "CHECKPOINT_SIZE":
-			code = "LIMIT_EXCEEDED"
+		case pnl.ReasonInvalidSparseState:
+			code = errorx.CodeUnavailable
+		case pnl.ReasonProjectionRows, pnl.ReasonCheckpointSize:
+			code = errorx.CodeLimitExceeded
 		}
 		return errorx.Wrap(code, core.Reason, core.Field, core.EventID, err)
 	}
-	code, reason := "INTERNAL_ERROR", "STORAGE_OR_CALCULATION_FAILURE"
+	code, reason := errorx.CodeInternalError, ReasonStorageOrCalculationFailure
 	switch {
 	case errors.Is(err, ErrNotFound):
-		code, reason = "NOT_FOUND", "ACCOUNT"
+		code, reason = errorx.CodeNotFound, ReasonAccount
 	case errors.Is(err, ErrAccountExists):
-		code, reason = "ACCOUNT_EXISTS", "NAME_MISMATCH"
+		code, reason = errorx.CodeAccountExists, ReasonNameMismatch
 	case errors.Is(err, ErrAccountLimit):
-		code, reason = "LIMIT_EXCEEDED", "ACCOUNTS"
+		code, reason = errorx.CodeLimitExceeded, ReasonAccounts
 	case errors.Is(err, ErrUnavailable):
-		code, reason = "UNAVAILABLE", "STORAGE"
+		code, reason = errorx.CodeUnavailable, ReasonStorage
 	}
 	return errorx.Wrap(code, reason, "", "", err)
 }
@@ -98,14 +98,14 @@ var accountSyntax = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 
 func checkAccount(id string) error {
 	if !accountSyntax.MatchString(id) {
-		return errorx.New("INVALID_REQUEST", "INVALID_ACCOUNT_ID", "account_id", "")
+		return errorx.New(errorx.CodeInvalidRequest, ReasonInvalidAccountID, "account_id", "")
 	}
 	return nil
 }
 func (s *PortfolioDomain) clock() (time.Time, error) {
 	t := s.now().UTC().Truncate(time.Microsecond)
 	if t.Year() < 1000 || t.Year() > 9999 {
-		return time.Time{}, errorx.New("UNAVAILABLE", "INVALID_CLOCK", "", "")
+		return time.Time{}, errorx.New(errorx.CodeUnavailable, ReasonInvalidClock, "", "")
 	}
 	return t, nil
 }
@@ -121,7 +121,7 @@ func (s *PortfolioDomain) CreateAccount(ctx context.Context, id, name string) (A
 	}
 	name = strings.TrimSpace(name)
 	if !utf8.ValidString(name) || utf8.RuneCountInString(name) < 1 || utf8.RuneCountInString(name) > 128 {
-		return Account{}, false, errorx.New("INVALID_REQUEST", "INVALID_ACCOUNT_NAME", "name", "")
+		return Account{}, false, errorx.New(errorx.CodeInvalidRequest, ReasonInvalidAccountName, "name", "")
 	}
 	now, err := s.clock()
 	if err != nil {
@@ -150,10 +150,10 @@ func (s *PortfolioDomain) ListAccounts(ctx context.Context) ([]Account, error) {
 }
 func (s *PortfolioDomain) readyAccount(account Account, id string) error {
 	if account.ID != id {
-		return errorx.New("INTERNAL_ERROR", "INVALID_SNAPSHOT", "account_id", "")
+		return errorx.New(errorx.CodeInternalError, ReasonInvalidSnapshot, "account_id", "")
 	}
 	if account.DataVersion != account.ProjectedVersion || account.RulesVersion != s.rulesVersion || account.RulesDigest != s.rulesDigest {
-		return errorx.New("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
+		return errorx.New(errorx.CodeUnavailable, ReasonRulesOrProjectionNotReady, "", "")
 	}
 	return nil
 }
@@ -166,20 +166,20 @@ func (s *PortfolioDomain) ready(snapshot Snapshot, id string) error {
 	}
 	if snapshot.Projection.From != nil {
 		if snapshot.Projection.SchemaVersion != 2 {
-			return errorx.New("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
+			return errorx.New(errorx.CodeUnavailable, ReasonRulesOrProjectionNotReady, "", "")
 		}
 		if snapshot.Sparse {
 			initial := map[string]bool{}
 			for _, v := range snapshot.AssetStates {
 				if _, ok := s.rules.Assets[v.Asset]; !ok {
-					return errorx.New("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
+					return errorx.New(errorx.CodeUnavailable, ReasonRulesOrProjectionNotReady, "", "")
 				}
 				if v.State.AsOf.Equal(*snapshot.Projection.From) {
 					initial[v.Asset] = true
 				}
 			}
 			if len(initial) != len(s.rules.Assets) {
-				return errorx.New("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
+				return errorx.New(errorx.CodeUnavailable, ReasonRulesOrProjectionNotReady, "", "")
 			}
 		}
 

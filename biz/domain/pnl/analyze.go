@@ -15,17 +15,17 @@ func (e *Engine) analyze(input Input, sparse *SparseState) (Report, error) {
 	// 先归一输入时钟：At 缺省为 Now；查询区间必须是完整 UTC 日，
 	// 且最多 366 天、from 严格早于 to。
 	if !validTime(input.Now, input.Now) {
-		return Report{}, invalid("INVALID_AT", "", "now")
+		return Report{}, invalid(ReasonInvalidAt, "", "now")
 	}
 	if input.At.IsZero() {
 		input.At = input.Now
 	}
 	input.Now = input.Now.UTC()
 	if !validTime(input.At, input.Now) {
-		return Report{}, invalid("INVALID_AT", "", "at")
+		return Report{}, invalid(ReasonInvalidAt, "", "at")
 	}
 	if !validTime(input.From, input.Now) || !validTime(input.To, input.Now) || !input.From.Equal(day(input.From)) || !input.To.Equal(day(input.To)) || !input.From.Before(input.To) || input.To.Sub(input.From) > 366*24*time.Hour {
-		return Report{}, invalid("INVALID_DATE_RANGE", "", "")
+		return Report{}, invalid(ReasonInvalidDateRange, "", "")
 	}
 	input.From = input.From.UTC()
 	input.To = input.To.UTC()
@@ -37,10 +37,10 @@ func (e *Engine) analyze(input Input, sparse *SparseState) (Report, error) {
 		return Report{}, err
 	}
 	if len(events) == 0 {
-		return Report{}, invalid("NO_EVENTS", "", "")
+		return Report{}, invalid(ReasonNoEvents, "", "")
 	}
 	if input.From.Before(day(events[0].OccurredAt)) || input.At.Before(day(events[0].OccurredAt)) {
-		return Report{}, invalid("BEFORE_ANALYSIS_START", "", "")
+		return Report{}, invalid(ReasonBeforeAnalysisStart, "", "")
 	}
 	book := priceBook(prices)
 	// 快照边界同时包含估值截止点 At 和每个日边界：前者用于持仓，
@@ -77,7 +77,7 @@ func (e *Engine) analyze(input Input, sparse *SparseState) (Report, error) {
 		}
 		boundaries[t] = v
 	}
-	r := Report{RulesVersion: e.rules.Version, AssetBasis: "ZENG_ASSET_CHANGE", TradeBasis: "ZENG_PERIOD_AGGREGATE", Positions: positions,
+	r := Report{RulesVersion: e.rules.Version, AssetBasis: MetricBasisAssetChange, TradeBasis: MetricBasisPeriodAggregate, Positions: positions,
 		Daily: []DailyPoint{}, AssetDaily: make(map[string][]DailyPoint), Trades: []TradePNL{}, Allocation: []Allocation{}}
 	m := new(arithmetic)
 	initialProduct := One()
@@ -105,10 +105,10 @@ func (e *Engine) analyze(input Input, sparse *SparseState) (Report, error) {
 			in, out := flowValues(m, h.flows, t, next, asset)
 			sp, ep := start.Items[i], end.Items[i]
 			issues := []Issue{}
-			if sp.Status != "COMPLETE" {
+			if sp.Status != StatusComplete {
 				issues = append(issues, Issue{asset, t, sp.Status})
 			}
-			if ep.Status != "COMPLETE" {
+			if ep.Status != StatusComplete {
 				issues = append(issues, Issue{asset, next, ep.Status})
 			}
 			p := periodPoint(m, t, sp.Value, ep.Value, in, out, issues)
@@ -122,7 +122,7 @@ func (e *Engine) analyze(input Input, sparse *SparseState) (Report, error) {
 	start, end := boundaries[input.From], boundaries[input.To]
 	in, out := flowValues(m, h.flows, input.From, input.To, "")
 	r.Summary = Summary{From: input.From.Format(time.DateOnly), To: input.To.Format(time.DateOnly), Opening: start.Equity, Closing: end.Equity, In: in, Out: out,
-		PNL: periodPNL(m, start.Equity, end.Equity, in, out), CumulativeRate: linkedValue(m, cumulative), RateMethod: "ZENG_DAILY_LINKED", Issues: mergeIssues(allIssues, start.Issues, end.Issues)}
+		PNL: periodPNL(m, start.Equity, end.Equity, in, out), CumulativeRate: linkedValue(m, cumulative), RateMethod: RateMethodDailyLinked, Issues: mergeIssues(allIssues, start.Issues, end.Issues)}
 	r.Allocation, err = Allocations(positions)
 	if err != nil {
 		return Report{}, err
@@ -141,7 +141,7 @@ func (e *Engine) analyze(input Input, sparse *SparseState) (Report, error) {
 		return Report{}, err
 	}
 	r.AllocationPolicy = e.rules.TradeAllocation.Policy
-	r.ValueBasis = "QUOTE_CONVERTED"
+	r.ValueBasis = ValueBasisQuoteConverted
 	r.AssetTrades, err = AggregateTradesByAsset(r.Trades)
 	if err != nil {
 		return Report{}, err
@@ -223,12 +223,12 @@ func benchmark(m *arithmetic, book priceBook, from, to time.Time, age time.Durat
 	r := Benchmark{Issues: []Issue{}}
 	start, _, s := book.lookup("BTC", from, age)
 	end, _, t := book.lookup("BTC", to, age)
-	if s == "COMPLETE" {
+	if s == StatusComplete {
 		r.StartPrice = start
 	} else {
 		r.Issues = append(r.Issues, Issue{"BTC", from, s})
 	}
-	if t == "COMPLETE" {
+	if t == StatusComplete {
 		r.EndPrice = end
 	} else {
 		r.Issues = append(r.Issues, Issue{"BTC", to, t})

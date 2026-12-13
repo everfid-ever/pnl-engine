@@ -15,7 +15,7 @@ import (
 // 便于客户端定位；INTERNAL/UNAVAILABLE/NOT_FOUND 保持原样，避免泄露内部细节。
 func inputFailure(err error, kind string, events []pnl.Event) error {
 	var e *errorx.Error
-	if !errors.As(err, &e) || e.Code == "INTERNAL_ERROR" || e.Code == "UNAVAILABLE" || e.Code == "NOT_FOUND" {
+	if !errors.As(err, &e) || e.Code == errorx.CodeInternalError || e.Code == errorx.CodeUnavailable || e.Code == errorx.CodeNotFound {
 		return err
 	}
 	field := "/" + kind
