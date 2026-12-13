@@ -3,7 +3,10 @@
 package mysql
 
 import (
+	"crypto/sha256"
 	"database/sql"
+	"encoding/json"
+	"hash"
 	"testing"
 	"time"
 )
@@ -69,8 +72,12 @@ func TestAppendMigrationRequiresExplicitInitialization(t *testing.T) {
 	}
 	must(t, d.s.Migrate(ctx))
 	must(t, d.s.Migrate(ctx))
-	after, err := d.s.Snapshot(ctx, "demo")
+	if _, err := d.s.Snapshot(ctx, "demo"); err == nil {
+		t.Fatal("unsupported migrated publication served")
+	}
+	read, err := d.s.RecoverySnapshot(ctx, "demo")
 	must(t, err)
+	after := read.Snapshot
 	if before.Account.DataVersion != after.Account.DataVersion || len(before.Events) != len(after.Events) {
 		t.Fatal("migration adopted/revised immutable inputs")
 	}
@@ -86,4 +93,17 @@ func TestAppendMigrationRequiresExplicitInitialization(t *testing.T) {
 	if format != 3 || len(root) != 32 {
 		t.Fatal("explicit rebuild did not initialize range publication")
 	}
+}
+
+func projectionHash(from, through *time.Time) hash.Hash {
+	h := sha256.New()
+	// Typed times cannot fail JSON encoding within the accepted SQL range.
+	_ = hashRow(h, "projection-v1", struct{ From, Through *time.Time }{from, through})
+	return h
+}
+func hashRow(h hash.Hash, kind string, row any) error {
+	return json.NewEncoder(h).Encode(struct {
+		Kind string
+		Row  any
+	}{kind, row})
 }

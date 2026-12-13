@@ -213,7 +213,7 @@ func TestCheckpointRecoveryRejectsDamagedInputsAndWrongAccountRules(t *testing.T
 		t.Fatal("full fallback masked damaged authority")
 	}
 }
-func TestCheckpointRecoveryBypassesDamagedDerivedRowsAndM1HasNoPoints(t *testing.T) {
+func TestCheckpointRecoveryBypassesDamagedDerivedRowsAndDefaultHasPoints(t *testing.T) {
 	d := newDatabase(t, true)
 	a := seedCheckpoints(t, d.s)
 	_, err := d.s.db.Exec("UPDATE trade_pnl SET state=JSON_SET(state,'$.cum_fee_value_usdt','999') WHERE account_id='demo' LIMIT 1")
@@ -227,12 +227,13 @@ func TestCheckpointRecoveryBypassesDamagedDerivedRowsAndM1HasNoPoints(t *testing
 	must(t, a.Ready(ctx))
 	m1 := newDatabase(t, true)
 	old := seed(t, m1.s)
-	r := requireRecovery(t, old, "", true)
+	r := requireRecovery(t, old, "2026-12-09T00:00:00Z", false)
 	read, err := m1.s.RecoverySnapshot(ctx, "demo")
 	must(t, err)
-	if len(read.Checkpoints) != 0 || r.Rejected[len(r.Rejected)-1].Reason != "M1_REFERENCE_ONLY" {
-		t.Fatal("M1 path changed")
+	if len(read.Checkpoints) == 0 || !r.Verified {
+		t.Fatal("default single quote lacks current checkpoints")
 	}
+
 }
 func TestCheckpointMigrationUpgradeEmptyAndDirty(t *testing.T) {
 	t.Run("upgrade", func(t *testing.T) {
@@ -252,12 +253,13 @@ func TestCheckpointMigrationUpgradeEmptyAndDirty(t *testing.T) {
 		}
 		must(t, d.s.Migrate(ctx))
 		must(t, d.s.Migrate(ctx))
-		after, err := d.s.Snapshot(ctx, "demo")
+		if _, err := d.s.Snapshot(ctx, "demo"); err == nil {
+			t.Fatal("legacy publication served after DDL alone")
+		}
+		read, err := d.s.RecoverySnapshot(ctx, "demo")
 		must(t, err)
-		before.Sparse = false
-		before.AssetStates = nil
-		if !reflect.DeepEqual(before, after) {
-			t.Fatal("003 rewrote authority/results")
+		if !reflect.DeepEqual(before.Account, read.Snapshot.Account) || !reflect.DeepEqual(before.Events, read.Snapshot.Events) || !reflect.DeepEqual(before.Prices, read.Snapshot.Prices) {
+			t.Fatal("migration rewrote authoritative inputs")
 		}
 		requireRecovery(t, a, "", true)
 		_, err = a.RebuildProjection(ctx, "demo")

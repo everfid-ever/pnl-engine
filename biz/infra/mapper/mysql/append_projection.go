@@ -30,7 +30,7 @@ func writeAppendProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snaps
 		return corrupt("append row counts")
 	}
 	oldDays := int(m.through.Time.Sub(seed.AsOf) / (24 * time.Hour))
-	if oldDays < 0 || (oldDays > 0 && !partial.Recompute) || (m.format == 2 && (m.assets != (int(m.through.Time.Sub(seed.From)/(24*time.Hour))+1)*len(seed.Assets) || m.trades != (int(m.through.Time.Sub(seed.From)/(24*time.Hour))+1)*len(seed.Trades))) {
+	if oldDays < 0 || (oldDays > 0 && !partial.Recompute) {
 		return corrupt("tail publication bounds")
 	}
 	// Validate the complete dense candidate before dropping equal rows. Invalid
@@ -47,13 +47,8 @@ func writeAppendProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snaps
 		}
 	}
 
-	oldAssetRows, oldTradeRows := oldDays*len(seed.Assets), oldDays*len(seed.Trades)
-	if m.format == 3 {
-		oldAssetRows, oldTradeRows = partial.TailAssetRows, partial.TailTradeRows
-	}
-	if m.format == 3 {
-		p = compactProjection(p, seed)
-	}
+	oldAssetRows, oldTradeRows := partial.TailAssetRows, partial.TailTradeRows
+	p = compactProjection(p, seed)
 	stats.WrittenAssetRows, stats.WrittenTradeRows = len(p.Assets), len(p.Trades)
 	if oldDays > 0 {
 		for _, item := range []struct {
@@ -110,7 +105,7 @@ func writeAppendProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snaps
 	previousDigest := seed.PreviousDigest
 	previousHash := checkpointHash(snap.Account.ID, seed.Source.Version, seed.Digest)
 	for i, cp := range p.Checkpoints {
-		if cp.SchemaVersion != pnl.AppendCheckpointSchema || cp.ProjectionSchema != p.SchemaVersion || cp.Source == nil || cp.Source.Version != c.TargetVersion || cp.Source.BaseVersion != seed.Source.BaseVersion || cp.Source.Format != pnl.AppendCoverageFormat || cp.InputDigest != p.InputRoot || cp.EventRecords != m.events+len(c.Events) || cp.PriceRecords != m.prices+len(c.Prices) || cp.PreviousDigest != previousDigest || !cp.AsOf.Equal(seed.AsOf.AddDate(0, 0, i)) || !cp.From.Equal(seed.From) || cp.RulesDigest != p.RulesDigest || cp.RulesVersion != c.RulesVersion {
+		if cp.SchemaVersion != pnl.CheckpointSchema || cp.ProjectionSchema != p.SchemaVersion || cp.Source == nil || cp.Source.Version != c.TargetVersion || cp.Source.BaseVersion != seed.Source.BaseVersion || cp.Source.Format != pnl.AppendCoverageFormat || cp.InputDigest != p.InputRoot || cp.EventRecords != m.events+len(c.Events) || cp.PriceRecords != m.prices+len(c.Prices) || cp.PreviousDigest != previousDigest || !cp.AsOf.Equal(seed.AsOf.AddDate(0, 0, i)) || !cp.From.Equal(seed.From) || cp.RulesDigest != p.RulesDigest || cp.RulesVersion != c.RulesVersion {
 			return corrupt("append checkpoint metadata")
 		}
 		state, size, err := marshalCheckpoint(cp)
@@ -147,5 +142,5 @@ func writeAppendProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snaps
 	if _, err = tx.ExecContext(ctx, `UPDATE accounts SET data_version=?,projected_data_version=?,event_records=?,price_records=?,projection_through=?,projection_asset_rows=?,projection_trade_rows=?,checkpoint_count=?,checkpoint_head_hash=?,checkpoint_bytes=? WHERE account_id=?`, c.TargetVersion, c.TargetVersion, m.events+len(c.Events), m.prices+len(c.Prices), p.Through, m.assets-oldAssetRows+len(p.Assets), m.trades-oldTradeRows+len(p.Trades), m.checkpoints-oldDays+days, previousHash, total, snap.Account.ID); err != nil {
 		return err
 	}
-	return publishFormat(ctx, tx, snap.Account.ID, p.InputRoot, c.AcceptedAt, m.format)
+	return publishFormat(ctx, tx, snap.Account.ID, p.InputRoot, c.AcceptedAt)
 }

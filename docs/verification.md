@@ -14,7 +14,7 @@ go vet ./...
 go build ./cmd/...
 ```
 
-D05独立算例位于[testdata/multi-quote/d05-allocation-cases.json](../testdata/multi-quote/d05-allocation-cases.json)。[M1契约](../testdata/contract/m1)与[v2契约](../testdata/contract/multi-quote.json)包含完整请求和预期响应，测试只比较预期，不用运行输出覆盖golden。生成工具版本见[Agents](Agents.md)。
+D05独立算例位于[testdata/multi-quote/d05-allocation-cases.json](../testdata/multi-quote/d05-allocation-cases.json)。[M1契约](../testdata/contract/m1)与[v2契约](../testdata/contract/multi-quote.json)包含完整请求和预期响应（config明确区分内存response与SQL response_mysql），测试只比较预期，不用运行输出覆盖golden。生成工具版本见[Agents](Agents.md)。
 
 ## MySQL与性能
 

@@ -51,7 +51,7 @@ func (s *Store) CreateAccount(ctx context.Context, account portfolio.Account, li
 		if limit <= 0 || count >= limit {
 			return portfolio.ErrAccountLimit
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO accounts(account_id,name,projection_rules_version,projection_rules_digest,projection_hash,created_at) VALUES(?,?,?,?,?,?)`, account.ID, account.Name, account.RulesVersion, account.RulesDigest, emptyProjectionHash(), account.CreatedAt.UTC())
+		_, err = tx.ExecContext(ctx, `INSERT INTO accounts(account_id,name,projection_rules_version,projection_rules_digest,projection_hash,created_at,projection_format) VALUES(?,?,?,?,?,?,3)`, account.ID, account.Name, account.RulesVersion, account.RulesDigest, publicationHash(account, manifest{format: 3}), account.CreatedAt.UTC())
 		if err != nil {
 			return err
 		}

@@ -77,7 +77,7 @@ go run ./cmd/pnl-cli replay --input testdata/cases/fees.json --expect testdata/c
 
 输入文件显式提供now、from_date、to_date和完整events/prices历史；at可选，默认now。`--at`可覆盖持仓/占比截止点，期间指标仍使用日期区间。规则默认由纯函数提供，也可使用`--rules config/rules.json`；规则文件通过CLI读取，不由计算核心加载。
 
-默认M1支持BASE/USDT，默认BTC/ETH；BTC用于基准。输入文件上限32MiB，单个JSON值、禁止重复/未知字段和null，嵌套最多64层。真实导入API的条数/正文限额属于M1。多计价币及第三币费用的[需求与金融口径](docs/requirements.md)已按D05实现，服务端持久化/入口闭环已通过本地验证。
+默认规则为`zeng-pnl-v3`（BTC/ETH各一个USDT币对，权重1），单币与多币共用FIXED_WEIGHT_V1计算；独立多币fixture仍使用其既有`zeng-pnl-v2`规则与指纹。版本代表完整规则身份，不代表里程碑。输入文件上限32MiB，单个JSON值、禁止重复/未知字段和null，嵌套最多64层。多计价币及第三币费用见[需求](docs/requirements.md)，HTTP/CSV导入限额不变。
 
 `--expect`检查独立expected文件明确列出的字段；数组长度/顺序必须一致，未列字段不算覆盖。[fixture清单](testdata/manifest.json)含G、更正、费用、买卖交错和转入转出五组样例。没有完整事件历史时，不可把离线结果视为已证明源数据齐全。
 
@@ -119,7 +119,7 @@ go run ./cmd/pnl-cli replay --rules testdata/rules/v2.json \
 go run ./cmd/pnl-db verify-recovery --account demo --rules testdata/rules/v2.json
 ```
 
-默认生产规则仍为M1。在线切换v2前须迁移至004并显式重建账户，使用与账户匹配的完整规则。恢复校验只读，verified须结合full_replay/recovered_from/rejected解释；修复由显式rebuild执行。incremental仅在v2+范围写仓储下为true，查询仍保留全量内容校验。
+正常持久化统一state schema2、checkpoint schema2和稀疏publication format3；旧规则配置缺少trade_allocation时拒绝启动，旧派生格式正常查询/导入拒绝，必须显式重建。先迁移至004，再按目标规则逐账户执行rebuild；不自动清库或修改输入。恢复校验只读，verified须结合full_replay/recovered_from/rejected解释。SQL范围写仓储的incremental=true，内存参考后端false；查询仍保留全量内容校验。
 
 ## 开发与文档
 

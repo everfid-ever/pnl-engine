@@ -1,8 +1,10 @@
 # 规则与数据契约
 
-版本：v0.5 · 日期：2026-12-12 · 状态：正式基线，兼容zeng-pnl-v1与zeng-pnl-v2。
+版本：v0.6 · 日期：2026-12-13 · 状态：统一当前规则、state/checkpoint schema2与publication format3。
 
-本文件规定配置、完整规则身份、内部精确状态和canonical-v1；金融公式见[需求](requirements.md)，固定权重解释见[D05决策](d05-multi-quote-allocation.md)，HTTP字段见[接口](api.md)。默认规则为M1；v2采用FIXED_WEIGHT_V1。
+本文件规定配置、完整规则身份、内部精确状态和canonical-v1；金融公式见[需求](requirements.md)，固定权重解释见[D05](d05-multi-quote-allocation.md)，HTTP字段见[接口](api.md)。默认规则为`zeng-pnl-v3`（BTC/ETH各一个USDT币对，权重1），单币与多币共用FIXED_WEIGHT_V1计算；独立多币fixture仍使用其既有`zeng-pnl-v2`规则与指纹。版本代表完整规则身份，不代表里程碑。
+
+仅开发测试数据、无外部客户端；不提供旧规则运行模式或旧格式查询兼容。旧派生结果通过显式重建转为当前格式；权威输入、data_version、canonical-v1及001–004迁移保持。
 
 ## 1. 配置校验
 
@@ -18,7 +20,7 @@
 
 资产数量精度及symbol价格/结算精度沿用0–18，资产上限100，价格年龄为正且不溢出time.Duration。base/quote必须已配置且互不相同，symbol必须为BASE-QUOTE；USDT不可作base，BTC仍必须配置以支持基准。v2允许资产只作quote或费用币，不强制每个非USDT资产都有base币对。全局固定权重适用于全部账户，没有事件覆盖。
 
-旧规则缺省trade_allocation，既有合法自定义版本仍可用于M1；保留zeng-pnl-v1给旧规则，zeng-pnl-v2必须带新策略，旧版本不能承载新权重。权重对应D05的统计归因，完整参考计算现已按该规则执行数量最小单位分配及金融计算，schema2已按相同分配规则持久化。
+trade_allocation及其policy/weights_by_base必须提供，缺省或null均拒绝；zeng-pnl-v1不能承载新策略。默认zeng-pnl-v3完整指纹为`af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39`；v2多币fixture的既有指纹不变。权重对应D05统计归因，单币对自动补权重1。
 
 ## 2. 规则指纹
 
@@ -28,7 +30,7 @@
 {"format":"pnl-rules-v1","rules":<normalized Rules>}
 ```
 
-结构字段顺序冻结为：format、rules；Rules内部依次rules_version、assets、symbols、price_max_age_seconds、daily_price_max_age_seconds、trade_allocation（v1省略）。AssetRules只有quantity_scale；SymbolRules依次base、quote、price_scale、settlement_scale；TradeAllocation依次policy、weights_by_base；所有map键按encoding/json排序。数字均十进制整数。确切字节见[规范内容](../testdata/rules/v2-canonical.json)，独立摘要见[SHA-256](../testdata/rules/v2.sha256)。改变格式须另起format版本。
+结构字段顺序冻结为：format、rules；Rules内部依次rules_version、assets、symbols、price_max_age_seconds、daily_price_max_age_seconds、trade_allocation。AssetRules只有quantity_scale；SymbolRules依次base、quote、price_scale、settlement_scale；TradeAllocation依次policy、weights_by_base；所有map键按encoding/json排序。数字均十进制整数。确切字节见[规范内容](../testdata/rules/v2-canonical.json)，独立摘要见[SHA-256](../testdata/rules/v2.sha256)。改变格式须另起format版本。
 
 指纹包含版本、完整资产/币对/精度、两类价格年龄、policy与完整权重。字段/map输入顺序不影响结果；省略单币对权重和显式1等价。保留权重整数原值，3:1与6:2即使比例相同也视为规则内容变化，不做公约数化简。任何内容变化都要求新rules_version和显式重建。
 
@@ -45,7 +47,7 @@
 
 原cum_buy/cum_sell字段仅存实际成交，quote_amount保留各symbol原币，quote_value为USDT换算，base_value为独立诊断。按周期取累计差后，再加入一次周期初真实持仓的D05分配；周期初不写入累计流量，避免每日重复初始化。状态数值用Decimal.String精确字符串，禁止由18位显示值恢复。
 
-schema2要求正确版本/digest，TradeState还要求固定policy和完整allocated_flows；读取/发布已实现：v1继续生成schema1并省略新增字段，v2生成schema2。Mapper可验证两种格式，账户内禁止混合，Domain再按当前规则核对预期schema与指纹；schema1混入v2身份/流量仍拒绝。002新增账户指纹，003检查点表和004范围/发布元数据现已实现，见[技术方案](technical-design.md)。
+schema2要求正确版本/digest，TradeState还要求固定policy和完整allocated_flows。所有正常读写统一schema2，schema1或混合格式拒绝；publication仅接受format3，旧1/2格式只允许从已校验权威输入显式重建。002–004保持原字节，空账户由应用显式写format3，不修改旧迁移默认值。
 
 ## 4. 输入规范化与幂等
 

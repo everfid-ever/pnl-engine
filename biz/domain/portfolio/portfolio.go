@@ -159,17 +159,10 @@ func (s *PortfolioDomain) ready(snapshot Snapshot, id string) error {
 		return err
 	}
 	if snapshot.Projection.From != nil {
-		expected := uint32(1)
-		if s.rules.TradeAllocation != nil {
-			expected = 2
-		}
-		if snapshot.Projection.SchemaVersion != expected {
+		if snapshot.Projection.SchemaVersion != 2 {
 			return problem("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
 		}
 		if snapshot.Sparse {
-			if expected != 2 {
-				return problem("UNAVAILABLE", "RULES_OR_PROJECTION_NOT_READY", "", "")
-			}
 			initial := map[string]bool{}
 			for _, v := range snapshot.AssetStates {
 				if _, ok := s.rules.Assets[v.Asset]; !ok {

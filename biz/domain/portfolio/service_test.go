@@ -114,7 +114,7 @@ func TestImportGQueryAndImmutableInputs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Meta.DataVersion != 2 || result.Meta.RulesVersion != "zeng-pnl-v1" {
+	if result.Meta.DataVersion != 2 || result.Meta.RulesVersion != "zeng-pnl-v3" {
 		t.Fatal("wrong metadata")
 	}
 	checkAmount(t, result.Report.Summary.PNL, "9")

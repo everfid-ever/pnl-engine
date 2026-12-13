@@ -3,10 +3,8 @@ package mysql
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
-	"hash"
 	"sort"
 	"strings"
 	"time"
@@ -15,8 +13,7 @@ import (
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 )
 
-// Digest format v1 hashes typed row JSON in primary-key order. MySQL's JSON
-// whitespace/key rewriting is removed by decoding typed versioned state first.
+// Typed rows normalize MySQL JSON before content checksum verification.
 type assetRow struct {
 	Asset        string
 	At           time.Time
@@ -30,13 +27,6 @@ type tradeRow struct {
 	State               pnl.TradeState
 }
 
-func projectionHash(from, through *time.Time) hash.Hash {
-	h := sha256.New()
-	// Typed times cannot fail JSON encoding within the accepted SQL range.
-	_ = hashRow(h, "projection-v1", struct{ From, Through *time.Time }{from, through})
-	return h
-}
-func emptyProjectionHash() []byte { return projectionHash(nil, nil).Sum(nil) }
 func trimDecimal(s string) string {
 	if strings.Contains(s, ".") {
 		s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
@@ -60,14 +50,10 @@ func nullString(v sql.NullString) *string {
 	s := v.String
 	return &s
 }
-func hashRow(h hash.Hash, kind string, row any) error {
-	return json.NewEncoder(h).Encode(struct {
-		Kind string
-		Row  any
-	}{kind, row})
-}
-
 func verifyProjection(ctx context.Context, tx *sql.Tx, snap *portfolio.Snapshot, m *manifest) error {
+	if m.format != 3 {
+		return corrupt("unsupported projection format; explicit rebuild required")
+	}
 	if m.from.Valid && (!m.through.Valid || m.from.Time.After(m.through.Time)) {
 		return corrupt("projection boundaries")
 	}
@@ -77,14 +63,6 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap *portfolio.Snapshot,
 	if m.from.Valid && m.assets == 0 {
 		return corrupt("missing projection")
 	}
-	var from, through *time.Time
-	if m.from.Valid {
-		from = &m.from.Time
-	}
-	if m.through.Valid {
-		through = &m.through.Time
-	}
-	h := projectionHash(from, through)
 	assets, trades := 0, 0
 	rows, err := tx.QueryContext(ctx, `SELECT asset,as_of,asset_amount,asset_value,daily_pnl,state,data_version,rules_version,state_hash FROM asset_pnl WHERE account_id=? ORDER BY asset,as_of`, snap.Account.ID)
 	if err != nil {
@@ -110,19 +88,11 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap *portfolio.Snapshot,
 			rows.Close()
 			return corrupt("asset state metadata")
 		}
-		if m.format >= 2 && !bytes.Equal(rowHash, resultHash(snap.Account.ID, version, rules, "asset-v2", r)) {
+		if !bytes.Equal(rowHash, resultHash(snap.Account.ID, version, rules, "asset-v2", r)) {
 			rows.Close()
 			return corrupt("asset row checksum")
 		}
-		if m.format == 1 {
-			if err := hashRow(h, "asset-v1", r); err != nil {
-				rows.Close()
-				return err
-			}
-		}
-		if m.format == 3 {
-			snap.AssetStates = append(snap.AssetStates, pnl.CheckpointAsset{Asset: r.Asset, State: r.State})
-		}
+		snap.AssetStates = append(snap.AssetStates, pnl.CheckpointAsset{Asset: r.Asset, State: r.State})
 		assets++
 	}
 	err = rows.Err()
@@ -152,30 +122,25 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap *portfolio.Snapshot,
 		if !validRow(*snap, *m, r.At, version, rules) || !validTradeState(r.State, snap.Account.RulesDigest, m) || r.State.RulesVersion != rules || !r.State.AsOf.Equal(r.At) {
 			return corrupt("trade state metadata")
 		}
-		if m.format >= 2 && !bytes.Equal(rowHash, resultHash(snap.Account.ID, version, rules, "trade-v2", r)) {
+		if !bytes.Equal(rowHash, resultHash(snap.Account.ID, version, rules, "trade-v2", r)) {
 			return corrupt("trade row checksum")
-		}
-		if m.format == 1 {
-			if err := hashRow(h, "trade-v1", r); err != nil {
-				return err
-			}
 		}
 		trades++
 	}
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	if assets != m.assets || trades != m.trades || (m.format == 1 && !bytes.Equal(h.Sum(nil), m.hash)) || (m.format >= 2 && !bytes.Equal(publicationHash(snap.Account, *m), m.hash)) || (m.format != 1 && m.format != 2 && m.format != 3) {
+	if assets != m.assets || trades != m.trades || !bytes.Equal(publicationHash(snap.Account, *m), m.hash) {
 		return corrupt("projection checksum/counts")
 	}
 	return nil
 }
 func validRow(s portfolio.Snapshot, m manifest, at time.Time, v uint64, rules string) bool {
-	return m.from.Valid && m.through.Valid && !at.Before(m.from.Time) && !at.After(m.through.Time) && ((m.format == 1 && v == s.Account.DataVersion) || (m.format >= 2 && v > 0 && v <= s.Account.DataVersion)) && rules == s.Account.RulesVersion
+	return m.from.Valid && m.through.Valid && !at.Before(m.from.Time) && !at.After(m.through.Time) && (v > 0 && v <= s.Account.DataVersion) && rules == s.Account.RulesVersion
 }
 
 func writeProjection(ctx context.Context, tx *sql.Tx, id string, p pnl.Projection, v uint64, rules string, eventCount, priceCount int) error {
-	if !validDigest(p.RulesDigest) || (p.SchemaVersion != 1 && p.SchemaVersion != 2) {
+	if !validDigest(p.RulesDigest) || p.SchemaVersion != 2 {
 		return corrupt("projection identity")
 	}
 	m := &manifest{}
@@ -189,9 +154,7 @@ func writeProjection(ctx context.Context, tx *sql.Tx, id string, p pnl.Projectio
 			return corrupt("trade state metadata")
 		}
 	}
-	if p.SchemaVersion == 2 {
-		p = compactProjection(p, nil)
-	}
+	p = compactProjection(p, nil)
 	for _, table := range []string{"asset_pnl", "trade_pnl"} {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE account_id=?", id); err != nil {
 			return err
@@ -217,12 +180,6 @@ func writeProjection(ctx context.Context, tx *sql.Tx, id string, p pnl.Projectio
 		}
 		return trades[i].Symbol < trades[j].Symbol
 	})
-	var boundary *time.Time
-	if !p.Through.IsZero() {
-		t := p.Through.UTC()
-		boundary = &t
-	}
-	h := projectionHash(p.From, boundary)
 	for _, r := range assets {
 		state, err := json.Marshal(r.State)
 		if err != nil {
@@ -230,9 +187,6 @@ func writeProjection(ctx context.Context, tx *sql.Tx, id string, p pnl.Projectio
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO asset_pnl(account_id,asset,as_of,asset_amount,asset_value,daily_pnl,state,data_version,rules_version,state_hash) VALUES(?,?,?,?,?,?,?,?,?,?)`, id, r.Asset, r.At, r.Amount, r.Value, r.Daily, state, v, rules, resultHash(id, v, rules, "asset-v2", r))
 		if err != nil {
-			return err
-		}
-		if err := hashRow(h, "asset-v1", r); err != nil {
 			return err
 		}
 	}
@@ -245,9 +199,6 @@ func writeProjection(ctx context.Context, tx *sql.Tx, id string, p pnl.Projectio
 		if err != nil {
 			return err
 		}
-		if err := hashRow(h, "trade-v1", r); err != nil {
-			return err
-		}
 	}
 	var from, through any
 	if p.From != nil {
@@ -256,7 +207,7 @@ func writeProjection(ctx context.Context, tx *sql.Tx, id string, p pnl.Projectio
 	if !p.Through.IsZero() {
 		through = p.Through.UTC()
 	}
-	_, err := tx.ExecContext(ctx, `UPDATE accounts SET data_version=?,projected_data_version=?,projection_rules_version=?,projection_rules_digest=?,event_records=?,price_records=?,projection_from=?,projection_through=?,projection_asset_rows=?,projection_trade_rows=?,projection_hash=? WHERE account_id=?`, v, v, rules, p.RulesDigest, eventCount, priceCount, from, through, len(assets), len(trades), h.Sum(nil), id)
+	_, err := tx.ExecContext(ctx, `UPDATE accounts SET data_version=?,projected_data_version=?,projection_rules_version=?,projection_rules_digest=?,event_records=?,price_records=?,projection_from=?,projection_through=?,projection_asset_rows=?,projection_trade_rows=? WHERE account_id=?`, v, v, rules, p.RulesDigest, eventCount, priceCount, from, through, len(assets), len(trades), id)
 	if err != nil {
 		return err
 	}

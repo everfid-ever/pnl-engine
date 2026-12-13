@@ -2,64 +2,6 @@ package pnl
 
 import "time"
 
-func (e *Engine) tradePNL(h history, book priceBook, start Valuation, from, to time.Time) ([]TradePNL, TradeTotals, error) {
-	if e.rules.TradeAllocation != nil {
-		return e.allocatedTradePNL(h, book, start, from, to)
-	}
-	m := new(arithmetic)
-	rows := []TradePNL{}
-	for i, asset := range e.assets {
-		if asset == "USDT" {
-			continue
-		}
-		p := start.Items[i]
-		row := TradePNL{Asset: asset, Symbol: e.symbolByBase[asset], BuyQuantity: p.Quantity, BuyValue: p.Value, Fees: make(map[string]Decimal), Issues: []Issue{}}
-		if p.Status != "COMPLETE" {
-			row.Issues = append(row.Issues, Issue{asset, from, p.Status})
-		}
-		for _, f := range h.flows {
-			if f.asset != asset || f.at.Before(from) || !f.at.Before(to) {
-				continue
-			}
-			if f.in {
-				row.BuyQuantity = m.add(row.BuyQuantity, f.quantity)
-				row.BuyValue = m.nullableSum(row.BuyValue, amount(f.statistic))
-			} else {
-				row.SellQuantity = m.add(row.SellQuantity, f.quantity)
-				row.SellValue = m.add(row.SellValue, f.statistic)
-			}
-		}
-		for _, v := range h.trades {
-			if v.asset != asset || v.at.Before(from) || !v.at.Before(to) {
-				continue
-			}
-			t := v.trade
-			if t.Side == "BUY" {
-				row.BuyQuantity = m.add(row.BuyQuantity, t.Quantity)
-				row.BuyValue = m.nullableSum(row.BuyValue, amount(t.QuoteAmount))
-			} else {
-				row.SellQuantity = m.add(row.SellQuantity, t.Quantity)
-				row.SellValue = m.add(row.SellValue, t.QuoteAmount)
-			}
-			row.Fees[t.FeeAsset] = m.add(row.Fees[t.FeeAsset], t.FeeAmount)
-			row.FeeValue = m.add(row.FeeValue, v.feeValue)
-			if t.FeeCategory == "PT" {
-				row.PTFeeValue = m.add(row.PTFeeValue, v.feeValue)
-			}
-		}
-		if row.BuyQuantity.Sign() == 0 && row.SellQuantity.Sign() == 0 && row.FeeValue.Sign() == 0 {
-			continue
-		}
-		finishTrade(m, &row, book, to, e.age(true))
-		rows = append(rows, row)
-	}
-	if m.err != nil {
-		return nil, TradeTotals{}, m.err
-	}
-	totals, _, err := SummarizeTrades(rows)
-	return rows, totals, err
-}
-
 // SummarizeTrades applies the same amount/ROI rules to a selected scope.
 func SummarizeTrades(rows []TradePNL) (TradeTotals, []Issue, error) {
 	m := new(arithmetic)
@@ -82,8 +24,7 @@ func SummarizeTrades(rows []TradePNL) (TradeTotals, []Issue, error) {
 	return totals, issues, m.err
 }
 
-// finishTrade is shared by both rule versions; allocation changes the inputs,
-// never the per-symbol PNL formula or fee treatment.
+// finishTrade computes per-symbol PNL after opening balances and flows are allocated.
 func finishTrade(m *arithmetic, row *TradePNL, book priceBook, to time.Time, age time.Duration) {
 	asset := row.Asset
 	if row.BuyQuantity.Sign() > 0 && row.BuyValue != nil {

@@ -14,7 +14,7 @@
 
 ## 2. 规则配置与默认值
 
-以下为v2配置片段。默认config/rules.json保持M1；切换前须显式迁移至004并核对旧账户规则后重建：
+以下为既有v2多币fixture的配置片段。默认config/rules.json现为zeng-pnl-v3单币对配置；同样使用固定权重，唯一symbol自动权重1。旧部署先迁移至004，再用完整目标规则逐账户显式重建：
 
 ```json
 {
@@ -121,16 +121,10 @@ ETH-BTC买入的原始quote可为0.0065 BTC、事件BTC价20000，换算值130�
 
 机器可读的[设计参考算例](../testdata/multi-quote/d05-allocation-cases.json)给出守恒、精度、筛选和聚合反例。这些设计片段现已转为Go分配/聚合测试；合法完整账户回放与独立预期见[需求与金融口径](requirements.md)。SQL/入口验收现已通过，见[技术方案](technical-design.md)。
 
-## 7. 版本、兼容与关闭条件
+## 7. 当前规则与关闭条件
 
-| 项目 | M1兼容基线 | 已实现多计价币范围 |
-|---|---|---|
-| 计算规则 | zeng-pnl-v1，BASE/USDT | zeng-pnl-v2，含固定分配及多币种换算 |
-| HTTP | v0.4，现有路径/账户载体 | 路径和载体不变，[规则与数据契约](rules.md)已冻结，v2离线/HTTP/CSV/SQL已闭环，M1响应保持 |
-| 输入canonical | pnl-input-v1 | 输入结构不新增归属字段，目标继续v1；必须证明旧输入字节/哈希不变 |
-| 精确状态 | schema_version=1 | 已实现state_schema_version=2，携带规则内容指纹/分币对流量及累计字段 |
-| 能力 | multi_quote=false、incremental=false | v2规则multi_quote=true；incremental按范围写仓储支持输出 |
+单/多币共用FIXED_WEIGHT_V1、state/checkpoint schema2及publication format3。默认规则zeng-pnl-v3只配置BTC/ETH的USDT币对；独立多币fixture仍使用zeng-pnl-v2。版本绑定实际内容，不按M1/M2选择执行路径。HTTP统一当前契约；multi_quote=true，incremental按范围写仓储支持输出。
 
-权重是派生规则，不写进事件内容哈希。规则变化必须显式重建所有受影响账户的派生结果，保留输入和data_version，不允许把旧结果只换rules_version标签。IDL/可选DTO、完整参考计算和SQL/HTTP/CSV现已接线；默认config/rules.json保持M1，v2服务能力按目标规则与显式重建启用。001原DDL保持，002增加发布指纹。
+权重不进入事件canonical-v1。改权重或币对集合必须新规则版本并显式重建，保持输入/data_version；不能只换标签。旧规则及派生格式拒绝正常读取/导入，显式重建从可信权威输入重新计算；001–004保持。
 
-D05为 **IMPLEMENTED_AND_VERIFIED**：固定权重的规则、守恒、过滤/聚合、真实资金腿、持久化与重建、HTTP/CSV及M1兼容已验，并纳入[M2统一验收](m2-acceptance.md)。权重解释变化须同步本决策、需求、规则版本和独立算例；M3/M4及整体产品验收仍按原目标完成。
+D05为IMPLEMENTED_AND_VERIFIED：守恒、精度、过滤/聚合、真实资金腿、持久化/重建、HTTP/CSV和单币金融回归已验。权重解释变化须同步本决策、需求及独立算例；M3/M4与完整产品验收仍按原目标执行。

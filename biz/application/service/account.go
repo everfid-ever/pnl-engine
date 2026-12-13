@@ -50,11 +50,11 @@ func (s *AccountService) CreateAccount(ctx context.Context, req *api.CreateAccou
 	}
 	meta := &base.Meta{DataVersion: strconv.FormatUint(account.DataVersion, 10), RulesVersion: account.RulesVersion}
 	rules, _ := s.PortfolioDomain.Configuration()
-	if rules.TradeAllocation != nil {
-		meta.RulesDigest = &account.RulesDigest
-		policy := rules.TradeAllocation.Policy
-		meta.AllocationPolicy = &policy
-	}
+
+	meta.RulesDigest = &account.RulesDigest
+	policy := rules.TradeAllocation.Policy
+	meta.AllocationPolicy = &policy
+
 	return &api.CreateAccountResp{
 		Data: &api.Account{
 			AccountID:   account.ID,

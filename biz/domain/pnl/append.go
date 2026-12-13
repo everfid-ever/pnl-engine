@@ -7,8 +7,6 @@ import (
 	"time"
 )
 
-const AppendCheckpointSchema = 2
-
 // Source binds a resumable prefix to its committed input publication. The
 // repository verifies this envelope before bounded financial continuation.
 type CheckpointSource struct {
@@ -32,12 +30,15 @@ type AppendInput struct {
 }
 
 func (e *Engine) AppendProjection(in AppendInput) (Projection, error) {
+	if in.Checkpoint.Source == nil {
+		return Projection{}, invalid("INVALID_CHECKPOINT", "", "append_source")
+	}
 	previous := in.PublishedVersion
-	if previous == 0 && in.Checkpoint.Source != nil {
+	if previous == 0 {
 		previous = in.Checkpoint.Source.Version
 	}
 	raw, err := hex.DecodeString(in.InputDigest)
-	if err != nil || len(raw) != 32 || strings.ToLower(in.InputDigest) != in.InputDigest || in.Version == 0 || (in.EventRecords == in.Checkpoint.EventRecords && in.PriceRecords == in.Checkpoint.PriceRecords) || in.EventRecords < in.Checkpoint.EventRecords || in.PriceRecords < in.Checkpoint.PriceRecords || (in.Checkpoint.Source != nil && (previous < in.Checkpoint.Source.Version || previous == ^uint64(0) || in.Version != previous+1)) {
+	if err != nil || len(raw) != 32 || strings.ToLower(in.InputDigest) != in.InputDigest || in.Version == 0 || (in.EventRecords == in.Checkpoint.EventRecords && in.PriceRecords == in.Checkpoint.PriceRecords) || in.EventRecords < in.Checkpoint.EventRecords || in.PriceRecords < in.Checkpoint.PriceRecords || (previous < in.Checkpoint.Source.Version || previous == ^uint64(0) || in.Version != previous+1) {
 		return Projection{}, invalid("INVALID_CHECKPOINT", "", "append_coverage")
 	}
 	return e.project(in.Events, in.Prices, in.Now, in.MaxRows, &in.Checkpoint, &in)

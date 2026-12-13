@@ -23,7 +23,7 @@ func (e *Engine) validateCheckpoint(cp Checkpoint, events []Event, prices []Pric
 	if err != nil {
 		return err
 	}
-	if e.rules.TradeAllocation == nil || cp.SchemaVersion != CheckpointSchema || cp.ProjectionSchema != 2 || cp.RulesVersion != e.rules.Version || cp.RulesDigest != rules {
+	if cp.Source != nil || cp.SchemaVersion != CheckpointSchema || cp.ProjectionSchema != 2 || cp.RulesVersion != e.rules.Version || cp.RulesDigest != rules {
 		return bad("identity")
 	}
 	if len(ordered) == 0 || !cp.From.Equal(day(ordered[0].OccurredAt)) || !cp.AsOf.Equal(day(cp.AsOf)) || cp.AsOf.Before(cp.From) || cp.AsOf.After(day(now)) {
@@ -55,10 +55,10 @@ func (e *Engine) validateCheckpointState(cp Checkpoint, book priceBook, now time
 	if err != nil {
 		return err
 	}
-	if e.rules.TradeAllocation == nil || (cp.SchemaVersion != CheckpointSchema && cp.SchemaVersion != AppendCheckpointSchema) || cp.ProjectionSchema != 2 || cp.RulesDigest != rules || cp.RulesVersion != e.rules.Version {
+	if cp.SchemaVersion != CheckpointSchema || cp.ProjectionSchema != 2 || cp.RulesDigest != rules || cp.RulesVersion != e.rules.Version {
 		return bad("identity")
 	}
-	if cp.SchemaVersion == AppendCheckpointSchema && (cp.Source == nil || cp.Source.Version == 0 || cp.Source.BaseVersion == 0 || cp.Source.BaseVersion > cp.Source.Version || cp.Source.Format != AppendCoverageFormat) {
+	if cp.Source != nil && (cp.Source.Version == 0 || cp.Source.BaseVersion == 0 || cp.Source.BaseVersion > cp.Source.Version || cp.Source.Format != AppendCoverageFormat) {
 		return bad("coverage")
 	}
 	if !validTime(cp.From, now) || !cp.From.Equal(day(cp.From)) || !cp.AsOf.Equal(day(cp.AsOf)) || cp.AsOf.Before(cp.From) || cp.AsOf.After(day(now)) {

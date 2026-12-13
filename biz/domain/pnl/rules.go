@@ -35,15 +35,14 @@ type Rules struct {
 }
 
 func DefaultRules() Rules {
-	return Rules{Version: "zeng-pnl-v1", Assets: map[string]AssetRules{"USDT": {18}, "BTC": {8}, "ETH": {8}},
+	return Rules{Version: "zeng-pnl-v3", Assets: map[string]AssetRules{"USDT": {18}, "BTC": {8}, "ETH": {8}},
 		Symbols:            map[string]SymbolRules{"BTC-USDT": {"BTC", "USDT", 8, 8}, "ETH-USDT": {"ETH", "USDT", 8, 8}},
-		PriceMaxAgeSeconds: 300, DailyPriceMaxAgeSeconds: 900}
+		PriceMaxAgeSeconds: 300, DailyPriceMaxAgeSeconds: 900, TradeAllocation: &TradeAllocation{Policy: FixedWeightV1, WeightsByBase: map[string]map[string]int64{}}}
 }
 
 type Engine struct {
-	rules        Rules
-	assets       []string
-	symbolByBase map[string]string
+	rules  Rules
+	assets []string
 }
 
 var assetSyntax = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,15}$`)
@@ -59,18 +58,15 @@ func New(r Rules) (*Engine, error) {
 }
 
 func newEngine(r Rules) *Engine {
-	e := &Engine{rules: CloneRules(r), symbolByBase: make(map[string]string)}
+	e := &Engine{rules: CloneRules(r)}
 	for asset := range r.Assets {
 		e.assets = append(e.assets, asset)
-	}
-	for name, symbol := range r.Symbols {
-		e.symbolByBase[symbol.Base] = name
 	}
 	sort.Strings(e.assets)
 	return e
 }
 
-// ValidateRules checks supported legacy/v2 rule contracts independently of I/O.
+// ValidateRules checks the current fixed-weight rule contract independently of I/O.
 func ValidateRules(r Rules) error {
 	if r.Version == "" || len(r.Version) > 64 || len(r.Assets) == 0 || len(r.Assets) > 100 ||
 		r.PriceMaxAgeSeconds <= 0 || r.DailyPriceMaxAgeSeconds <= 0 ||
@@ -101,21 +97,9 @@ func ValidateRules(r Rules) error {
 		groups[symbol.Base][name] = true
 	}
 	if r.TradeAllocation == nil {
-		if r.Version == "zeng-pnl-v2" {
-			return fmt.Errorf("v2 requires trade_allocation")
-		}
-		for name, symbol := range r.Symbols {
-			if symbol.Quote != "USDT" {
-				return fmt.Errorf("M1 supports BASE-USDT only: %s", name)
-			}
-		}
-		for asset := range r.Assets {
-			if asset != "USDT" && len(groups[asset]) != 1 {
-				return fmt.Errorf("M1 requires one BASE-USDT symbol for %s", asset)
-			}
-		}
-		return nil
+		return fmt.Errorf("trade_allocation is required; use current rules and rebuild derived data")
 	}
+
 	if r.Version == "zeng-pnl-v1" {
 		return fmt.Errorf("trade_allocation requires a new rules_version")
 	}
@@ -179,13 +163,12 @@ func NormalizedRules(r Rules) (Rules, error) {
 		return Rules{}, err
 	}
 	c := CloneRules(r)
-	if c.TradeAllocation != nil {
-		for symbol, rule := range c.Symbols {
-			if _, ok := c.TradeAllocation.WeightsByBase[rule.Base]; !ok {
-				c.TradeAllocation.WeightsByBase[rule.Base] = map[string]int64{symbol: 1}
-			}
+	for symbol, rule := range c.Symbols {
+		if _, ok := c.TradeAllocation.WeightsByBase[rule.Base]; !ok {
+			c.TradeAllocation.WeightsByBase[rule.Base] = map[string]int64{symbol: 1}
 		}
 	}
+
 	return c, nil
 }
 

@@ -34,16 +34,16 @@ func TestCashFlowsDoNotCreateProfit(t *testing.T) {
 	assertAmount(t, r.TradeTotals.ROI, "null")
 }
 
-func TestM0RejectsUnresolvedMultiQuoteConfiguration(t *testing.T) {
+func TestRejectsMissingMultiQuoteWeights(t *testing.T) {
 	rules := DefaultRules()
 	rules.Symbols["ETH-BTC"] = SymbolRules{Base: "ETH", Quote: "BTC", PriceScale: 8, SettlementScale: 8}
 	if _, err := New(rules); err == nil {
-		t.Fatal("M0 silently enabled unresolved D05 allocation")
+		t.Fatal("multi-quote configuration without weights accepted")
 	}
 	rules = DefaultRules()
 	delete(rules.Symbols, "ETH-USDT")
-	if _, err := New(rules); err == nil {
-		t.Fatal("asset would have no defined statistical bucket")
+	if _, err := New(rules); err != nil {
+		t.Fatal("assets need not be traded", err)
 	}
 }
 

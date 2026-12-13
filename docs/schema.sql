@@ -97,11 +97,11 @@ CREATE TABLE trade_pnl (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Service supplies the pure callback; Store owns locks/SQL/commit/rollback.
--- M1 inputs, affected results, account versions and rules publish atomically.
+-- Inputs, affected results, account versions and rules publish atomically.
 -- Events/prices are INSERT-only. Derived rows may be replaced or removed on replay.
--- Current v2 also performs full replay; checkpoint/incremental/tail work is deferred.
+-- Current engine supports full reference, trusted append and historical-tail replay.
 -- Select latest revision BEFORE excluding VOID/voided; never resurrect old input.
--- Account creation cap must use DB coordination before multi-instance delivery.
+-- Account creation cap uses database coordination; imports lock one account.
 -- M3 analytical/cache schemas and operational metadata belong to later migrations.
 
 -- Migration 002; NULL legacy bindings require explicit verified rebuild.
@@ -144,7 +144,8 @@ ALTER TABLE trade_pnl ADD COLUMN state_hash BINARY(32) NULL;
 CREATE INDEX idx_event_boundary ON events(account_id,occurred_at,event_order);
 CREATE INDEX idx_price_boundary ON prices(account_id,observed_at,asset);
 
--- projection_format: 1=legacy global hash; 2=dense v2 rows; 3=sparse v2 rows.
+-- projection_format: runtime only accepts 3 (sparse); old 1/2 require explicit rebuild.
+-- DEFAULT 1 is preserved from immutable migration 004; CreateAccount explicitly inserts 3.
 -- Format 3 is a publication value in the existing 004 column, not a new DDL.
 -- Per-row schemas/checkpoint schema remain 2; sparse initial dimension rows and
 -- dense daily recovery checkpoints are retained. Explicit rebuild adopts 3.

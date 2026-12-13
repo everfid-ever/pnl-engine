@@ -58,8 +58,10 @@
           },
           "meta": {
             "data_version": "1",
-            "rules_version": "zeng-pnl-v1",
-            "request_id": "<request_id>"
+            "rules_version": "zeng-pnl-v3",
+            "request_id": "<request_id>",
+            "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+            "allocation_policy": "FIXED_WEIGHT_V1"
           }
         }
       },
@@ -119,8 +121,10 @@
           },
           "meta": {
             "data_version": "2",
-            "rules_version": "zeng-pnl-v1",
-            "request_id": "<request_id>"
+            "rules_version": "zeng-pnl-v3",
+            "request_id": "<request_id>",
+            "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+            "allocation_policy": "FIXED_WEIGHT_V1"
           }
         }
       },
@@ -171,8 +175,10 @@
               "meta": {
                 "data_version": "2",
                 "metric_basis": "ZENG_ASSET_CHANGE",
-                "rules_version": "zeng-pnl-v1",
-                "request_id": "<request_id>"
+                "rules_version": "zeng-pnl-v3",
+                "request_id": "<request_id>",
+                "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+                "allocation_policy": "FIXED_WEIGHT_V1"
               }
             }
           }
@@ -259,8 +265,10 @@
               },
               "meta": {
                 "data_version": "2",
-                "rules_version": "zeng-pnl-v1",
-                "request_id": "<request_id>"
+                "rules_version": "zeng-pnl-v3",
+                "request_id": "<request_id>",
+                "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+                "allocation_policy": "FIXED_WEIGHT_V1"
               }
             }
           }
@@ -315,8 +323,10 @@
           },
           "meta": {
             "data_version": "3",
-            "rules_version": "zeng-pnl-v1",
-            "request_id": "<request_id>"
+            "rules_version": "zeng-pnl-v3",
+            "request_id": "<request_id>",
+            "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+            "allocation_policy": "FIXED_WEIGHT_V1"
           }
         }
       },
@@ -389,8 +399,10 @@
               "meta": {
                 "data_version": "3",
                 "metric_basis": "ZENG_ASSET_CHANGE",
-                "rules_version": "zeng-pnl-v1",
-                "request_id": "<request_id>"
+                "rules_version": "zeng-pnl-v3",
+                "request_id": "<request_id>",
+                "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+                "allocation_policy": "FIXED_WEIGHT_V1"
               }
             }
           }
@@ -497,8 +509,10 @@
               "meta": {
                 "data_version": "2",
                 "metric_basis": "ZENG_ASSET_CHANGE",
-                "rules_version": "zeng-pnl-v1",
-                "request_id": "<request_id>"
+                "rules_version": "zeng-pnl-v3",
+                "request_id": "<request_id>",
+                "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+                "allocation_policy": "FIXED_WEIGHT_V1"
               }
             }
           }
@@ -585,8 +599,10 @@
               },
               "meta": {
                 "data_version": "2",
-                "rules_version": "zeng-pnl-v1",
-                "request_id": "<request_id>"
+                "rules_version": "zeng-pnl-v3",
+                "request_id": "<request_id>",
+                "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+                "allocation_policy": "FIXED_WEIGHT_V1"
               }
             }
           }
@@ -693,8 +709,10 @@
               "meta": {
                 "data_version": "2",
                 "metric_basis": "ZENG_ASSET_CHANGE",
-                "rules_version": "zeng-pnl-v1",
-                "request_id": "<request_id>"
+                "rules_version": "zeng-pnl-v3",
+                "request_id": "<request_id>",
+                "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+                "allocation_policy": "FIXED_WEIGHT_V1"
               }
             }
           }
@@ -781,8 +799,10 @@
               },
               "meta": {
                 "data_version": "2",
-                "rules_version": "zeng-pnl-v1",
-                "request_id": "<request_id>"
+                "rules_version": "zeng-pnl-v3",
+                "request_id": "<request_id>",
+                "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+                "allocation_policy": "FIXED_WEIGHT_V1"
               }
             }
           }
@@ -894,8 +914,10 @@
               "meta": {
                 "data_version": "2",
                 "metric_basis": "ZENG_ASSET_CHANGE",
-                "rules_version": "zeng-pnl-v1",
-                "request_id": "<request_id>"
+                "rules_version": "zeng-pnl-v3",
+                "request_id": "<request_id>",
+                "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+                "allocation_policy": "FIXED_WEIGHT_V1"
               }
             }
           }
@@ -982,8 +1004,10 @@
               },
               "meta": {
                 "data_version": "2",
-                "rules_version": "zeng-pnl-v1",
-                "request_id": "<request_id>"
+                "rules_version": "zeng-pnl-v3",
+                "request_id": "<request_id>",
+                "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+                "allocation_policy": "FIXED_WEIGHT_V1"
               }
             }
           }
@@ -2085,8 +2109,10 @@
               "meta": {
                 "data_version": "2",
                 "metric_basis": "ZENG_ASSET_CHANGE",
-                "rules_version": "zeng-pnl-v1",
-                "request_id": "<request_id>"
+                "rules_version": "zeng-pnl-v3",
+                "request_id": "<request_id>",
+                "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+                "allocation_policy": "FIXED_WEIGHT_V1"
               }
             }
           }
@@ -2173,8 +2199,10 @@
               },
               "meta": {
                 "data_version": "2",
-                "rules_version": "zeng-pnl-v1",
-                "request_id": "<request_id>"
+                "rules_version": "zeng-pnl-v3",
+                "request_id": "<request_id>",
+                "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+                "allocation_policy": "FIXED_WEIGHT_V1"
               }
             }
           }
@@ -2394,8 +2422,10 @@
               "meta": {
                 "data_version": "2",
                 "metric_basis": "ZENG_ASSET_CHANGE",
-                "rules_version": "zeng-pnl-v1",
-                "request_id": "<request_id>"
+                "rules_version": "zeng-pnl-v3",
+                "request_id": "<request_id>",
+                "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+                "allocation_policy": "FIXED_WEIGHT_V1"
               }
             }
           }
@@ -2482,8 +2512,10 @@
               },
               "meta": {
                 "data_version": "2",
-                "rules_version": "zeng-pnl-v1",
-                "request_id": "<request_id>"
+                "rules_version": "zeng-pnl-v3",
+                "request_id": "<request_id>",
+                "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+                "allocation_policy": "FIXED_WEIGHT_V1"
               }
             }
           }
@@ -2538,8 +2570,10 @@
           },
           "meta": {
             "data_version": "3",
-            "rules_version": "zeng-pnl-v1",
-            "request_id": "<request_id>"
+            "rules_version": "zeng-pnl-v3",
+            "request_id": "<request_id>",
+            "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+            "allocation_policy": "FIXED_WEIGHT_V1"
           }
         }
       },
@@ -2618,8 +2652,10 @@
               "meta": {
                 "data_version": "3",
                 "metric_basis": "ZENG_ASSET_CHANGE",
-                "rules_version": "zeng-pnl-v1",
-                "request_id": "<request_id>"
+                "rules_version": "zeng-pnl-v3",
+                "request_id": "<request_id>",
+                "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+                "allocation_policy": "FIXED_WEIGHT_V1"
               }
             }
           }
@@ -2722,8 +2758,10 @@
               "meta": {
                 "data_version": "2",
                 "metric_basis": "ZENG_ASSET_CHANGE",
-                "rules_version": "zeng-pnl-v1",
-                "request_id": "<request_id>"
+                "rules_version": "zeng-pnl-v3",
+                "request_id": "<request_id>",
+                "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+                "allocation_policy": "FIXED_WEIGHT_V1"
               }
             }
           }
@@ -2810,8 +2848,10 @@
               },
               "meta": {
                 "data_version": "2",
-                "rules_version": "zeng-pnl-v1",
-                "request_id": "<request_id>"
+                "rules_version": "zeng-pnl-v3",
+                "request_id": "<request_id>",
+                "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+                "allocation_policy": "FIXED_WEIGHT_V1"
               }
             }
           }

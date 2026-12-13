@@ -22,30 +22,22 @@ func resultHash(id string, version uint64, rules, kind string, row any) []byte {
 	return sum[:]
 }
 func publicationHash(a portfolio.Account, m manifest) []byte {
-	format := "publication-v2"
-	if m.format == 3 {
-		format = "publication-v3-sparse"
-	}
 	b, _ := json.Marshal(struct {
 		Format                         string
 		Account                        portfolio.Account
 		From, Through                  sql.NullTime
 		Events, Prices, Assets, Trades int
 		Input                          []byte
-	}{format, a, m.from, m.through, m.events, m.prices, m.assets, m.trades, m.inputRoot})
+	}{"publication-v3-sparse", a, m.from, m.through, m.events, m.prices, m.assets, m.trades, m.inputRoot})
 	sum := sha256.Sum256(b)
 	return sum[:]
 }
-func publishFormat(ctx context.Context, tx *sql.Tx, id, root string, accepted time.Time, format int) error {
-	if root == "" {
-		_, err := tx.ExecContext(ctx, "UPDATE accounts SET projection_format=1,input_chain_hash=NULL,input_accepted_at=? WHERE account_id=?", accepted, id)
-		return err
-	}
+func publishFormat(ctx context.Context, tx *sql.Tx, id, root string, accepted time.Time) error {
 	raw, err := hex.DecodeString(root)
 	if err != nil || len(raw) != 32 {
 		return corrupt("input publication root")
 	}
-	if _, err = tx.ExecContext(ctx, "UPDATE accounts SET projection_format=?,input_chain_hash=?,input_accepted_at=? WHERE account_id=?", format, raw, accepted, id); err != nil {
+	if _, err = tx.ExecContext(ctx, "UPDATE accounts SET projection_format=3,input_chain_hash=?,input_accepted_at=? WHERE account_id=?", raw, accepted, id); err != nil {
 		return err
 	}
 	snap, m, err := loadHeader(ctx, tx, id, false)
@@ -79,5 +71,5 @@ func fullPublication(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, c
 	if err = writeProjection(ctx, tx, snap.Account.ID, p, c.TargetVersion, c.RulesVersion, len(events), len(prices)); err != nil {
 		return err
 	}
-	return publishFormat(ctx, tx, snap.Account.ID, p.InputRoot, accepted, 3)
+	return publishFormat(ctx, tx, snap.Account.ID, p.InputRoot, accepted)
 }

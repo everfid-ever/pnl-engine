@@ -13,7 +13,7 @@ func (e *Engine) sparseStart(state SparseState, from, at time.Time) (time.Time, 
 	bad := func() (time.Time, map[string]Decimal, error) {
 		return time.Time{}, nil, invalid("INVALID_SPARSE_STATE", "", "")
 	}
-	if e.rules.TradeAllocation == nil || !state.From.Equal(day(state.From)) || !state.Through.Equal(day(state.Through)) || state.Through.Before(state.From) {
+	if !state.From.Equal(day(state.From)) || !state.Through.Equal(day(state.Through)) || state.Through.Before(state.From) {
 		return bad()
 	}
 	start := from

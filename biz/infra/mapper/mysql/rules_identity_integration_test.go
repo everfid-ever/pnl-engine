@@ -39,7 +39,8 @@ func TestMigrationFrom001RequiresExplicitBinding(t *testing.T) {
 	before, err := d.s.Snapshot(ctx, "demo")
 	must(t, err)
 	dropAppendMigration(t, d)
-	// Recreate the exact 001-era shape around real immutable input/schema1 rows.
+	// Recreate the pre-002 metadata shape around immutable inputs.
+	// Derived rows remain untrusted until an explicit rebuild.
 	_, err = d.s.db.Exec("ALTER TABLE accounts DROP COLUMN projection_rules_digest")
 	must(t, err)
 	_, err = d.s.db.Exec("DROP TABLE projection_checkpoints")
@@ -53,8 +54,12 @@ func TestMigrationFrom001RequiresExplicitBinding(t *testing.T) {
 	}
 	must(t, d.s.Migrate(ctx))
 	must(t, d.s.Migrate(ctx))
-	migrated, err := d.s.Snapshot(ctx, "demo")
+	if _, err := d.s.Snapshot(ctx, "demo"); err == nil {
+		t.Fatal("unsupported migrated publication served")
+	}
+	read, err := d.s.RecoverySnapshot(ctx, "demo")
 	must(t, err)
+	migrated := read.Snapshot
 	if migrated.Account.RulesDigest != "" || !reflect.DeepEqual(before.Events, migrated.Events) || !reflect.DeepEqual(before.Prices, migrated.Prices) {
 		t.Fatal("migration adopted rules or changed input")
 	}
@@ -114,7 +119,7 @@ func TestRulesContentCannotChangeUnderSameVersionAcrossRestart(t *testing.T) {
 	}
 }
 
-func TestExplicitSchema2RebuildAndInvalidDowngrade(t *testing.T) {
+func TestExplicitRulesRebuildAndUnsupportedSymbols(t *testing.T) {
 	d := newDatabase(t, true)
 	seed(t, d.s)
 	before, err := d.s.Snapshot(ctx, "demo")
@@ -122,7 +127,7 @@ func TestExplicitSchema2RebuildAndInvalidDowngrade(t *testing.T) {
 	rules := multiRules(t)
 	a := rulesApp(t, d.s, rules)
 	if a.Ready(ctx) == nil {
-		t.Fatal("v1 projection exposed as schema2")
+		t.Fatal("different rule configuration served without rebuild")
 	}
 	result, err := a.RebuildProjection(ctx, "demo")
 	must(t, err)
@@ -144,7 +149,7 @@ func TestExplicitSchema2RebuildAndInvalidDowngrade(t *testing.T) {
 	latest, err := d.s.Snapshot(ctx, "demo")
 	must(t, err)
 	if _, err = app(t, d.s).RebuildProjection(ctx, "demo"); err == nil {
-		t.Fatal("M1 rebuild accepted multi-quote input")
+		t.Fatal("rules without configured symbols accepted multi-quote input")
 	}
 	after, err := d.s.Snapshot(ctx, "demo")
 	must(t, err)

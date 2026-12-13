@@ -21,7 +21,7 @@ func sumMarketValues(m *arithmetic, target **BaseMarketValues, source *BaseMarke
 	d.Issues = mergeIssues(d.Issues, source.Issues)
 }
 
-func (e *Engine) allocatedTradePNL(h history, book priceBook, start Valuation, from, to time.Time) ([]TradePNL, TradeTotals, error) {
+func (e *Engine) tradePNL(h history, book priceBook, start Valuation, from, to time.Time) ([]TradePNL, TradeTotals, error) {
 	m := new(arithmetic)
 	buckets := make(map[string]*TradePNL, len(e.rules.Symbols))
 	symbols := make([]string, 0, len(e.rules.Symbols))

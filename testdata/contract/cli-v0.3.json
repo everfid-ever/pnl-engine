@@ -1,6 +1,6 @@
 {
   "g/input.json": {
-    "rules_version": "zeng-pnl-v1",
+    "rules_version": "zeng-pnl-v3",
     "asset_metric_basis": "ZENG_ASSET_CHANGE",
     "trade_metric_basis": "ZENG_PERIOD_AGGREGATE",
     "positions": {
@@ -123,7 +123,17 @@
         "roi": "0.09",
         "diluted_cost_usdt": "100",
         "last_price_usdt": "110",
-        "issues": []
+        "issues": [],
+        "base_market_values": {
+          "buy_value_usdt": "100",
+          "sell_value_usdt": "0",
+          "issues": []
+        },
+        "raw_quote": {
+          "asset": "USDT",
+          "buy_amount": "100",
+          "sell_amount": "0"
+        }
       }
     ],
     "trade_totals": {
@@ -134,7 +144,12 @@
       "closing_pnl_usdt": "-1",
       "unrealized_pnl_usdt": "10",
       "total_pnl_usdt": "9",
-      "roi": "0.09"
+      "roi": "0.09",
+      "base_market_values": {
+        "buy_value_usdt": "100",
+        "sell_value_usdt": "0",
+        "issues": []
+      }
     },
     "allocation": [
       {
@@ -164,10 +179,44 @@
           "reason": "MISSING_PRICE"
         }
       ]
-    }
+    },
+    "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+    "allocation_policy": "FIXED_WEIGHT_V1",
+    "value_basis": "QUOTE_CONVERTED",
+    "asset_trades": [
+      {
+        "asset": "BTC",
+        "symbol": "",
+        "total_buy_base_amount": "1",
+        "total_buy_value_usdt": "100",
+        "total_sell_base_amount": "0",
+        "total_sell_value_usdt": "0",
+        "average_buy_price_usdt": "100",
+        "average_sell_price_usdt": null,
+        "matched_base_amount": "0",
+        "holding_base_amount": "1",
+        "fee_by_asset": {
+          "USDT": "1"
+        },
+        "total_fee_value_usdt": "1",
+        "pt_fee_value_usdt": "0",
+        "closing_pnl_usdt": "-1",
+        "unrealized_pnl_usdt": "10",
+        "total_pnl_usdt": "9",
+        "roi": "0.09",
+        "diluted_cost_usdt": "100",
+        "last_price_usdt": "110",
+        "issues": [],
+        "base_market_values": {
+          "buy_value_usdt": "100",
+          "sell_value_usdt": "0",
+          "issues": []
+        }
+      }
+    ]
   },
   "g/corrected.json": {
-    "rules_version": "zeng-pnl-v1",
+    "rules_version": "zeng-pnl-v3",
     "asset_metric_basis": "ZENG_ASSET_CHANGE",
     "trade_metric_basis": "ZENG_PERIOD_AGGREGATE",
     "positions": {
@@ -290,7 +339,17 @@
         "roi": "0.147368421052631579",
         "diluted_cost_usdt": "95",
         "last_price_usdt": "110",
-        "issues": []
+        "issues": [],
+        "base_market_values": {
+          "buy_value_usdt": "100",
+          "sell_value_usdt": "0",
+          "issues": []
+        },
+        "raw_quote": {
+          "asset": "USDT",
+          "buy_amount": "95",
+          "sell_amount": "0"
+        }
       }
     ],
     "trade_totals": {
@@ -301,7 +360,12 @@
       "closing_pnl_usdt": "-1",
       "unrealized_pnl_usdt": "15",
       "total_pnl_usdt": "14",
-      "roi": "0.147368421052631579"
+      "roi": "0.147368421052631579",
+      "base_market_values": {
+        "buy_value_usdt": "100",
+        "sell_value_usdt": "0",
+        "issues": []
+      }
     },
     "allocation": [
       {
@@ -331,10 +395,44 @@
           "reason": "MISSING_PRICE"
         }
       ]
-    }
+    },
+    "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+    "allocation_policy": "FIXED_WEIGHT_V1",
+    "value_basis": "QUOTE_CONVERTED",
+    "asset_trades": [
+      {
+        "asset": "BTC",
+        "symbol": "",
+        "total_buy_base_amount": "1",
+        "total_buy_value_usdt": "95",
+        "total_sell_base_amount": "0",
+        "total_sell_value_usdt": "0",
+        "average_buy_price_usdt": "95",
+        "average_sell_price_usdt": null,
+        "matched_base_amount": "0",
+        "holding_base_amount": "1",
+        "fee_by_asset": {
+          "USDT": "1"
+        },
+        "total_fee_value_usdt": "1",
+        "pt_fee_value_usdt": "0",
+        "closing_pnl_usdt": "-1",
+        "unrealized_pnl_usdt": "15",
+        "total_pnl_usdt": "14",
+        "roi": "0.147368421052631579",
+        "diluted_cost_usdt": "95",
+        "last_price_usdt": "110",
+        "issues": [],
+        "base_market_values": {
+          "buy_value_usdt": "100",
+          "sell_value_usdt": "0",
+          "issues": []
+        }
+      }
+    ]
   },
   "cases/fees.json": {
-    "rules_version": "zeng-pnl-v1",
+    "rules_version": "zeng-pnl-v3",
     "asset_metric_basis": "ZENG_ASSET_CHANGE",
     "trade_metric_basis": "ZENG_PERIOD_AGGREGATE",
     "positions": {
@@ -457,7 +555,28 @@
         "roi": "0.17",
         "diluted_cost_usdt": "80",
         "last_price_usdt": "120",
-        "issues": []
+        "issues": [],
+        "base_market_values": {
+          "buy_value_usdt": null,
+          "sell_value_usdt": null,
+          "issues": [
+            {
+              "asset": "BTC",
+              "at": "2026-12-08T10:00:00Z",
+              "reason": "MISSING_PRICE"
+            },
+            {
+              "asset": "BTC",
+              "at": "2026-12-08T11:00:00Z",
+              "reason": "MISSING_PRICE"
+            }
+          ]
+        },
+        "raw_quote": {
+          "asset": "USDT",
+          "buy_amount": "100",
+          "sell_amount": "60"
+        }
       }
     ],
     "trade_totals": {
@@ -468,7 +587,23 @@
       "closing_pnl_usdt": "7",
       "unrealized_pnl_usdt": "10",
       "total_pnl_usdt": "17",
-      "roi": "0.17"
+      "roi": "0.17",
+      "base_market_values": {
+        "buy_value_usdt": null,
+        "sell_value_usdt": null,
+        "issues": [
+          {
+            "asset": "BTC",
+            "at": "2026-12-08T10:00:00Z",
+            "reason": "MISSING_PRICE"
+          },
+          {
+            "asset": "BTC",
+            "at": "2026-12-08T11:00:00Z",
+            "reason": "MISSING_PRICE"
+          }
+        ]
+      }
     },
     "allocation": [
       {
@@ -498,10 +633,55 @@
           "reason": "MISSING_PRICE"
         }
       ]
-    }
+    },
+    "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+    "allocation_policy": "FIXED_WEIGHT_V1",
+    "value_basis": "QUOTE_CONVERTED",
+    "asset_trades": [
+      {
+        "asset": "BTC",
+        "symbol": "",
+        "total_buy_base_amount": "1",
+        "total_buy_value_usdt": "100",
+        "total_sell_base_amount": "0.5",
+        "total_sell_value_usdt": "60",
+        "average_buy_price_usdt": "100",
+        "average_sell_price_usdt": "120",
+        "matched_base_amount": "0.5",
+        "holding_base_amount": "0.5",
+        "fee_by_asset": {
+          "USDT": "3"
+        },
+        "total_fee_value_usdt": "3",
+        "pt_fee_value_usdt": "0",
+        "closing_pnl_usdt": "7",
+        "unrealized_pnl_usdt": "10",
+        "total_pnl_usdt": "17",
+        "roi": "0.17",
+        "diluted_cost_usdt": "80",
+        "last_price_usdt": "120",
+        "issues": [],
+        "base_market_values": {
+          "buy_value_usdt": null,
+          "sell_value_usdt": null,
+          "issues": [
+            {
+              "asset": "BTC",
+              "at": "2026-12-08T10:00:00Z",
+              "reason": "MISSING_PRICE"
+            },
+            {
+              "asset": "BTC",
+              "at": "2026-12-08T11:00:00Z",
+              "reason": "MISSING_PRICE"
+            }
+          ]
+        }
+      }
+    ]
   },
   "cases/interleaved.json": {
-    "rules_version": "zeng-pnl-v1",
+    "rules_version": "zeng-pnl-v3",
     "asset_metric_basis": "ZENG_ASSET_CHANGE",
     "trade_metric_basis": "ZENG_PERIOD_AGGREGATE",
     "positions": {
@@ -624,7 +804,33 @@
         "roi": "0.1",
         "diluted_cost_usdt": "180",
         "last_price_usdt": "210",
-        "issues": []
+        "issues": [],
+        "base_market_values": {
+          "buy_value_usdt": null,
+          "sell_value_usdt": null,
+          "issues": [
+            {
+              "asset": "BTC",
+              "at": "2026-12-08T10:00:00Z",
+              "reason": "MISSING_PRICE"
+            },
+            {
+              "asset": "BTC",
+              "at": "2026-12-08T11:00:00Z",
+              "reason": "MISSING_PRICE"
+            },
+            {
+              "asset": "BTC",
+              "at": "2026-12-08T12:00:00Z",
+              "reason": "MISSING_PRICE"
+            }
+          ]
+        },
+        "raw_quote": {
+          "asset": "USDT",
+          "buy_amount": "300",
+          "sell_amount": "120"
+        }
       }
     ],
     "trade_totals": {
@@ -635,7 +841,28 @@
       "closing_pnl_usdt": "-30",
       "unrealized_pnl_usdt": "60",
       "total_pnl_usdt": "30",
-      "roi": "0.1"
+      "roi": "0.1",
+      "base_market_values": {
+        "buy_value_usdt": null,
+        "sell_value_usdt": null,
+        "issues": [
+          {
+            "asset": "BTC",
+            "at": "2026-12-08T10:00:00Z",
+            "reason": "MISSING_PRICE"
+          },
+          {
+            "asset": "BTC",
+            "at": "2026-12-08T11:00:00Z",
+            "reason": "MISSING_PRICE"
+          },
+          {
+            "asset": "BTC",
+            "at": "2026-12-08T12:00:00Z",
+            "reason": "MISSING_PRICE"
+          }
+        ]
+      }
     },
     "allocation": [
       {
@@ -665,10 +892,60 @@
           "reason": "MISSING_PRICE"
         }
       ]
-    }
+    },
+    "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+    "allocation_policy": "FIXED_WEIGHT_V1",
+    "value_basis": "QUOTE_CONVERTED",
+    "asset_trades": [
+      {
+        "asset": "BTC",
+        "symbol": "",
+        "total_buy_base_amount": "2",
+        "total_buy_value_usdt": "300",
+        "total_sell_base_amount": "1",
+        "total_sell_value_usdt": "120",
+        "average_buy_price_usdt": "150",
+        "average_sell_price_usdt": "120",
+        "matched_base_amount": "1",
+        "holding_base_amount": "1",
+        "fee_by_asset": {
+          "USDT": "0"
+        },
+        "total_fee_value_usdt": "0",
+        "pt_fee_value_usdt": "0",
+        "closing_pnl_usdt": "-30",
+        "unrealized_pnl_usdt": "60",
+        "total_pnl_usdt": "30",
+        "roi": "0.1",
+        "diluted_cost_usdt": "180",
+        "last_price_usdt": "210",
+        "issues": [],
+        "base_market_values": {
+          "buy_value_usdt": null,
+          "sell_value_usdt": null,
+          "issues": [
+            {
+              "asset": "BTC",
+              "at": "2026-12-08T10:00:00Z",
+              "reason": "MISSING_PRICE"
+            },
+            {
+              "asset": "BTC",
+              "at": "2026-12-08T11:00:00Z",
+              "reason": "MISSING_PRICE"
+            },
+            {
+              "asset": "BTC",
+              "at": "2026-12-08T12:00:00Z",
+              "reason": "MISSING_PRICE"
+            }
+          ]
+        }
+      }
+    ]
   },
   "cases/transfers.json": {
-    "rules_version": "zeng-pnl-v1",
+    "rules_version": "zeng-pnl-v3",
     "asset_metric_basis": "ZENG_ASSET_CHANGE",
     "trade_metric_basis": "ZENG_PERIOD_AGGREGATE",
     "positions": {
@@ -789,7 +1066,17 @@
         "roi": "0.1",
         "diluted_cost_usdt": null,
         "last_price_usdt": null,
-        "issues": []
+        "issues": [],
+        "base_market_values": {
+          "buy_value_usdt": "0",
+          "sell_value_usdt": "0",
+          "issues": []
+        },
+        "raw_quote": {
+          "asset": "USDT",
+          "buy_amount": "0",
+          "sell_amount": "0"
+        }
       }
     ],
     "trade_totals": {
@@ -800,7 +1087,12 @@
       "closing_pnl_usdt": "10",
       "unrealized_pnl_usdt": "0",
       "total_pnl_usdt": "10",
-      "roi": "0.1"
+      "roi": "0.1",
+      "base_market_values": {
+        "buy_value_usdt": "0",
+        "sell_value_usdt": "0",
+        "issues": []
+      }
     },
     "allocation": [
       {
@@ -835,6 +1127,38 @@
           "reason": "STALE_PRICE"
         }
       ]
-    }
+    },
+    "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+    "allocation_policy": "FIXED_WEIGHT_V1",
+    "value_basis": "QUOTE_CONVERTED",
+    "asset_trades": [
+      {
+        "asset": "BTC",
+        "symbol": "",
+        "total_buy_base_amount": "1",
+        "total_buy_value_usdt": "100",
+        "total_sell_base_amount": "1",
+        "total_sell_value_usdt": "110",
+        "average_buy_price_usdt": "100",
+        "average_sell_price_usdt": "110",
+        "matched_base_amount": "1",
+        "holding_base_amount": "0",
+        "fee_by_asset": {},
+        "total_fee_value_usdt": "0",
+        "pt_fee_value_usdt": "0",
+        "closing_pnl_usdt": "10",
+        "unrealized_pnl_usdt": "0",
+        "total_pnl_usdt": "10",
+        "roi": "0.1",
+        "diluted_cost_usdt": null,
+        "last_price_usdt": null,
+        "issues": [],
+        "base_market_values": {
+          "buy_value_usdt": "0",
+          "sell_value_usdt": "0",
+          "issues": []
+        }
+      }
+    ]
   }
 }

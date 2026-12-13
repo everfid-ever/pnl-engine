@@ -105,9 +105,7 @@ func (s *PortfolioDomain) VerifyRecovery(ctx context.Context, id string) (Recove
 	result.Verified, result.FullReplay = true, true
 	result.AssetRows, result.TradeRows = len(full.Assets), len(full.Trades)
 	reason := "NO_VALID_CHECKPOINT"
-	if s.rules.TradeAllocation == nil {
-		reason = "M1_REFERENCE_ONLY"
-	}
+
 	result.Rejected = append(result.Rejected, CheckpointRejection{nil, reason})
 	return result, ctx.Err()
 }
@@ -142,13 +140,13 @@ func matchesCheckpoint(full pnl.Projection, candidate pnl.Checkpoint) bool {
 }
 
 func referenceCheckpoint(full pnl.Projection, cp pnl.Checkpoint) (pnl.Checkpoint, bool) {
-	if cp.SchemaVersion == pnl.CheckpointSchema {
-		return cp, true
+	if cp.SchemaVersion != pnl.CheckpointSchema || cp.Source == nil {
+		return cp, false
 	}
+
 	for _, expected := range full.Checkpoints {
 		if expected.AsOf.Equal(cp.AsOf) {
-			cp.SchemaVersion = pnl.CheckpointSchema
-			cp.Source = nil
+			cp.Source = expected.Source
 			cp.InputDigest = expected.InputDigest
 			cp.EventRecords = expected.EventRecords
 			cp.PriceRecords = expected.PriceRecords

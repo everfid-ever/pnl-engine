@@ -192,7 +192,7 @@ func (s *PortfolioDomain) update(ctx context.Context, id string, now time.Time, 
 		// accepted snapshot records must not become "future input" merely because
 		// the waiting request captured an earlier time. No new clock read in fn.
 		calculationAt := acceptedTime(now, snapshot)
-		if s.rules.TradeAllocation != nil && snapshot.Projection.Through.After(calculationAt) {
+		if snapshot.Projection.Through.After(calculationAt) {
 			calculationAt = snapshot.Projection.Through
 		}
 		change.Projection, err = s.engine.Project(allEvents, allPrices, calculationAt, s.limits.ProjectionRowsPerAccount)
@@ -207,7 +207,7 @@ func (s *PortfolioDomain) update(ctx context.Context, id string, now time.Time, 
 	}
 	var result WriteResult
 	var err error
-	if storage, ok := s.storage.(IAppendRepository); ok && s.rules.TradeAllocation != nil {
+	if storage, ok := s.storage.(IAppendRepository); ok && true {
 		result, err = storage.UpdateAppend(ctx, id, events, prices, func(snap AppendSnapshot) (Change, error) {
 			if snap.Account.ID != id {
 				return Change{}, problem("INTERNAL_ERROR", "INVALID_SNAPSHOT", "account_id", "")
@@ -220,9 +220,9 @@ func (s *PortfolioDomain) update(ctx context.Context, id string, now time.Time, 
 	if err != nil {
 		return WriteResult{}, classify(err)
 	}
-	if s.rules.TradeAllocation != nil {
-		result.RulesDigest = s.rulesDigest
-		result.AllocationPolicy = s.rules.TradeAllocation.Policy
-	}
+
+	result.RulesDigest = s.rulesDigest
+	result.AllocationPolicy = s.rules.TradeAllocation.Policy
+
 	return result, nil
 }

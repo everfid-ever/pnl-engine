@@ -83,19 +83,11 @@ func (e *Engine) replayFrom(events []Event, book priceBook, cutoffs []time.Time,
 				move(s.Quote, g)
 			}
 			move(t.FeeAsset, m.sub(Decimal{}, t.FeeAmount))
-			v := valuedTrade{at: event.OccurredAt, trade: t, asset: s.Base}
-			if e.rules.TradeAllocation != nil {
-				var err error
-				v, err = e.valueTrade(t, event, book)
-				if err != nil {
-					return err
-				}
-			} else {
-				v.feeValue = t.FeeAmount
-				if t.FeeAsset == s.Base {
-					v.feeValue = m.mul(t.FeeAmount, t.Price)
-				}
+			v, err := e.valueTrade(t, event, book)
+			if err != nil {
+				return err
 			}
+
 			h.trades = append(h.trades, v)
 		}
 		if m.err != nil {

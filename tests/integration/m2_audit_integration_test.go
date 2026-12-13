@@ -12,13 +12,13 @@ import (
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 )
 
-func TestM2AuditCapabilityMatchesRulesAndActualRepository(t *testing.T) {
+func TestCapabilityMatchesActualRepository(t *testing.T) {
 	d := newDatabase(t, true)
 	results := map[string]any{}
-	for _, version := range []string{"M1", "M2"} {
+	for _, version := range []string{"single_quote", "multi_quote"} {
 		rules := pnl.DefaultRules()
-		want := false
-		if version == "M2" {
+		want := true
+		if version == "multi_quote" {
 			rules = persistenceRules(t)
 			want = true
 		}
@@ -39,7 +39,7 @@ func TestM2AuditCapabilityMatchesRulesAndActualRepository(t *testing.T) {
 		server.Close()
 	}
 	if path := os.Getenv("PNL_M2_CAPABILITY_REPORT"); path != "" {
-		b, err := json.MarshalIndent(map[string]any{"requests": map[string]any{"method": "GET", "path": "/config/get"}, "responses": results, "definition": "bounded append and historical-tail write capability with safe full fallback; readiness is separate; queries retain full input/result integrity reads; M1 remains false"}, "", "  ")
+		b, err := json.MarshalIndent(map[string]any{"requests": map[string]any{"method": "GET", "path": "/config/get"}, "responses": results, "definition": "bounded append and historical-tail write capability with safe full fallback; readiness is separate; queries retain full input/result integrity reads; single quote and multi quote both supported"}, "", "  ")
 		must(t, err)
 		must(t, os.WriteFile(path, b, 0644))
 	}

@@ -1,16 +1,16 @@
 # M1接口验收报告
 
-日期：2026-12-11 · HTTP v0.4 · 金融v0.3 / zeng-pnl-v1 · 固定时钟：2026-12-09T12:00:00Z
+更新：2026-12-13 · HTTP契约v0.6 · 金融v0.3 / 默认zeng-pnl-v3 · 固定时钟：2026-12-09T12:00:00Z
 
 ## 1. 验收结论
 
 M1的14个REST操作均有正常及异常场景，合计104个用例；另有3个M3通知占位用例，合计107个。每个用例均在内存存储+真实TCP HTTP、MySQL8.4.7+真实TCP HTTP两套环境执行，通过107/107；两套环境共214次目标场景验证。每套还执行40次写入后查询，共417次HTTP请求（含前置步骤、目标及后置检查）。完整响应JSON、状态码和固定协议头符合预期。
 
-本报告签收M1的BASE/USDT后端接口契约，固定预期未由运行输出重采。多计价币与增量范围见[M2统一验收](m2-acceptance.md)；独立前端、实时链路和M4最终运行目标另行验收。
+本报告保留M1的BASE/USDT独立金融回归，完整JSON已按现行统一契约更新：规则指纹/策略、交易诊断及移除config.stage，既有金融预期未由运行输出重采。内存/SQL的config完整预期分别保存，SQL incremental=true、内存false；它们是实际仓储能力差异。多计价币与增量范围见[M2统一验收](m2-acceptance.md)；独立前端、实时链路和M4最终运行目标另行验收。
 
 ## 2. 请求与完整响应在哪里
 
-每个接口对应一个[JSON用例文件](../testdata/contract/m1)，包含method/path和cases；每个case包含id、说明、setup、request、response，写入/拒绝场景按需带checks。下表可逐接口直接打开，不需要从Go代码拼接输入。
+每个接口对应一个[JSON用例文件](../testdata/contract/m1)，包含method/path和cases；每个case包含id、说明、setup、request、response（config另有完整response_mysql），写入/拒绝场景按需带checks。下表可逐接口直接打开，不需要从Go代码拼接输入。
 
 - request保存method、path、query、headers和完整body。正常GET的body为null，表示不发送正文；GET正文异常用例明确保存其非法正文。POST保存实际JSON；重复键等原始非法JSON使用body_text，优先于body，避免整理时丢失错误字节。
 - query数组保留重复参数。Authorization中的 `<operator-token>` 是占位符，执行器替换为测试Token；样例与报告不保存真实凭据。

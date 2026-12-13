@@ -63,7 +63,17 @@
                 "total_pnl_usdt": "9",
                 "total_sell_base_amount": "0",
                 "total_sell_value_usdt": "0",
-                "unrealized_pnl_usdt": "10"
+                "unrealized_pnl_usdt": "10",
+                "base_market_values": {
+                  "buy_value_usdt": "100",
+                  "sell_value_usdt": "0",
+                  "issues": []
+                },
+                "raw_quote": {
+                  "asset": "USDT",
+                  "buy_amount": "100",
+                  "sell_amount": "0"
+                }
               }
             ],
             "scope": "all",
@@ -76,15 +86,22 @@
               "total_fee_value_usdt": "1",
               "total_pnl_usdt": "9",
               "total_sell_value_usdt": "0",
-              "unrealized_pnl_usdt": "10"
+              "unrealized_pnl_usdt": "10",
+              "base_market_values": {
+                "buy_value_usdt": "100",
+                "sell_value_usdt": "0",
+                "issues": []
+              }
             }
           },
           "meta": {
             "data_version": "2",
             "metric_basis": "ZENG_PERIOD_AGGREGATE",
-            "rules_version": "zeng-pnl-v1",
+            "rules_version": "zeng-pnl-v3",
             "value_basis": "QUOTE_CONVERTED",
-            "request_id": "<request_id>"
+            "request_id": "<request_id>",
+            "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+            "allocation_policy": "FIXED_WEIGHT_V1"
           }
         }
       },
@@ -152,7 +169,12 @@
                 "total_pnl_usdt": "9",
                 "total_sell_base_amount": "0",
                 "total_sell_value_usdt": "0",
-                "unrealized_pnl_usdt": "10"
+                "unrealized_pnl_usdt": "10",
+                "base_market_values": {
+                  "buy_value_usdt": "100",
+                  "sell_value_usdt": "0",
+                  "issues": []
+                }
               }
             ],
             "scope": "asset",
@@ -165,15 +187,22 @@
               "total_fee_value_usdt": "1",
               "total_pnl_usdt": "9",
               "total_sell_value_usdt": "0",
-              "unrealized_pnl_usdt": "10"
+              "unrealized_pnl_usdt": "10",
+              "base_market_values": {
+                "buy_value_usdt": "100",
+                "sell_value_usdt": "0",
+                "issues": []
+              }
             }
           },
           "meta": {
             "data_version": "2",
             "metric_basis": "ZENG_PERIOD_AGGREGATE",
-            "rules_version": "zeng-pnl-v1",
+            "rules_version": "zeng-pnl-v3",
             "value_basis": "QUOTE_CONVERTED",
-            "request_id": "<request_id>"
+            "request_id": "<request_id>",
+            "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+            "allocation_policy": "FIXED_WEIGHT_V1"
           }
         }
       },
@@ -241,7 +270,17 @@
                 "total_pnl_usdt": "9",
                 "total_sell_base_amount": "0",
                 "total_sell_value_usdt": "0",
-                "unrealized_pnl_usdt": "10"
+                "unrealized_pnl_usdt": "10",
+                "base_market_values": {
+                  "buy_value_usdt": "100",
+                  "sell_value_usdt": "0",
+                  "issues": []
+                },
+                "raw_quote": {
+                  "asset": "USDT",
+                  "buy_amount": "100",
+                  "sell_amount": "0"
+                }
               }
             ],
             "scope": "symbol",
@@ -254,15 +293,22 @@
               "total_fee_value_usdt": "1",
               "total_pnl_usdt": "9",
               "total_sell_value_usdt": "0",
-              "unrealized_pnl_usdt": "10"
+              "unrealized_pnl_usdt": "10",
+              "base_market_values": {
+                "buy_value_usdt": "100",
+                "sell_value_usdt": "0",
+                "issues": []
+              }
             }
           },
           "meta": {
             "data_version": "2",
             "metric_basis": "ZENG_PERIOD_AGGREGATE",
-            "rules_version": "zeng-pnl-v1",
+            "rules_version": "zeng-pnl-v3",
             "value_basis": "QUOTE_CONVERTED",
-            "request_id": "<request_id>"
+            "request_id": "<request_id>",
+            "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+            "allocation_policy": "FIXED_WEIGHT_V1"
           }
         }
       },
@@ -330,7 +376,17 @@
                 "total_pnl_usdt": "9",
                 "total_sell_base_amount": "0",
                 "total_sell_value_usdt": "0",
-                "unrealized_pnl_usdt": "10"
+                "unrealized_pnl_usdt": "10",
+                "base_market_values": {
+                  "buy_value_usdt": "100",
+                  "sell_value_usdt": "0",
+                  "issues": []
+                },
+                "raw_quote": {
+                  "asset": "USDT",
+                  "buy_amount": "100",
+                  "sell_amount": "0"
+                }
               }
             ],
             "scope": "all",
@@ -343,15 +399,22 @@
               "total_fee_value_usdt": "1",
               "total_pnl_usdt": "9",
               "total_sell_value_usdt": "0",
-              "unrealized_pnl_usdt": "10"
+              "unrealized_pnl_usdt": "10",
+              "base_market_values": {
+                "buy_value_usdt": "100",
+                "sell_value_usdt": "0",
+                "issues": []
+              }
             }
           },
           "meta": {
             "data_version": "2",
             "metric_basis": "ZENG_PERIOD_AGGREGATE",
-            "rules_version": "zeng-pnl-v1",
+            "rules_version": "zeng-pnl-v3",
             "value_basis": "QUOTE_CONVERTED",
-            "request_id": "<request_id>"
+            "request_id": "<request_id>",
+            "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+            "allocation_policy": "FIXED_WEIGHT_V1"
           }
         }
       },
@@ -416,7 +479,17 @@
                 "total_pnl_usdt": "14",
                 "total_sell_base_amount": "0",
                 "total_sell_value_usdt": "0",
-                "unrealized_pnl_usdt": "15"
+                "unrealized_pnl_usdt": "15",
+                "base_market_values": {
+                  "buy_value_usdt": "100",
+                  "sell_value_usdt": "0",
+                  "issues": []
+                },
+                "raw_quote": {
+                  "asset": "USDT",
+                  "buy_amount": "95",
+                  "sell_amount": "0"
+                }
               }
             ],
             "scope": "all",
@@ -429,15 +502,22 @@
               "total_fee_value_usdt": "1",
               "total_pnl_usdt": "14",
               "total_sell_value_usdt": "0",
-              "unrealized_pnl_usdt": "15"
+              "unrealized_pnl_usdt": "15",
+              "base_market_values": {
+                "buy_value_usdt": "100",
+                "sell_value_usdt": "0",
+                "issues": []
+              }
             }
           },
           "meta": {
             "data_version": "3",
             "metric_basis": "ZENG_PERIOD_AGGREGATE",
-            "rules_version": "zeng-pnl-v1",
+            "rules_version": "zeng-pnl-v3",
             "value_basis": "QUOTE_CONVERTED",
-            "request_id": "<request_id>"
+            "request_id": "<request_id>",
+            "rules_digest": "af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39",
+            "allocation_policy": "FIXED_WEIGHT_V1"
           }
         }
       },

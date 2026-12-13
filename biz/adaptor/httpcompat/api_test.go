@@ -247,7 +247,7 @@ func TestAllOperationsGCorrectionsAndVersions(t *testing.T) {
 	} {
 		r := request(t, a, "GET", query.path, "", true)
 		query.fields["meta.data_version"] = "2"
-		query.fields["meta.rules_version"] = "zeng-pnl-v1"
+		query.fields["meta.rules_version"] = "zeng-pnl-v3"
 		expect(t, r, 200, query.fields)
 	}
 	for _, path := range []string{"/account/list", "/config/get", "/healthz", "/readyz"} {

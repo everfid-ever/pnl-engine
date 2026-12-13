@@ -116,18 +116,18 @@ func (e *Engine) analyze(input Input, sparse *SparseState) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
-	if e.rules.TradeAllocation != nil {
-		r.RulesDigest, err = RulesDigest(e.rules)
-		if err != nil {
-			return Report{}, err
-		}
-		r.AllocationPolicy = e.rules.TradeAllocation.Policy
-		r.ValueBasis = "QUOTE_CONVERTED"
-		r.AssetTrades, err = AggregateTradesByAsset(r.Trades)
-		if err != nil {
-			return Report{}, err
-		}
+
+	r.RulesDigest, err = RulesDigest(e.rules)
+	if err != nil {
+		return Report{}, err
 	}
+	r.AllocationPolicy = e.rules.TradeAllocation.Policy
+	r.ValueBasis = "QUOTE_CONVERTED"
+	r.AssetTrades, err = AggregateTradesByAsset(r.Trades)
+	if err != nil {
+		return Report{}, err
+	}
+
 	if m.err != nil {
 		return Report{}, fmt.Errorf("calculate report: %w", m.err)
 	}

@@ -1,8 +1,15 @@
 # pnl-engine 接口文档
 
-版本：v0.5 · 日期：2026-12-12 · 状态：M1兼容；多计价币REST/CSV/SQL已实现并本地验证；独立前端另行实现；M3 WebSocket待实现；M1金融v0.3/zeng-pnl-v1保持，v2规则为zeng-pnl-v2
+版本：v0.6 · 日期：2026-12-13 · 状态：单/多币统一现行契约；M1独立金融预期保持，独立前端及M3通知另验。
 
 业务定义见[需求](requirements.md)，规则/状态见[数据契约](rules.md)，来源解释见[决策](zeng-alignment.md)。本文件定义HTTP协议；启动与CLI见[README](../README.md)，完整请求及预期响应见[M1验收](m1-api-acceptance.md)和[v2契约](../testdata/contract/multi-quote.json)。
+
+## 本次契约变更
+
+- config.stage通过Thrift移除，字段编号1保留不复用；路径、账户载体、状态码、金额/null和错误协议不变。
+- 默认单币同样接受任一已配置资产作为费用币；正数第三币费用要求事件时刻有效估值和足够余额，零费用不要求费用币行情。
+- 默认单币同样返回规则指纹和分配策略；交易元数据value_basis=QUOTE_CONVERTED，symbol行提供raw_quote，所有交易行/汇总提供base_market_values；离线报告增加asset_trades。金融数值和费用口径保持。
+- 完整单币请求/响应见testdata/contract/m1，config分别列出内存与SQL预期；多币完整契约见testdata/contract/multi-quote.json。字段更新按明确结构差异审核，既有金融预期未重采。
 
 ## 1. 操作清单与阶段
 
@@ -32,7 +39,7 @@
 
 ### 2.1 路径与账户范围
 
-所有业务路径直接从根开始，例如 `/account/create`、`/analysis/asset_summary`，没有 API 公共前缀或 URL 版本段。旧路径已经下线，不提供别名或重定向，合法 Token 访问旧路径返回404。路径对大小写和末尾斜杠敏感。本文 v0.5 是协议文档修订号，不写入 URL。
+所有业务路径直接从根开始，例如 `/account/create`、`/analysis/asset_summary`，没有 API 公共前缀或 URL 版本段。旧路径已经下线，不提供别名或重定向，合法 Token 访问旧路径返回404。路径对大小写和末尾斜杠敏感。本文 v0.6 是协议文档修订号，不写入 URL。
 
 - `GET /event/list` 和六个 `/analysis/` 查询必须在 query 提供且仅提供一个非空 `account_id`；GET 不接受非空正文。
 - `POST /account/create`、`POST /event/import`、`POST /valuation_price/import` 的 `account_id` 必须是 JSON body 的顶层字符串。POST 不接受查询参数，不从 URL、GET body、请求头或其他位置补齐账户。
@@ -54,7 +61,7 @@
 ### 2.3 信封、版本与空值
 
 ```json
-{"data":{"added":2,"duplicates":0},"meta":{"request_id":"req-1","data_version":"2","rules_version":"zeng-pnl-v1"}}
+{"data":{"added":2,"duplicates":0},"meta":{"request_id":"req-1","data_version":"2","rules_version":"zeng-pnl-v3","rules_digest":"af25ac84b9d30a36c1b5f9dbab56aaa4dc0ecd45e7fae9684d6fd98c54e59f39","allocation_policy":"FIXED_WEIGHT_V1"}}
 ```
 
 ```json
@@ -97,9 +104,9 @@ VALIDATION_FAILED.reason：UNSUPPORTED_ASSET、UNSUPPORTED_SYMBOL、INVALID_FEE�
 
 ### API-03 GET /config/get
 
-返回stage、capabilities、valuation_asset=USDT、rules_version、rate_method、assets、symbols、估值策略及limits。assets包含asset/quantity_scale；symbols包含symbol/base/quote/price_scale/settlement_scale。M1默认USDT18、BTC8、ETH8，BASE-USDT价格/结算8位。
+返回capabilities、valuation_asset=USDT、rules_version、rate_method、assets、symbols、估值策略及limits。assets包含asset/quantity_scale；symbols包含symbol/base/quote/price_scale/settlement_scale。M1默认USDT18、BTC8、ETH8，BASE-USDT价格/结算8位。
 
-默认M1规则下stage=M1_P07，capabilities.rest_operations=14、csv=true、web=false。web仅表示本后端是否托管内置页面，不限制独立前端调用API；默认M1的multi_quote/incremental/kafka/websocket/redis/clickhouse仍为false；v2的multi_quote=true，incremental按已验证仓储能力声明。
+config不再返回stage；capabilities.rest_operations=14、csv=true、web=false、multi_quote=true。incremental仅由真实范围写仓储支持决定：MySQL为true，内存完整参考后端false；kafka/websocket/redis/clickhouse仍false。web只表示是否托管页面，不限制独立前端调用。默认规则zeng-pnl-v3，返回规范化权重及完整rules_digest；v2多币fixture仍保留原规则身份。
 
 默认limits：accounts100/assets100/events_per_batch500/prices_per_batch1000/body_bytes2097152/event_records_per_account10000/price_records_per_account100000/query_days366/projection_rows_per_account100000。投影限额包含两类结果及初始UTC边界，不以366日查询上限截断输入历史；超限为422 LIMIT_EXCEEDED、reason=PROJECTION_ROWS。价格年龄普通/入账300秒、日边界900秒。配置变更影响输入兼容性时，重建/验证完成前readyz不可就绪。
 
@@ -171,7 +178,7 @@ items字段：date、opening_value_usdt、closing_value_usdt、external_in_usdt�
 
 ### API-12 GET /analysis/trade_pnl
 
-日期参数同第5节，另有asset或symbol，互斥；都省略为全部币对。mode默认period；mode=cumulative时from固定为分析起点，只接受可选to_date（省略取当前UTC日），不能额外提供from_date；M1同样受366日查询保护限制，不能静默截短累计起点。M1每个base仅一个USDT币对；v2按D05全规则分配后筛选，symbol返回原币quote对象，asset返回已算各桶之和并省略raw_quote；全部/资产/币对的ROI均用所纳入总PNL除以总Bv。
+日期参数同第5节，另有asset或symbol，互斥；都省略为全部币对。mode默认period；mode=cumulative时from固定为分析起点，只接受可选to_date（省略取当前UTC日），不能额外提供from_date；M1同样受366日查询保护限制，不能静默截短累计起点。单/多币均按D05全规则分配后筛选，symbol返回原币quote对象，asset返回已算各桶之和并省略raw_quote；全部/资产/币对的ROI均用所纳入总PNL除以总Bv。
 
 data包含from_date/to_date/scope/items/totals/issues。scope为all、asset或symbol；all/symbol输出币对桶（asset=null、symbol有值），asset输出基础资产桶（asset有值、symbol=null）。过滤后重新按选中桶计算totals和issues，不受其他未选中桶缺价影响。items中的每个统计桶有：
 
@@ -221,17 +228,17 @@ M3启用WebSocket，query.account_id必填，URL中不得包含Token。非浏览
 
 ## 多计价币运行约定
 
-v2的账户创建、事件/价格导入以及账户读响应meta增加rules_digest/allocation_policy；config的data增加指纹与完整规范权重，stage=MULTI_QUOTE、multi_quote=true。全局账户列表meta仍仅request_id；M1全部可选字段省略。TradePNL/TradeTotals增加base_market_values，symbol行另有raw_quote，字段含义与null规则见契约。
+单/多币的账户创建、事件/价格导入和账户读meta均返回rules_digest/allocation_policy；config返回完整指纹和规范权重，不返回stage。全局账户列表meta仍仅request_id；TradePNL/TradeTotals返回base_market_values，symbol行另有raw_quote。
 
-HTTP不迁移或自动重建。缺迁移、未绑定旧账户或配置/发布身份不匹配时返回503；同版本修改权重不可用重试修复，维护命令重建也拒绝RULES_VERSION_REUSED。规则切换和已发布结果损坏使用显式pnl-db rebuild，14个REST路径不新增维护入口。CSV沿用原表头，在v2成功摘要和进度中增加可选指纹/策略；批次仍各自原子，不把整份文件描述为一个事务。
+HTTP不迁移或自动重建。缺迁移、未绑定旧账户或配置/发布身份不匹配时返回503；同版本修改权重不可用重试修复，维护命令重建也拒绝RULES_VERSION_REUSED。规则切换和已发布结果损坏使用显式pnl-db rebuild，14个REST路径不新增维护入口。CSV沿用原表头，单/多币成功摘要和进度均带规则指纹/策略；批次仍各自原子，不把整份文件描述为一个事务。
 
-## 检查点部署与兼容
+## 检查点部署与重建
 
-数据库须显式迁移至004；缺迁移时现有就绪/业务接口继续按原约定拒绝。检查点只供多计价币维护恢复，未新增HTTP操作、参数或响应字段，也未手改生成DTO；M1完整JSON和v2可选字段保持。检查点损坏不影响现有HTTP/CSV完整回放，原输入/投影损坏仍按原规则拒绝。只读维护命令`pnl-db verify-recovery --account ID --rules FILE`的输出及回退说明见[恢复与发布设计](technical-design.md)。multi_quote仍随规则启用，incremental按v2规则及范围增量仓储能力输出。
+数据库须显式迁移至004，旧规则/派生格式显式重建后就绪。单/多币统一schema2检查点；不新增HTTP操作/参数。检查点损坏可回退可信前缀或完整参考；权威输入/派生投影损坏仍拒绝正常请求。只读维护命令`pnl-db verify-recovery --account ID --rules FILE`不修复数据，修复须显式rebuild。
 
 ## M2能力声明与查询校验范围
 
-/config/get现有capabilities.incremental为true的条件是：v2固定权重规则已配置，且当前仓储实现已验收的IAppendRepository（现为MySQL）。M1、纯参考/序列化后端和不支持范围写的内存仓储为false；不增加字段或输入开关。声明不表示账户都已重建/就绪，也不承诺每请求仅访问新记录；未初始化、OPENING/起点变化或不可信检查点仍按原规则完整回退/拒绝，Ready与503规则保持。
+/config/get的capabilities.incremental由IAppendRepository支持决定，当前MySQL的单/多币均true，纯参考/内存仓储false；不增加输入开关。未初始化或不可信检查点允许安全完整回退，旧投影格式须显式重建。Ready与账户规则校验继续生效。
 
 有效分析查询仍在一个RR视图读取该账户全部事件/价格及已存资产/交易行，核对规范内容哈希、版本取值范围、计数、状态规则/schema、逐行摘要及发布头。金融回放从最近状态接续。查询不读取检查点，不重建输入来源链，也不执行完整历史金融差分；这些由只读verify-recovery专门验证。查询成本仍包含全历史内容校验，不能用366日窗口推断SQL只读366日。
 
@@ -241,16 +248,16 @@ HTTP不迁移或自动重建。缺迁移、未绑定旧账户或配置/发布身
 
 以下为业务Thrift定义的optional字段，原field id及类型不变；使用原生hz/thriftgo生成，没有手写DTO。没有新增接口或更改请求/CSV格式。
 
-| 位置 | 新字段 | v1行为 | v2含义 |
+| 位置 | 字段 | 不适用时 | 当前含义 |
 |---|---|---|---|
-| /config/get的data | rules_digest | 省略 | 完整规范规则SHA-256 |
-| 同上 | trade_allocation | 省略 | policy及补齐唯一币对默认1的完整weights_by_base |
-| 账户分析响应meta | rules_digest、allocation_policy | 省略 | 已发布规则内容与分配策略；与账户一致快照的发布身份绑定 |
-| TradePNL的symbol行 | raw_quote | 省略 | asset、buy_amount、sell_amount，仅该symbol的实际成交原币quote数量 |
-| TradePNL | base_market_values | 省略 | buy_value_usdt、sell_value_usdt、issues，纯成交gross base量按事件市场价估值 |
+| /config/get的data | rules_digest | 无 | 完整规范规则SHA-256 |
+| 同上 | trade_allocation | 无 | policy及补齐唯一币对默认1的完整weights_by_base |
+| 账户分析响应meta | rules_digest、allocation_policy | 非账户接口省略 | 已发布规则内容与分配策略；与账户一致快照的发布身份绑定 |
+| TradePNL的symbol行 | raw_quote | asset行/汇总省略 | asset、buy_amount、sell_amount，仅该symbol的实际成交原币quote数量 |
+| TradePNL | base_market_values | 无 | buy_value_usdt、sell_value_usdt、issues，纯成交gross base量按事件市场价估值 |
 
 raw_quote不含期初、OPENING、充提或费用，不因base过滤重分配；asset行及totals省略，不能跨不同quote相加。base_market_values在symbol、同base资产汇总和totals可输出；含未知值的相关方向为null并汇集issues，0笔该方向成交为字符串0。它是市场诊断，不替换quote换算的成交USDT值，也不含分配流量；相关缺价不把已知的成交quote价值变成未知。
 
-原total_buy_value_usdt/total_sell_value_usdt仍为该统计范围含期初/充提的Bv/Sv。新金额仍为字符串，展示用Decimal.Format(18)。v1整个可选对象缺席；v2对象存在但估值未知时内部键显式null，issues始终数组。该区别由go.tag及完整JSON/Thrift往返测试固定。
+原total_buy_value_usdt/total_sell_value_usdt仍为该统计范围含期初/充提的Bv/Sv。新金额仍为字符串，展示用Decimal.Format(18)。单/多币均提供适用对象，估值未知时内部键显式null，issues始终数组。该区别由go.tag及完整JSON/Thrift往返测试固定。
 
 完整请求与响应预期见[v2契约](../testdata/contract/multi-quote.json)。

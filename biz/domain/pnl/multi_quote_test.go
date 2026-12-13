@@ -509,18 +509,18 @@ func TestOtherStableQuoteUsesObservedPrice(t *testing.T) {
 
 func TestReferenceSingleSymbolCompatibility(t *testing.T) {
 	rules := DefaultRules()
-	rules.Version = "zeng-pnl-v2"
-	rules.TradeAllocation = &TradeAllocation{Policy: FixedWeightV1, WeightsByBase: map[string]map[string]int64{}}
-	legacy, _ := New(DefaultRules())
 	reference := multiEngine(t, rules)
 	in := baseInput([]Event{cash("2026-12-08T09:00:00Z", "1000"), transaction("buy", "2026-12-08T10:00:00Z", "BUY", "1", "100", "100", "1"), transaction("sell", "2026-12-08T11:00:00Z", "SELL", "0.5", "120", "60", "1")}, []Price{priceAt("2026-12-08T10:00:00Z", "100"), priceAt("2026-12-08T11:00:00Z", "120"), priceAt("2026-12-08T23:59:00Z", "150")})
-	old := multiReport(t, legacy, in)
 	current := multiReport(t, reference, in)
-	a, b := old.Trades[0], current.Trades[0]
-	b.RawQuote = nil
-	b.BaseMarketValues = nil
-	if !reflect.DeepEqual(a, b) || !reflect.DeepEqual(old.Summary, current.Summary) || !reflect.DeepEqual(old.Positions, current.Positions) {
-		t.Fatal("legacy single symbol financial behavior changed")
+	// Independent arithmetic: sold half yields 10; fee 2; remaining half gains 25.
+	row := symbolRow(t, current, "BTC-USDT")
+	assertAmount(t, row.ClosingPNL, "8")
+	assertAmount(t, row.UnrealizedPNL, "25")
+	assertAmount(t, row.TotalPNL, "33")
+	assertAmount(t, current.Summary.PNL, "33")
+	assertAmount(t, current.Positions.Equity, "1033")
+	if row.RawQuote == nil || row.BaseMarketValues == nil {
+		t.Fatal("single quote diagnostics missing")
 	}
 	// Domain output ordering follows ASCII symbol regardless of configured map order.
 	names := []string{}
@@ -664,4 +664,31 @@ func TestQuoteSettlementAndBaseFeeUseDistinctInputs(t *testing.T) {
 	assertAmount(t, row.BuyValue, "2160")              // 160 opening/flow cost + 2000 executed quote value.
 	assertAmount(t, amount(row.FeeValue), "66.666666") // .01 * declared .33333333 * 20000.
 	assertAmount(t, row.BaseMarketValues.BuyValue, "37.5")
+}
+
+func TestDefaultSingleQuoteAcceptsConfiguredThirdAssetFee(t *testing.T) {
+	in := baseInput([]Event{cash("2026-12-08T09:00:00Z", "1000"), transaction("buy", "2026-12-08T10:00:00Z", "BUY", "1", "100", "100", "1")}, []Price{priceAt("2026-12-08T10:00:00Z", "100"), priceAt("2026-12-08T23:59:00Z", "110")})
+	in.Events[0].Opening = append(in.Events[0].Opening, Holding{Asset: "ETH", Quantity: number("2"), BasisMode: Provided, TotalCost: amount(number("20"))})
+	for _, at := range []string{"2026-12-08T09:00:00Z", "2026-12-08T10:00:00Z", "2026-12-08T23:59:00Z"} {
+		in.Prices = append(in.Prices, Price{Asset: "ETH", ObservedAt: stamp(at), Revision: 1, Value: amount(number("10"))})
+	}
+	in.Events[1].Trade.FeeAsset = "ETH"
+	report := calculate(t, in)
+	row := symbolRow(t, report, "BTC-USDT")
+	assertAmount(t, amount(row.FeeValue), "10")
+	assertAmount(t, row.ClosingPNL, "-10")
+	assertAmount(t, row.UnrealizedPNL, "10")
+	assertAmount(t, row.TotalPNL, "0")
+	assertAmount(t, amount(position(t, report, "ETH").Quantity), "1")
+	// Positive third-asset fees need an event-time mark even with a valid balance.
+	closingOnly := []Price{}
+	for _, p := range in.Prices {
+		if p.Asset != "ETH" || !p.ObservedAt.Before(stamp("2026-12-08T23:59:00Z")) {
+			closingOnly = append(closingOnly, p)
+		}
+	}
+	in.Prices = closingOnly
+	// Keep opening valuation available, but stale at the trade timestamp.
+	in.Prices = append(in.Prices, Price{Asset: "ETH", ObservedAt: stamp("2026-12-08T09:00:00Z"), Revision: 1, Value: amount(number("10"))})
+	reason(t, in, "MISSING_HISTORICAL_PRICE")
 }

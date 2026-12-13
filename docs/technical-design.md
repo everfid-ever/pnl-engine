@@ -1,10 +1,26 @@
 # pnl-engine 技术方案
 
-版本：v0.4 · 日期：2026-12-12 · 状态：正式技术基线；M0–M2本地后端已验，M3/M4待交付。
+版本：v0.4 · 日期：2026-12-13 · 状态：正式技术基线；M0–M2本地后端已验，M3/M4待交付。
 
 ## 1. 目标与范围
 
 以[需求](requirements.md)和[Zeng对齐决策](zeng-alignment.md)为业务基线。提供现货资产与交易PNL、MySQL结果、HTTP/CSV、精确状态恢复、范围增量及历史更正。前端独立实现；Kafka/WS、Redis/ClickHouse、历史调度、多来源、多实例和最终运行目标仍属交付范围，当前不得标记完成。
+
+### 1.1 统一实现
+
+M1/M2是里程碑，规则版本、协议修订、state/checkpoint/publication版本是不同概念。现行一个Engine统一计算：单quote默认权重1，USDT换算价恒1；与多quote共用分配、估值、费用和聚合。默认规则为`zeng-pnl-v3`（BTC/ETH各一个USDT币对，权重1），单币与多币共用FIXED_WEIGHT_V1计算；独立多币fixture仍使用其既有`zeng-pnl-v2`规则与指纹。版本代表完整规则身份，不代表里程碑。
+
+| 边界 | 当前实现 |
+|---|---|
+| 金融计算 | 通用按symbol分桶、先分配后筛选、quote换算和费用估值；删除仅为单币模式保留的旧统计循环 |
+| 配置与接口 | 默认采用现行规则和统一响应形状；不以M1_P07等开发阶段标签驱动运行，能力字段反映实际实现/仓储支持 |
+| 持久化 | 正常读写只处理现行state schema2、checkpoint schema2和projection format3；不长期并行维护旧格式读写 |
+| 版本治理 | 保留真实rules_version/digest及数据格式校验；同版本改规则仍拒绝，canonical-v1及001–004迁移字节保持 |
+| 回归与回放 | M1独立金融算例继续执行；完整参考、重建和安全回退与增量实现共用现行语义，不删除这些执行策略 |
+
+用户确认仅有开发测试数据且无外部客户端，因此不为历史协议建立双版本路由或长期适配层。开发数据按显式迁移/重建或重新导入测试输入收敛；不自动删除已有库/卷，不静默改写规则指纹或权威输入。后续引入外部用户后，协议和数据升级再按实际使用范围定义版本策略。
+
+本轮已完成统一收敛；验证范围见[M2验收](m2-acceptance.md)，后续交付见[实施计划](implementation-plan.md)。
 
 ## 2. 工程结构与依赖
 
@@ -75,12 +91,11 @@ as_of为UTC零点T，累计事件覆盖occurred_at<T，估值允许observed_at<=
 
 | 版本标识 | 当前含义 |
 |---|---|
-| state_schema_version=1 / 2 | M1金融状态 / 多计价币精确状态 |
-| checkpoint_schema=1 / 2 | 旧同版本覆盖 / 支持来源基点和跨版本延续 |
-| projection_format=1 | M1或旧完整发布路径，全局投影摘要 |
-| projection_format=2 / 3 | v2密集 / 稀疏结果；逐行与发布摘要，前缀可保留旧版本 |
+| state_schema_version=2 | 单/多币共用精确状态，完整规则指纹及分配流量 |
+| checkpoint_schema=2 | 来源基点、跨版本延续及完整金融状态 |
+| projection_format=3 | 稀疏结果、逐行与发布摘要；未受影响前缀可保留旧data_version |
 
-三类版本相互独立；禁止混用规则、schema和发布头，禁止把旧行只改版本标签。旧格式不由重复请求静默采用；显式重建或合法完整发布才能建立新格式。
+三类版本相互独立；禁止混用规则、schema和发布头，禁止把旧行只改版本标签。旧格式正常查询/导入拒绝，只允许通过已校验的权威输入显式重建，不由普通请求静默采用。空账户由应用明确写format3，保留004的原迁移字节。
 
 ## 5. 写入、事务与发布
 
@@ -129,13 +144,13 @@ INPUT_CHAIN_V1以source.base_version绑定最近完整发布/重建基点，其�
 
 verify-recovery在一个只读RR快照验证权威输入、规则、schema、账户、链头/数量、覆盖和有效游标，按时间倒序尝试点，再将实际恢复值及尾部与完整参考逐项对照。坏点记录原因并回退到可信前缀或完整回放；权威输入损坏、规则不匹配或迁移未就绪仍拒绝。摘要检测意外损坏，不是数据库写权限持有者无法伪造的签名。
 
-verified=true可能仅代表完整回放成功；可信检查点恢复还须full_replay=false，并核对recovered_from/rejected。最近点等于当前边界时，尾部行数可为0，种子完整金融状态仍须比较。校验不写入/修复；修复由显式rebuild原子执行。M1不生成检查点，按原参考路径运行。
+verified=true可能仅代表完整回放成功；可信检查点恢复还须full_replay=false，并核对recovered_from/rejected。最近点等于当前边界时，尾部行数可为0，种子完整金融状态仍须比较。校验不写入/修复；修复由显式rebuild原子执行。单币同样生成schema2检查点。纯参考回放不伪造账户来源（Source为空），BindProjection补入真实账户发布来源；范围追加要求Source非空且通过来源校验；校验恢复时仅归一来源/覆盖/链元数据，实际金融状态仍逐项比较。
 
 ## 7. 稀疏结果与每日补齐
 
 format3仅在逻辑状态变化时保存资产/交易行，初始完整维度及逐日检查点保留。比较忽略AsOf标签和重复资产边界估值issue时刻，不忽略数量、累计、费用、估值状态或价格来源；成交诊断日期不可丢失。完整校验先于压缩，不能用去重隐藏坏行。
 
-追加以可信头状态作为压缩种子；历史更正根据已验证旧检查点链推导应删除的稀疏行数，不使用日数×维度估算。输入、稀疏结果、每日检查点、来源链及预算同事务发布；旧format2继续兼容，重复不切换格式。
+追加以可信头状态作为压缩种子；历史更正根据已验证旧检查点链推导应删除的稀疏行数，不使用日数×维度估算。输入、稀疏结果、每日检查点、来源链及预算同事务发布；旧format1/2拒绝，重复不修复；只接受显式重建为format3。
 
 Engine取T=min(from,UTC日(at),published_through)，按资产恢复<=T最近精确数量，复用原replayFrom接续；每个查询日重新估值及链接，不前填旧mark、市值或收益。查询超出through时补齐输出但不延长发布头或推进版本。普通价龄300s、日估值900s均含等号；已知数量、零仓、过期与缺价按原协议区分。缺价后的同窗口累计率持续null，独立后续窗口可从自身起点链接；已知端点期间金额可以独立可知。
 
@@ -145,7 +160,7 @@ Engine取T=min(from,UTC日(at),published_through)，按资产恢复<=T最近精�
 
 因此查询仍有O(账户历史输入+存储结果)成本，不能称为原始输入SQL范围读或完整金融复算。canonical不含created_at/发布data_version；合法范围的版本改动不由内容哈希覆盖。INPUT_CHAIN_V1重建、逐点可信恢复和完整金融差分由verify-recovery显式维护承担。范围写即时验证所读范围和可信头，不保证即时发现未读历史的外部损坏。
 
-incremental是规则与IAppendRepository支持范围写策略的声明，不是算法开关或所有账户就绪承诺。v2+MySQL为true，M1/完整回放后端false；实际请求仍按边界选择append、tail_replay、full_replay或duplicate。缺迁移/规则未重建的503仍有效。
+incremental是IAppendRepository支持范围写策略的声明，不是算法开关或所有账户就绪承诺。SQL单/多币均true，完整回放后端false；实际请求按边界选择append、tail_replay、full_replay或duplicate。缺迁移/规则或派生格式未重建的503仍有效。
 
 ## 9. 部署、维护与客户端
 
@@ -153,7 +168,7 @@ incremental是规则与IAppendRepository支持范围写策略的声明，不是�
 
 HTTP请求默认30秒，Header/正文读取5/10秒，WriteTimeout为请求超时+5秒，空闲60秒，头部32KiB；SIGINT/SIGTERM默认10秒有界关闭。日志只记request_id、路由模板、账户、版本、错误分类和耗时，不记录原始URL/query/header/body或DSN。
 
-旧库须显式迁移至004。002留下的NULL指纹不能自动证明原规则；控制写入窗口并核对目标规则后，逐账户显式重建。全部账户与服务目标规则一致之前readyz为503。已接收v2输入后，回退M1规则若无法验证完整输入则拒绝且不改变发布；不能删除输入伪装回滚。DDL失败保留dirty，须核对实际结构/校验和与备份后恢复。
+旧库须显式迁移至004。002留下的NULL指纹不能自动证明原规则；控制写入窗口并核对目标规则后，逐账户显式重建。全部账户与服务目标规则一致之前readyz为503。目标规则必须能验证全部既有资产/币对/费用；无法验证则拒绝重建且不改变发布，不能删除输入伪装回滚。DDL失败保留dirty，须核对实际结构/校验和与备份后恢复。
 
 ```bash
 go run ./cmd/pnl-db migrate
@@ -162,7 +177,7 @@ go run ./cmd/pnl-db verify-recovery --account ACCOUNT_ID --rules testdata/rules/
 PNL_RULES_FILE=testdata/rules/v2.json go run ./cmd/pnl-engine
 ```
 
-维护命令默认2分钟超时，支持--timeout；migrate输出schema_version=4。默认M1使用config/rules.json。重建只更新派生状态/规则及发布头，不改变输入和data_version。完整启动和导入命令见[README](../README.md)。
+维护命令默认2分钟超时，支持--timeout；migrate输出schema_version=4。默认使用config/rules.json的zeng-pnl-v3固定权重规则；更换资产集合必须新规则版本和显式重建。重建只更新派生状态/规则及发布头，不改变输入和data_version。完整启动和导入命令见[README](../README.md)。
 
 CSV在adaptor/csvimport有界读取、保留物理行号，再经同一REST/Service/Domain导入；CLI不直写SQL或复制金融算法。事件500/价格1000/正文2MiB，同身份下一修订另起批；单文件32MiB。格式/服务端失败停止，已提交批次保留，按原身份重试；不承诺整文件原子性。
 

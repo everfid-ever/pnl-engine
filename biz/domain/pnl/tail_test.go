@@ -16,7 +16,7 @@ func TestHistoricalTailContinuationMatchesFullReference(t *testing.T) {
 				t.Fatal(err)
 			}
 			seed := roundTripCheckpoint(t, old.Checkpoints[1])
-			seed.SchemaVersion = AppendCheckpointSchema
+			seed.SchemaVersion = CheckpointSchema
 			seed.Source = &CheckpointSource{Version: 2, BaseVersion: 2, Format: AppendCoverageFormat}
 			seed.InputDigest = strings.Repeat("b", 64)
 			seed.Digest, _, err = CheckpointDigest(seed)

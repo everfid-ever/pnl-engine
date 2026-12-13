@@ -38,7 +38,7 @@ func (s *ConfigService) GetConfig(ctx context.Context, req *api.GetConfigReq) (*
 	sort.Slice(symbols, func(i, j int) bool { return symbols[i].Symbol < symbols[j].Symbol })
 	resp := &api.GetConfigResp{
 		Data: &api.ConfigData{
-			Stage: "M1_P07", Capabilities: &api.Capabilities{RestOperations: 14, Csv: true},
+			Capabilities:   &api.Capabilities{RestOperations: 14, Csv: true, MultiQuote: true, Incremental: s.PortfolioDomain.SupportsIncremental()},
 			ValuationAsset: "USDT", RulesVersion: rules.Version, RateMethod: "ZENG_DAILY_LINKED",
 			Assets: assets, Symbols: symbols, PriceMaxAgeSeconds: rules.PriceMaxAgeSeconds,
 			DailyPriceMaxAgeSeconds: rules.DailyPriceMaxAgeSeconds,
@@ -52,21 +52,18 @@ func (s *ConfigService) GetConfig(ctx context.Context, req *api.GetConfigReq) (*
 		},
 		Meta: &base.Meta{},
 	}
-	if rules.TradeAllocation != nil {
-		resp.Data.Stage = "MULTI_QUOTE"
-		resp.Data.Capabilities.MultiQuote = true
-		resp.Data.Capabilities.Incremental = s.PortfolioDomain.SupportsIncremental()
-		normalized, err := pnl.NormalizedRules(rules)
-		if err != nil {
-			return nil, err
-		}
-		digest, err := pnl.RulesDigest(normalized)
-		if err != nil {
-			return nil, err
-		}
-		resp.Data.RulesDigest = &digest
-		resp.Data.TradeAllocation = &api.TradeAllocation{Policy: normalized.TradeAllocation.Policy, WeightsByBase: normalized.TradeAllocation.WeightsByBase}
+
+	normalized, err := pnl.NormalizedRules(rules)
+	if err != nil {
+		return nil, err
 	}
+	digest, err := pnl.RulesDigest(normalized)
+	if err != nil {
+		return nil, err
+	}
+	resp.Data.RulesDigest = &digest
+	resp.Data.TradeAllocation = &api.TradeAllocation{Policy: normalized.TradeAllocation.Policy, WeightsByBase: normalized.TradeAllocation.WeightsByBase}
+
 	return resp, nil
 }
 

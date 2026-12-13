@@ -46,14 +46,15 @@ type contractStep struct {
 	Response contractResponse `json:"response"`
 }
 type contractCase struct {
-	ID       string           `json:"id"`
-	Title    string           `json:"title"`
-	Setup    string           `json:"setup"`
-	Request  contractRequest  `json:"request"`
-	Response contractResponse `json:"response"`
-	Review   string           `json:"review"`
-	Checks   []contractStep   `json:"checks,omitempty"`
-	Fault    string           `json:"fault,omitempty"`
+	ID          string            `json:"id"`
+	Title       string            `json:"title"`
+	Setup       string            `json:"setup"`
+	Request     contractRequest   `json:"request"`
+	Response    contractResponse  `json:"response"`
+	SQLResponse *contractResponse `json:"response_mysql,omitempty"`
+	Review      string            `json:"review"`
+	Checks      []contractStep    `json:"checks,omitempty"`
+	Fault       string            `json:"fault,omitempty"`
 }
 type contractOperation struct {
 	ID     string         `json:"api_id"`
@@ -160,6 +161,9 @@ func RunM1APIContracts(t *testing.T, dir, token, backend string, fixture func(*t
 		}
 		seenCase := map[string]bool{}
 		for _, c := range op.Cases {
+			if c.SQLResponse != nil && backend == "MySQL+TCP" {
+				c.Response = *c.SQLResponse
+			}
 			if c.ID == "" || c.Title == "" || c.Review == "" || seenCase[c.ID] {
 				t.Fatalf("invalid/duplicate case in %s", op.ID)
 			}

@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"reflect"
 	"strings"
@@ -169,48 +168,38 @@ func legacyDensePublication(t *testing.T, d database, clock time.Time) {
 	must(t, err)
 	_, m, err := loadHeader(ctx, tx, "demo", false)
 	must(t, err)
-	must(t, publishFormat(ctx, tx, "demo", fmt.Sprintf("%x", m.inputRoot), m.accepted.Time, 2))
+	_, err = tx.ExecContext(ctx, "UPDATE accounts SET projection_format=2,projection_hash=? WHERE account_id='demo'", publicationHash(snap.Account, m))
+	must(t, err)
 	must(t, tx.Commit())
 }
-func TestSparseAdoptionKeepsDenseCompatibilityAndRequiresPublication(t *testing.T) {
+func TestLegacyDenseRequiresExplicitRebuild(t *testing.T) {
 	d := newDatabase(t, true)
 	a, clock := sparseGapFixture(t, d.s)
-	legacyDensePublication(t, d, *clock)
 	before, err := d.s.Snapshot(ctx, "demo")
 	must(t, err)
-	if before.Sparse {
-		t.Fatal("legacy dense publication adopted implicitly")
-	}
 	from, to := at("2026-12-02T00:00:00Z"), at("2026-12-07T00:00:00Z")
 	original, err := a.Analyze(ctx, "demo", portfolio.Query{From: &from, To: &to})
 	must(t, err)
+	legacyDensePublication(t, d, *clock)
+	if _, err = d.s.Snapshot(ctx, "demo"); err == nil {
+		t.Fatal("legacy format served without rebuild")
+	}
+	rows := prefixBytes(t, d.s, *clock)
 	duplicate := before.Events[0].Event
-	r, err := a.ImportEvents(ctx, "demo", []pnl.Event{duplicate})
+	if _, err = a.ImportEvents(ctx, "demo", []pnl.Event{duplicate}); err == nil {
+		t.Fatal("duplicate adopted unsupported publication")
+	}
+	if !reflect.DeepEqual(rows, prefixBytes(t, d.s, *clock)) {
+		t.Fatal("duplicate modified legacy publication")
+	}
+	_, err = a.RebuildProjection(ctx, "demo")
 	must(t, err)
 	after, err := d.s.Snapshot(ctx, "demo")
 	must(t, err)
-	if r.Execution.Mode != "duplicate" || !reflect.DeepEqual(before, after) {
-		t.Fatal("duplicate adopted or changed dense state")
-	}
-	ordinary := pnl.Event{ID: "legacy-ordinary", Revision: 1, Type: pnl.TransferIn, OccurredAt: at("2026-12-07T09:00:00Z"), Sequence: 1, Transfer: &pnl.Holding{Asset: "USDT", Quantity: dec("1"), BasisMode: pnl.Provided, TotalCost: ptr("1")}}
-	appended, err := a.ImportEvents(ctx, "demo", []pnl.Event{ordinary})
-	must(t, err)
-	before, err = d.s.Snapshot(ctx, "demo")
-	must(t, err)
-	if before.Sparse || appended.Execution.Mode != "append" {
-		t.Fatal("legacy ordinary append changed storage format")
-	}
-	original, err = a.Analyze(ctx, "demo", portfolio.Query{From: &from, To: &to})
-	must(t, err)
-
-	_, err = a.RebuildProjection(ctx, "demo")
-	must(t, err)
-	adopted, err := d.s.Snapshot(ctx, "demo")
-	must(t, err)
 	got, err := a.Analyze(ctx, "demo", portfolio.Query{From: &from, To: &to})
 	must(t, err)
-	if !adopted.Sparse || !reflect.DeepEqual(before.Account, adopted.Account) || !reflect.DeepEqual(before.Events, adopted.Events) || !reflect.DeepEqual(original, got) {
-		t.Fatal("explicit sparse rebuild changed input/version/API")
+	if !after.Sparse || !reflect.DeepEqual(before, after) || !reflect.DeepEqual(original, got) {
+		t.Fatal("explicit rebuild changed source/version/financial result")
 	}
 }
 func TestSparseCorruptRowsAndFailedPublicationAreNotHidden(t *testing.T) {

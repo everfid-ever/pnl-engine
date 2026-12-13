@@ -7,7 +7,8 @@ import (
 	"testing"
 )
 
-// Golden is captured from the pre-refactor API, never from new DTO converters.
+// Financial expectations originate in independent single-quote fixtures.
+// The complete shape follows the current reviewed protocol.
 func TestFrozenAPIContract(t *testing.T) {
 	a, _ := newAPI(t)
 	snapshots := map[string]any{}
@@ -55,12 +56,6 @@ func TestFrozenAPIContract(t *testing.T) {
 	b, err := json.MarshalIndent(snapshots, "", "  ")
 	if err != nil {
 		t.Fatal(err)
-	}
-	if capture := os.Getenv("PNL_CONTRACT_CAPTURE"); capture != "" {
-		if err := os.WriteFile(capture, append(b, '\n'), 0600); err != nil {
-			t.Fatal(err)
-		}
-		return
 	}
 	expected, err := os.ReadFile("../../../testdata/contract/api-v0.3.json")
 	if err != nil {

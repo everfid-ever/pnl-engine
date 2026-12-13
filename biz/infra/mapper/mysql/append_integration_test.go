@@ -458,7 +458,7 @@ func TestAppendAuditRejectsReSignedCoverageMetadata(t *testing.T) {
 			}
 			found := false
 			for _, v := range result.Rejected {
-				if v.Reason == "INPUT_COVERAGE" {
+				if (field == "epoch" && v.Reason == "IDENTITY") || (field != "epoch" && v.Reason == "INPUT_COVERAGE") {
 					found = true
 				}
 			}
@@ -616,4 +616,67 @@ func TestAppendDoesNotRegressBoundaryAfterLaterRebuild(t *testing.T) {
 		t.Fatal("cannot resume after rebuilt boundary", r.Execution)
 	}
 	assertPublishedReference(t, d.s, clock)
+}
+
+func TestDefaultSingleQuoteUsesCurrentAppendAndRecovery(t *testing.T) {
+	d := newDatabase(t, true)
+	clock := at("2026-12-08T12:00:00Z")
+	rules := pnl.DefaultRules()
+	a, err := portfolio.New(d.s, rules, portfolio.DefaultLimits(), func() time.Time { return clock })
+	must(t, err)
+	_, _, err = a.CreateAccount(ctx, "demo", "single quote")
+	must(t, err)
+	_, err = a.ImportPrices(ctx, "demo", []pnl.Price{{Asset: "BTC", ObservedAt: at("2026-12-08T10:00:00Z"), Revision: 1, Value: ptr("100")}})
+	must(t, err)
+	_, err = a.ImportEvents(ctx, "demo", eventsG())
+	must(t, err)
+	clock = at("2026-12-09T12:00:00Z")
+	result, err := a.ImportPrices(ctx, "demo", []pnl.Price{{Asset: "BTC", ObservedAt: at("2026-12-08T23:59:00Z"), Revision: 1, Value: ptr("110")}})
+	must(t, err)
+	if !a.SupportsIncremental() || result.Execution.Mode != "append" {
+		t.Fatal("single quote did not use current append", result.Execution)
+	}
+	snap, err := d.s.Snapshot(ctx, "demo")
+	must(t, err)
+	if !snap.Sparse || snap.Projection.SchemaVersion != 2 {
+		t.Fatal("default publication format")
+	}
+	from, to := at("2026-12-08T00:00:00Z"), at("2026-12-09T00:00:00Z")
+	got, err := a.Analyze(ctx, "demo", portfolio.Query{From: &from, To: &to})
+	must(t, err)
+	if got.Report.Summary.PNL == nil || got.Report.Summary.PNL.String() != "9" || got.Report.Trades[0].TotalPNL.String() != "9" {
+		t.Fatal("independent financial expectation")
+	}
+	events := []pnl.Event{}
+	prices := []pnl.Price{}
+	for _, e := range snap.Events {
+		events = append(events, e.Event)
+	}
+	for _, p := range snap.Prices {
+		prices = append(prices, p.Price)
+	}
+	engine, err := pnl.New(rules)
+	must(t, err)
+	full, err := engine.Analyze(pnl.Input{Now: clock, From: from, To: to, At: clock, Events: events, Prices: prices})
+	must(t, err)
+	if !reflect.DeepEqual(full, got.Report) {
+		t.Fatal("single quote sparse query differs from full reference")
+	}
+	requireRecovery(t, a, "2026-12-09T00:00:00Z", false)
+	// A checksum-consistent legacy schema must still never become a trusted point.
+	_, err = d.s.db.Exec("UPDATE projection_checkpoints SET checkpoint_schema=1 WHERE account_id='demo'")
+	must(t, err)
+	r := requireRecovery(t, a, "", true)
+	if len(r.Rejected) < 2 || r.Rejected[0].Reason != "IDENTITY" {
+		t.Fatal("legacy checkpoint was trusted", r)
+	}
+	before := snap.Account.DataVersion
+	_, err = a.RebuildProjection(ctx, "demo")
+	must(t, err)
+	after, err := d.s.Snapshot(ctx, "demo")
+	must(t, err)
+	if after.Account.DataVersion != before || !reflect.DeepEqual(snap.Events, after.Events) || !reflect.DeepEqual(snap.Prices, after.Prices) {
+		t.Fatal("rebuild changed authoritative input")
+	}
+	requireRecovery(t, a, "2026-12-09T00:00:00Z", false)
 }

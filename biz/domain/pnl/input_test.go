@@ -193,7 +193,7 @@ func TestInvalidCandidateHistories(t *testing.T) {
 		v.ID = "other"
 		reason(t, funded(v), "INVALID_OPENING")
 	})
-	t.Run("unsupported fee", func(t *testing.T) { b := testBuy(); b.Trade.FeeAsset = "ETH"; reason(t, funded(b), "INVALID_FEE") })
+	t.Run("unsupported fee", func(t *testing.T) { b := testBuy(); b.Trade.FeeAsset = "DOGE"; reason(t, funded(b), "INVALID_FEE") })
 	t.Run("missing declared basis", func(t *testing.T) {
 		in := funded()
 		in.Events[0].Opening[0].TotalCost = nil

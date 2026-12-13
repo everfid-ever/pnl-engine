@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestP081StateContractAndLegacySerialization(t *testing.T) {
+func TestStateContractAndDefaultProjection(t *testing.T) {
 	b, err := os.ReadFile("../../../testdata/contract/p081-state.json")
 	if err != nil {
 		t.Fatal(err)
@@ -55,14 +55,14 @@ func TestP081StateContractAndLegacySerialization(t *testing.T) {
 	}
 	for _, row := range p.Assets {
 		b, _ := json.Marshal(row.State)
-		if row.State.SchemaVersion != 1 || strings.Contains(string(b), "rules_digest") {
-			t.Fatal("v1 asset schema changed")
+		if row.State.SchemaVersion != 2 || !strings.Contains(string(b), "rules_digest") {
+			t.Fatal("default asset state must use current schema")
 		}
 	}
 	for _, row := range p.Trades {
 		b, _ := json.Marshal(row.State)
-		if row.State.SchemaVersion != 1 || strings.Contains(string(b), "rules_digest") || strings.Contains(string(b), "allocated_flows") || strings.Contains(string(b), "allocation_policy") {
-			t.Fatal("v1 trade schema changed")
+		if row.State.SchemaVersion != 2 || !strings.Contains(string(b), "rules_digest") || !strings.Contains(string(b), "allocated_flows") || !strings.Contains(string(b), "allocation_policy") {
+			t.Fatal("default trade state must use current schema")
 		}
 	}
 }

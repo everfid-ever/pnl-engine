@@ -64,7 +64,7 @@ func TestV2RulesParsingAndConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(encoded), "trade_allocation") {
-		t.Fatal("legacy serialization changed")
+	if !strings.Contains(string(encoded), "trade_allocation") {
+		t.Fatal("current default allocation missing")
 	}
 }

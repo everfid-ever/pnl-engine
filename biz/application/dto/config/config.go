@@ -1779,7 +1779,7 @@ func (p *TradeAllocation) String() string {
 }
 
 type ConfigData struct {
-	Stage                   string           `thrift:"stage,1" json:"stage" form:"stage" query:"stage"`
+	// Field 1 (stage) retired; IDs are not reused.
 	Capabilities            *Capabilities    `thrift:"capabilities,2" json:"capabilities" form:"capabilities" query:"capabilities"`
 	ValuationAsset          string           `thrift:"valuation_asset,3" json:"valuation_asset" form:"valuation_asset" query:"valuation_asset"`
 	RulesVersion            string           `thrift:"rules_version,4" json:"rules_version" form:"rules_version" query:"rules_version"`
@@ -1798,10 +1798,6 @@ func NewConfigData() *ConfigData {
 }
 
 func (p *ConfigData) InitDefault() {
-}
-
-func (p *ConfigData) GetStage() (v string) {
-	return p.Stage
 }
 
 var ConfigData_Capabilities_DEFAULT *Capabilities
@@ -1869,7 +1865,6 @@ func (p *ConfigData) GetTradeAllocation() (v *TradeAllocation) {
 }
 
 var fieldIDToName_ConfigData = map[int16]string{
-	1:  "stage",
 	2:  "capabilities",
 	3:  "valuation_asset",
 	4:  "rules_version",
@@ -1918,14 +1913,6 @@ func (p *ConfigData) Read(iprot thrift.TProtocol) (err error) {
 		}
 
 		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.STRING {
-				if err = p.ReadField1(iprot); err != nil {
-					goto ReadFieldError
-				}
-			} else if err = iprot.Skip(fieldTypeId); err != nil {
-				goto SkipFieldError
-			}
 		case 2:
 			if fieldTypeId == thrift.STRUCT {
 				if err = p.ReadField2(iprot); err != nil {
@@ -2043,17 +2030,6 @@ ReadStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T read struct end error: ", p), err)
 }
 
-func (p *ConfigData) ReadField1(iprot thrift.TProtocol) error {
-
-	var _field string
-	if v, err := iprot.ReadString(); err != nil {
-		return err
-	} else {
-		_field = v
-	}
-	p.Stage = _field
-	return nil
-}
 func (p *ConfigData) ReadField2(iprot thrift.TProtocol) error {
 	_field := NewCapabilities()
 	if err := _field.Read(iprot); err != nil {
@@ -2197,10 +2173,6 @@ func (p *ConfigData) Write(oprot thrift.TProtocol) (err error) {
 		goto WriteStructBeginError
 	}
 	if p != nil {
-		if err = p.writeField1(oprot); err != nil {
-			fieldId = 1
-			goto WriteFieldError
-		}
 		if err = p.writeField2(oprot); err != nil {
 			fieldId = 2
 			goto WriteFieldError
@@ -2261,23 +2233,6 @@ WriteFieldStopError:
 	return thrift.PrependError(fmt.Sprintf("%T write field stop error: ", p), err)
 WriteStructEndError:
 	return thrift.PrependError(fmt.Sprintf("%T write struct end error: ", p), err)
-}
-
-func (p *ConfigData) writeField1(oprot thrift.TProtocol) (err error) {
-	if err = oprot.WriteFieldBegin("stage", thrift.STRING, 1); err != nil {
-		goto WriteFieldBeginError
-	}
-	if err := oprot.WriteString(p.Stage); err != nil {
-		return err
-	}
-	if err = oprot.WriteFieldEnd(); err != nil {
-		goto WriteFieldEndError
-	}
-	return nil
-WriteFieldBeginError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 begin error: ", p), err)
-WriteFieldEndError:
-	return thrift.PrependError(fmt.Sprintf("%T write field 1 end error: ", p), err)
 }
 
 func (p *ConfigData) writeField2(oprot thrift.TProtocol) (err error) {

@@ -72,7 +72,7 @@ func loadHistoricalTail(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot
 			reason = "TAIL_CHECKPOINT_CHECKSUM"
 			break
 		}
-		if schema != pnl.AppendCheckpointSchema || cp.SchemaVersion != schema || cp.ProjectionSchema != 2 || cp.Source == nil || cp.Source.Version != version || version == 0 || version > snap.Account.DataVersion || cp.Source.BaseVersion != current.Checkpoint.Source.BaseVersion || cp.Source.Format != pnl.AppendCoverageFormat || cp.EventRecords < cp.EffectiveEvents || cp.EventRecords > m.events || cp.PriceRecords > m.prices || rules != snap.Account.RulesVersion || digest != snap.Account.RulesDigest || cp.RulesVersion != rules || cp.RulesDigest != digest || !cp.AsOf.Equal(at) || !cp.From.Equal(m.from.Time) || !at.Equal(boundary.AddDate(0, 0, count)) || at.After(m.through.Time) {
+		if schema != pnl.CheckpointSchema || cp.SchemaVersion != schema || cp.ProjectionSchema != 2 || cp.Source == nil || cp.Source.Version != version || version == 0 || version > snap.Account.DataVersion || cp.Source.BaseVersion != current.Checkpoint.Source.BaseVersion || cp.Source.Format != pnl.AppendCoverageFormat || cp.EventRecords < cp.EffectiveEvents || cp.EventRecords > m.events || cp.PriceRecords > m.prices || rules != snap.Account.RulesVersion || digest != snap.Account.RulesDigest || cp.RulesVersion != rules || cp.RulesDigest != digest || !cp.AsOf.Equal(at) || !cp.From.Equal(m.from.Time) || !at.Equal(boundary.AddDate(0, 0, count)) || at.After(m.through.Time) {
 			reason = "TAIL_CHECKPOINT_IDENTITY"
 			break
 		}

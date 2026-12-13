@@ -109,11 +109,8 @@ func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows 
 	if err != nil {
 		return Projection{}, err
 	}
-	version := uint32(1)
-	multi := e.rules.TradeAllocation != nil
-	if multi {
-		version = 2
-	}
+	version := uint32(2)
+
 	var ordered []Event
 	var raw map[string][]Price
 	if tail == nil {
@@ -203,7 +200,7 @@ func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows 
 		previousHash = seed.Digest
 	}
 	coverage := ""
-	if multi && tail == nil {
+	if tail == nil {
 		coverage, err = inputDigest(events, prices)
 		if err != nil {
 			return Projection{}, err
@@ -213,11 +210,7 @@ func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows 
 		coverage = tail.InputDigest
 		p.InputRoot = coverage
 		rebound := *seed
-		rebound.SchemaVersion = AppendCheckpointSchema
-		baseVersion := tail.Version
-		if seed.Source != nil {
-			baseVersion = seed.Source.BaseVersion
-		}
+		baseVersion := seed.Source.BaseVersion
 		rebound.Source = &CheckpointSource{Version: tail.Version, BaseVersion: baseVersion, Format: AppendCoverageFormat}
 		rebound.InputDigest, rebound.EventRecords, rebound.PriceRecords = coverage, tail.EventRecords, tail.PriceRecords
 		rebound.Digest, _, err = CheckpointDigest(rebound)
@@ -244,26 +237,26 @@ func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows 
 				sum.outV = m.add(sum.outV, f.market)
 			}
 			flowsByAsset[f.asset] = sum
-			if multi {
-				parts, err := e.allocate(f.asset, f.quantity, amount(f.statistic))
-				if err != nil {
-					return Projection{}, err
+
+			parts, err := e.allocate(f.asset, f.quantity, amount(f.statistic))
+			if err != nil {
+				return Projection{}, err
+			}
+			for _, symbol := range symbols {
+				part, ok := parts[symbol]
+				if !ok {
+					continue
 				}
-				for _, symbol := range symbols {
-					part, ok := parts[symbol]
-					if !ok {
-						continue
-					}
-					sum := &tradesBySymbol[symbol].allocated
-					if f.in {
-						sum.inQ = m.add(sum.inQ, part.quantity)
-						sum.inV = m.add(sum.inV, *part.value)
-					} else {
-						sum.outQ = m.add(sum.outQ, part.quantity)
-						sum.outV = m.add(sum.outV, *part.value)
-					}
+				sum := &tradesBySymbol[symbol].allocated
+				if f.in {
+					sum.inQ = m.add(sum.inQ, part.quantity)
+					sum.inV = m.add(sum.inV, *part.value)
+				} else {
+					sum.outQ = m.add(sum.outQ, part.quantity)
+					sum.outV = m.add(sum.outV, *part.value)
 				}
 			}
+
 			flowIndex++
 		}
 		for tradeIndex < len(h.trades) && h.trades[tradeIndex].at.Before(at) {
@@ -272,17 +265,9 @@ func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows 
 			sum := tradesBySymbol[t.Symbol]
 			market := v.baseValue
 			quoteValue := v.quoteValue
-			if multi {
-				sum.issues = mergeIssues(sum.issues, v.issues)
-			} else {
-				quoteValue = t.QuoteAmount
-				mark, _, status := book.lookup(v.asset, v.at, e.age(false))
-				if status == "COMPLETE" {
-					market = amount(m.mul(t.Quantity, *mark))
-				} else {
-					sum.issues = mergeIssues(sum.issues, []Issue{{v.asset, v.at, status}})
-				}
-			}
+
+			sum.issues = mergeIssues(sum.issues, v.issues)
+
 			if t.Side == "BUY" {
 				sum.buyQ = m.add(sum.buyQ, t.Quantity)
 				sum.buyQuote = m.add(sum.buyQuote, t.QuoteAmount)
@@ -308,9 +293,9 @@ func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows 
 		for i, pos := range valuation.Items {
 			f := flowsByAsset[pos.Asset]
 			state := AssetState{SchemaVersion: version, RulesVersion: e.rules.Version, AsOf: at, Quantity: pos.Quantity.String(), Value: exact(pos.Value), MarkPrice: exact(pos.Mark), MarkAt: pos.MarkAt, InAmount: f.inQ.String(), OutAmount: f.outQ.String(), InValue: f.inV.String(), OutValue: f.outV.String(), Issues: []Issue{}}
-			if multi {
-				state.RulesDigest = digest
-			}
+
+			state.RulesDigest = digest
+
 			if pos.Status != "COMPLETE" {
 				state.Issues = append(state.Issues, Issue{pos.Asset, at, pos.Status})
 			}
@@ -333,42 +318,41 @@ func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows 
 				mark = nil
 			}
 			state := TradeState{SchemaVersion: version, RulesVersion: e.rules.Version, AsOf: at, BuyQuantity: sum.buyQ.String(), BuyQuoteAmount: sum.buyQuote.String(), BuyQuoteValue: sum.buyV.String(), BuyBaseValue: exact(sum.buyBase), SellQuantity: sum.sellQ.String(), SellQuoteAmount: sum.sellQuote.String(), SellQuoteValue: sum.sellV.String(), SellBaseValue: exact(sum.sellBase), Fees: fees, FeeValue: sum.fee.String(), PTFeeValue: sum.pt.String(), LastPrice: exact(mark), MarkAt: markAt, PriceStatus: status, BaseValueIssues: append([]Issue{}, sum.issues...)}
-			if multi {
-				f := sum.allocated
-				state.RulesDigest = digest
-				state.AllocationPolicy = e.rules.TradeAllocation.Policy
-				state.AllocatedFlows = &AllocatedFlowsState{InQuantity: f.inQ.String(), InValue: f.inV.String(), OutQuantity: f.outQ.String(), OutValue: f.outV.String()}
-			}
+
+			f := sum.allocated
+			state.RulesDigest = digest
+			state.AllocationPolicy = e.rules.TradeAllocation.Policy
+			state.AllocatedFlows = &AllocatedFlowsState{InQuantity: f.inQ.String(), InValue: f.inV.String(), OutQuantity: f.outQ.String(), OutValue: f.outV.String()}
+
 			p.Trades = append(p.Trades, TradeSnapshot{Symbol: symbol, Base: cfg.Base, Quote: cfg.Quote, AsOf: at, State: state})
 		}
-		if multi {
-			links.advance(m, previous, valuation, previousFlows, flowsByAsset)
-			cp, size, err := e.makeCheckpoint(p, at, fullOrdered, len(events), len(prices), book, coverage, previousHash, links)
-			if err != nil {
-				return Projection{}, err
+
+		links.advance(m, previous, valuation, previousFlows, flowsByAsset)
+		cp, size, err := e.makeCheckpoint(p, at, fullOrdered, len(events), len(prices), book, coverage, previousHash, links)
+		if err != nil {
+			return Projection{}, err
+		}
+		if tail != nil {
+			n, cursor := checkpointCursor(fullOrdered, at)
+			cp.EffectiveEvents = seed.EffectiveEvents + n
+			if cursor == nil {
+				cursor = seed.Cursor
 			}
-			if tail != nil {
-				n, cursor := checkpointCursor(fullOrdered, at)
-				cp.EffectiveEvents = seed.EffectiveEvents + n
-				if cursor == nil {
-					cursor = seed.Cursor
-				}
-				cp.Cursor = cursor
-				cp.SchemaVersion = AppendCheckpointSchema
-				cp.Source = &CheckpointSource{Version: tail.Version, BaseVersion: p.Checkpoints[0].Source.BaseVersion, Format: AppendCoverageFormat}
-				cp.EventRecords, cp.PriceRecords = tail.EventRecords, tail.PriceRecords
-				cp.Digest, size, err = CheckpointDigest(cp)
-				if err != nil || size > MaxCheckpointBytes {
-					return Projection{}, invalid("CHECKPOINT_SIZE", "", "")
-				}
-			}
-			checkpointBytes += size
-			if checkpointBytes > MaxCheckpointTotalBytes {
+			cp.Cursor = cursor
+			cp.Source = &CheckpointSource{Version: tail.Version, BaseVersion: p.Checkpoints[0].Source.BaseVersion, Format: AppendCoverageFormat}
+			cp.EventRecords, cp.PriceRecords = tail.EventRecords, tail.PriceRecords
+			cp.Digest, size, err = CheckpointDigest(cp)
+			if err != nil || size > MaxCheckpointBytes {
 				return Projection{}, invalid("CHECKPOINT_SIZE", "", "")
 			}
-			p.Checkpoints = append(p.Checkpoints, cp)
-			previousHash = cp.Digest
 		}
+		checkpointBytes += size
+		if checkpointBytes > MaxCheckpointTotalBytes {
+			return Projection{}, invalid("CHECKPOINT_SIZE", "", "")
+		}
+		p.Checkpoints = append(p.Checkpoints, cp)
+		previousHash = cp.Digest
+
 		previous = &valuation
 	}
 	if m.err != nil {

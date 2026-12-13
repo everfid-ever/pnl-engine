@@ -24,6 +24,11 @@ func assertAppendEqualsReference(t *testing.T, e *Engine, base Input, addedEvent
 		t.Fatal(err)
 	}
 	seed := roundTripCheckpoint(t, old.Checkpoints[len(old.Checkpoints)-1])
+	seed.Source = &CheckpointSource{Version: 1, BaseVersion: 1, Format: AppendCoverageFormat}
+	seed.Digest, _, err = CheckpointDigest(seed)
+	if err != nil {
+		t.Fatal(err)
+	}
 	events := []Event{}
 	prices := []Price{}
 	effective, book, err := e.effective(base)
@@ -149,8 +154,13 @@ func TestAppendProjectionExactFractionAndRejection(t *testing.T) {
 		t.Fatal(err)
 	}
 	seed := old.Checkpoints[len(old.Checkpoints)-1]
+	seed.Source = &CheckpointSource{Version: 1, BaseVersion: 1, Format: AppendCoverageFormat}
+	seed.Digest, _, err = CheckpointDigest(seed)
+	if err != nil {
+		t.Fatal(err)
+	}
 	in := AppendInput{Checkpoint: seed, Events: []Event{event}, Prices: prices, Now: stamp("2026-12-10T12:00:00Z"), MaxRows: 100, Version: 2, InputDigest: strings.Repeat("a", 64), EventRecords: 2, PriceRecords: len(base.Prices) + 1}
-	for name, mutate := range map[string]func(*AppendInput){"stale_counts": func(v *AppendInput) { v.EventRecords = 0 }, "bad_root": func(v *AppendInput) { v.InputDigest = "bad" }, "before_boundary": func(v *AppendInput) {
+	for name, mutate := range map[string]func(*AppendInput){"missing_source": func(v *AppendInput) { v.Checkpoint.Source = nil }, "stale_counts": func(v *AppendInput) { v.EventRecords = 0 }, "bad_root": func(v *AppendInput) { v.InputDigest = "bad" }, "before_boundary": func(v *AppendInput) {
 		v.Events = append([]Event{}, v.Events...)
 		v.Events[0].OccurredAt = seed.AsOf.Add(-time.Second)
 	}, "checksum": func(v *AppendInput) { v.Checkpoint.Digest = "bad" }, "no_funding": func(v *AppendInput) {

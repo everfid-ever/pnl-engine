@@ -1,6 +1,6 @@
 # pnl-engine 全局实现与接口生成约定
 
-版本：architecture-v2 · 日期：2026-12-12 · 适用：整个仓库
+版本：architecture-v2 · 日期：2026-12-13 · 适用：整个仓库
 
 ## 1. 唯一工程基线
 
@@ -11,7 +11,15 @@ IDL / Thrift → 生成 DTO 与 Router → Controller → Application Service
                                              → Domain（按业务需要）→ Mapper / Client
 ```
 
-业务口径以 [Zeng对齐](zeng-alignment.md)、[需求](requirements.md) 和 [API](api.md) 为准。用户已授权HTTP v0.4采用业务/用例路径及query/body账户范围；M1金融v0.3/zeng-pnl-v1、canonical-v1与001迁移校验和保持；002新增账户发布规则指纹，v2规则使用schema2。前端独立；D05完整回放/SQL/API/CSV已完成本地后端验收；M2增量已验，M3–M4和最终系统验收仍待完成。
+业务口径以[Zeng对齐](zeng-alignment.md)、[需求](requirements.md)和[API](api.md)为准。金融v0.3、canonical-v1及001–004迁移校验和保持；HTTP采用业务/用例路径，现行契约v0.6去掉config.stage并统一规则/诊断元数据。默认规则为`zeng-pnl-v3`（BTC/ETH各一个USDT币对，权重1），单币与多币共用FIXED_WEIGHT_V1计算；独立多币fixture仍使用其既有`zeng-pnl-v2`规则与指纹。版本代表完整规则身份，不代表里程碑。前端独立，M3–M4及最终系统验收待完成。
+
+### 里程碑与版本边界
+
+M0–M4用于安排交付与验收，不是并行维护的产品模式。用户确认当前只有开发测试数据、没有外部客户端；已按[统一收敛计划](implementation-plan.md)使用现行计算、默认规则、接口与状态格式。单计价币通过唯一symbol权重1和USDT恒定换算进入通用路径，不以M1/M2选择金融实现。
+
+M1金融算例、输入身份和独立数值预期继续回归；旧响应字段集合与旧派生格式不构成永久兼容义务。协议差异须显式列出、通过IDL及完整契约审查，不能为保留旧JSON而留下第二套业务路径，也不能借契约更新改变金融预期。规则/数据格式的实际版本仍保留其身份与校验职责。
+
+正常运行只接受当前规则与state/checkpoint schema2、publication format3。旧格式只能读取权威输入用于显式重建；拒绝后不得由重复请求静默修复。完整参考、显式重建和安全完整回退继续保留。测试数据可重建不等于授权自动删除现有开发数据库或卷。
 
 ## 2. Controller：仅适配 HTTP
 
@@ -30,7 +38,7 @@ httpx.PostProcess(ctx, c, &req, resp, err)
 
 - Controller 从 Provider 取得已注入 Service；不创建 Service/数据库/HTTP 客户端，不查询数据、实现金融规则或组装业务 DTO。
 - 认证公共入口、request_id、日志、健康特例与 net/http 生命周期在 `biz/adaptor/httpcompat`。此处实际调用 Hertz 引擎和生成的 Router，没有保留第二套业务 handler。
-- 常规接口统一使用 `pkg/httpx.PostProcess`。固定响应协议必须保持原 HTTP 状态、错误信封、字段名、字符串金额、null 和空数组；专用兼容适配放 `pkg/httpx`，不得分散到 Controller。
+- 常规接口统一使用 `pkg/httpx.PostProcess`。固定响应协议遵守现行API契约的 HTTP 状态、错误信封、字段名、字符串金额、null 和空数组；专用兼容适配放 `pkg/httpx`，不得分散到 Controller。
 - Controller与就绪检查统一使用 `provider.Get().<Feature>Service`。HTTP入口在启动时初始化进程Provider；请求上下文只传取消、超时等请求信息，不承载Provider。Service/Domain禁止反查。
 - 真正流式接口只在 Controller 保留响应头、writer/hijack 等 HTTP 细节，业务编排仍进入 Service；当前 stream 仅返回原 M3 未启用声明。
 
@@ -103,7 +111,7 @@ idl/
 
 - `<业务>.thrift` 定义该业务 Req/Resp 和输出模型；`<业务>_svc.thrift` 定义方法、HTTP 路径与动词；`api.thrift` 只聚合服务，不堆业务模型。
 - 业务模型使用各自 namespace（account/config/ingest/analysis），生成到 `biz/application/dto/<业务>/`；跨业务共享定义进入 base，不复制 DTO。Controller 仍统一在 `controller/pnl_api`，Service 直接接收/返回业务包生成 Req/Resp。
-- 金额、收益率、sequence/data_version 继续为字符串；可空金融值用 `optional string`，不以 double 承载财务值。列表与可选字段的 JSON 行为以 v0.3 为准；`--unset_omitempty=true` 保留 null/空数组，确需省略的字段显式 `go.tag`。
+- 金额、收益率、sequence/data_version 继续为字符串；可空金融值用 `optional string`，不以 double 承载财务值。列表与可选字段的 JSON 行为以现行完整契约为准；`--unset_omitempty=true` 保留 null/空数组，确需省略的字段显式 `go.tag`。
 - Thrift 无 uint32；修订/分页等原 uint32 字段以 i64 承载完整范围，Service/Domain 继续执行原无符号范围限制，禁止通过 IDL 改变 API 边界。
 - 事件 payload 在 ingest 中定义为按 type 选择的可选字段结构。Service 校验 OPENING/TRANSFER/TRADE/VOID 的字段集合，生成模型本身不替代严格输入规则；历史输出只填对应 type 的字段。
 
@@ -136,8 +144,8 @@ HTTP 的 `BindAndValidate` 对生成请求做绑定，在 HTTP 边界用反射�
 ## 7. 错误、测试与全局维护
 
 - Service/Domain及HTTP适配直接使用共享pkg/errorx.Error（纯金融内核的pnl.Error由领域分类）。禁止再定义同字段requestError/apiError及Classification转接接口；固定状态码与错误信封集中在httpx，禁止按中文错误文本分类。
-- 保留全部现有金融、故障和事务断言，不为重构修改金样例或删除测试。开发不要求机械增加单测，但原有检查必须通过。
-- M1逐接口请求、setup和完整预期响应在 `testdata/contract/m1`；内存及MySQL HTTP复用tests/testutil执行器。接口行为修改时逐项核对预期来源，禁止用实际输出自动覆盖金样例；完整JSON比对只规范化已校验的request_id。报告见[M1接口验收](m1-api-acceptance.md)。
+- 保留全部现有金融、故障和事务断言，不重采金融金样例或删除测试；统一现行协议时，结构差异须逐项审查后更新完整契约，不能把数值差异归为接口变化。开发不要求机械增加单测，但原有检查必须通过。
+- M1逐接口请求、setup和完整预期响应在 `testdata/contract/m1`；内存及MySQL HTTP复用tests/testutil执行器。接口行为修改时逐项核对预期来源，禁止用实际输出自动覆盖金样例；完整JSON比对只规范化已校验的request_id；config的内存/SQL完整预期分别记录，唯一能力差异为incremental。报告见[M1接口验收](m1-api-acceptance.md)。
 - 仓库级分层与构造约束集中在 `tests/architecture_test.go`，使用tests测试包，随 `go test ./...` 执行；不单独设置根目录architecture目录。
 - Mapper 私有事务测试留原包；跨 HTTP/CSV/MySQL 测试位于 `tests/integration`，避免 Controller→Provider→Mapper 与内部测试构成导入环。测试造故障通过真实 SQL/测试连接完成，不在生产 Mapper 增加故障开关。
 - 修改后执行 gofmt、Go 单测/竞态、vet/build、生成一致性、真实 MySQL 集成、既有性能预算及全新 Compose；记录实际执行范围。集成未提供 DSN 时明确失败，只清理本次创建的库/卷。
@@ -153,7 +161,7 @@ HTTP 的 `BindAndValidate` 对生成请求做绑定，在 HTTP 边界用反射�
 - 买入费用不资本化到交易Bv，总费用在closing独立扣除；转出进入统计卖出；单资产不扣内部成交流J。旧T/J算法不再作为业务基线。
 - 账户日收益率从汇总金额计算；累计率链接每天的率；ROI按总PNL/总买入估值；零/未知分母按需求分别返回0/null。
 - 周期期初、OPENING申报成本、充提市值与交易申报值明确区分，不强制账户PNL等于交易PNL。
-- M2按[D05](d05-multi-quote-allocation.md)固定整数权重全量分配期初/充提，先分配后过滤、先分桶计算再加总；不得复制全额期初或跨桶重新配对。多币种按规则启用，部署必须先完成004迁移及全部账户的显式规则重建；后续检查点等变更按[实施计划](implementation-plan.md)显式迁移，M1冻结口径不变。
+- M2按[D05](d05-multi-quote-allocation.md)固定整数权重全量分配期初/充提，先分配后过滤、先分桶计算再加总；不得复制全额期初或跨桶重新配对。单/多币统一按当前固定权重规则运行，旧部署必须先完成004迁移及全部账户的显式规则重建；后续检查点等变更按[实施计划](implementation-plan.md)显式迁移，单币既有金融口径不变。
 - 全部财务使用Decimal80位、HalfEven；输入普通小数、范围/精度明确。内部状态不从显示舍入值恢复；允许必要的受控舍入，拒绝非法运算/溢出/除零。
 - 事件采用半开区间，估值价格可等于目标时刻。不得沿用v0.2“所有价格必须严格早于at”的旧断言。
 - 缺价保持已知数量，依赖值null，不用0冒充未知；默认估值年龄是工程策略，不冒称原文唯一规定。
@@ -171,8 +179,8 @@ HTTP 的 `BindAndValidate` 对生成请求做绑定，在 HTTP 边界用反射�
 - 复用pnl.New、PortfolioDomain、既有仓储端口和Provider/Wire，不另建平行计算器、恢复框架或镜像HTTP DTO。金融公式以requirements为唯一权威，配置/摘要字节以[rules.md](rules.md)为准。
 - 001–004迁移不可改写；普通请求不执行DDL、不自动回填规则身份。Mapper在事务外检查迁移，再开始RR并锁账户；输入、结果、检查点和账户发布同事务提交。
 - Mapper拥有SQL/锁/结构比较/摘要，不调用金融计算器；CheckpointDigest作为纯JSON完整性摘要是既有明确例外。精确状态保存Decimal.String，不从显示值恢复。
-- 新旧state/checkpoint/publication版本独立校验；同版本改规则拒绝，规则变化显式重建且保留权威输入/data_version。重复不修复、不切换格式，失败/取消不得部分提交。
+- state/checkpoint/publication版本独立校验，正常读写只接受2/2/3，旧格式拒绝并要求显式重建；同版本改规则拒绝，规则变化显式重建且保留权威输入/data_version。重复不修复、不切换格式，失败/取消不得部分提交。
 - 追加与历史尾部必须给出真实范围读取、读算写计数及完整参考差分；计数不冒充ROWS_EXAMINED。边界、完整回退和稀疏比较规则见[技术方案](technical-design.md)，不得为优化删减损坏检测。
 - 查询保留全历史内容校验；来源链重建/逐点恢复及完整金融差分属于显式verify-recovery。verified须结合full_replay/recovered_from/rejected判断，不能单独解释成可信检查点通过。
-- incremental由规则及IAppendRepository支持声明，配置Service填写已有生成字段；不增加开关、路由或Provider容器，不代表所有账户就绪或每请求无全扫描。
+- incremental由IAppendRepository实际支持声明，单币与多币无差别，配置Service填写已有生成字段；不增加开关、路由或Provider容器，不代表所有账户就绪或每请求无全扫描。
 - M2本地后端结论见[统一验收](m2-acceptance.md)。独立前端/M3/M4仍按[实施计划](implementation-plan.md)交付，不把局部检查当最终项目签收。

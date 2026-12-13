@@ -186,7 +186,7 @@ func loadAppendSnapshot(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot
 	p.KnownEvents, p.KnownPrices = known.Events, known.Prices
 	stats.EventIdentityRows = len(known.Events)
 	stats.PriceIdentityRows = len(known.Prices)
-	if (m.format != 2 && m.format != 3) || len(m.inputRoot) != 32 || !m.accepted.Valid {
+	if m.format != 3 || len(m.inputRoot) != 32 || !m.accepted.Valid {
 		p.FallbackReason = "PUBLICATION_NOT_INITIALIZED"
 		return p, nil
 	}
@@ -251,7 +251,7 @@ func loadAppendHead(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, m 
 	if err != nil || n > pnl.MaxCheckpointBytes || want != cp.Digest || !bytes.Equal(hash, checkpointHash(snap.Account.ID, version, want)) || !bytes.Equal(hash, m.checkpointHead) {
 		return nil, "CHECKPOINT_CHECKSUM", nil
 	}
-	if schema != pnl.AppendCheckpointSchema || cp.SchemaVersion != schema || cp.Source == nil || cp.Source.Version != version || cp.Source.BaseVersion == 0 || cp.Source.BaseVersion > version || cp.Source.Format != pnl.AppendCoverageFormat || version != snap.Account.DataVersion || rules != snap.Account.RulesVersion || digest != snap.Account.RulesDigest || cp.RulesVersion != rules || cp.RulesDigest != digest || cp.InputDigest != hex.EncodeToString(m.inputRoot) || cp.EventRecords != m.events || cp.PriceRecords != m.prices || !cp.AsOf.Equal(m.through.Time) || !cp.From.Equal(m.from.Time) {
+	if schema != pnl.CheckpointSchema || cp.SchemaVersion != schema || cp.Source == nil || cp.Source.Version != version || cp.Source.BaseVersion == 0 || cp.Source.BaseVersion > version || cp.Source.Format != pnl.AppendCoverageFormat || version != snap.Account.DataVersion || rules != snap.Account.RulesVersion || digest != snap.Account.RulesDigest || cp.RulesVersion != rules || cp.RulesDigest != digest || cp.InputDigest != hex.EncodeToString(m.inputRoot) || cp.EventRecords != m.events || cp.PriceRecords != m.prices || !cp.AsOf.Equal(m.through.Time) || !cp.From.Equal(m.from.Time) {
 		return nil, "CHECKPOINT_IDENTITY", nil
 	}
 	if cp.PreviousDigest == "" {

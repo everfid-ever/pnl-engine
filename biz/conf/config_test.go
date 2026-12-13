@@ -14,7 +14,7 @@ func TestConfigurationAndNoCredentialDisclosure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Address != "127.0.0.1:8080" || c.Rules.Version != "zeng-pnl-v1" {
+	if c.Address != "127.0.0.1:8080" || c.Rules.Version != "zeng-pnl-v3" {
 		t.Fatal("unexpected default config")
 	}
 	for _, test := range []struct{ key, value string }{{"PNL_ADDR", "bad-address"}, {"PNL_MYSQL_DSN", ""}, {"PNL_OPERATOR_TOKEN", "short"}, {"PNL_REQUEST_TIMEOUT", "0s"}, {"PNL_SHUTDOWN_TIMEOUT", "6m"}, {"PNL_RULES_FILE", "does-not-exist"}} {

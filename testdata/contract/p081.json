@@ -46,7 +46,6 @@
       "price_max_age_seconds": 300,
       "rate_method": "ZENG_DAILY_LINKED",
       "rules_version": "zeng-pnl-v2",
-      "stage": "MULTI_QUOTE",
       "symbols": [
         {
           "base": "BTC",

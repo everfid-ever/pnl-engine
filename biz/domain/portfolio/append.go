@@ -73,7 +73,7 @@ func sourceDigest(previous string, version uint64, events []EventRecord, prices 
 // BindProjection changes only publication metadata, never financial state.
 func BindProjection(p pnl.Projection, version uint64, events []EventRecord, prices []PriceRecord) (pnl.Projection, error) {
 	if p.SchemaVersion != 2 {
-		return p, nil
+		return pnl.Projection{}, problem("UNAVAILABLE", "UNSUPPORTED_STATE_SCHEMA", "", "")
 	}
 	p.InputRoot = sourceDigest("", version, events, prices)
 	p.Checkpoints = append([]pnl.Checkpoint(nil), p.Checkpoints...)
@@ -83,7 +83,9 @@ func BindProjection(p pnl.Projection, version uint64, events []EventRecord, pric
 		if err != nil || digest != cp.Digest {
 			return pnl.Projection{}, problem("UNAVAILABLE", "CHECKPOINT_CHECKSUM", "", "")
 		}
-		cp.SchemaVersion = pnl.AppendCheckpointSchema
+		if cp.SchemaVersion != pnl.CheckpointSchema || cp.ProjectionSchema != 2 {
+			return pnl.Projection{}, problem("UNAVAILABLE", "UNSUPPORTED_CHECKPOINT_SCHEMA", "", "")
+		}
 		cp.Source = &pnl.CheckpointSource{Version: version, BaseVersion: version, Format: pnl.AppendCoverageFormat}
 		cp.InputDigest = p.InputRoot
 		cp.PreviousDigest = previous

@@ -1,5 +1,5 @@
 {
-  "rules_version": "zeng-pnl-v1",
+  "rules_version": "zeng-pnl-v3",
   "asset_metric_basis": "ZENG_ASSET_CHANGE",
   "trade_metric_basis": "ZENG_PERIOD_AGGREGATE",
   "positions": {

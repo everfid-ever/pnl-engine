@@ -10,5 +10,5 @@ func (s *PortfolioDomain) Configuration() (pnl.Rules, Limits) {
 // a promise that every request avoids full integrity scans / safe replay.
 func (s *PortfolioDomain) SupportsIncremental() bool {
 	_, supported := s.storage.(IAppendRepository)
-	return s.rules.TradeAllocation != nil && supported
+	return supported
 }

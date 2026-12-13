@@ -31,10 +31,10 @@ func utcDay(t time.Time) time.Time {
 }
 func (s *PortfolioDomain) meta(snap Snapshot) ReadMeta {
 	m := ReadMeta{AccountID: snap.Account.ID, DataVersion: snap.Account.DataVersion, RulesVersion: s.rulesVersion}
-	if s.rules.TradeAllocation != nil {
-		m.RulesDigest = snap.Account.RulesDigest
-		m.AllocationPolicy = s.rules.TradeAllocation.Policy
-	}
+
+	m.RulesDigest = snap.Account.RulesDigest
+	m.AllocationPolicy = s.rules.TradeAllocation.Policy
+
 	return m
 }
 
@@ -193,7 +193,7 @@ func (s *PortfolioDomain) Trades(ctx context.Context, id string, q TradeQuery) (
 		scope = "symbol"
 	}
 	source := r.Report.Trades
-	if q.Asset != "" && s.rules.TradeAllocation != nil {
+	if q.Asset != "" && true {
 		source = r.Report.AssetTrades
 	}
 	for _, row := range source {

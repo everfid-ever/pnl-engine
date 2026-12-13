@@ -16,7 +16,7 @@ func validDigest(s string) bool {
 	return err == nil
 }
 func stateSchema(version uint32, m *manifest) bool {
-	if version != 1 && version != 2 {
+	if version != 2 {
 		return false
 	}
 	if m.schema == 0 {
@@ -47,18 +47,12 @@ func validAssetState(s pnl.AssetState, digest string, m *manifest) bool {
 	if !stateSchema(s.SchemaVersion, m) {
 		return false
 	}
-	if s.SchemaVersion == 1 {
-		return s.RulesDigest == ""
-	}
 	return validDigest(digest) && s.RulesDigest == digest && s.Issues != nil &&
 		exactStateNumbers(s.Quantity, s.InAmount, s.OutAmount, s.InValue, s.OutValue) && optionalStateNumbers(s.Value, s.MarkPrice)
 }
 func validTradeState(s pnl.TradeState, digest string, m *manifest) bool {
 	if !stateSchema(s.SchemaVersion, m) {
 		return false
-	}
-	if s.SchemaVersion == 1 {
-		return s.RulesDigest == "" && s.AllocationPolicy == "" && s.AllocatedFlows == nil
 	}
 	if !validDigest(digest) || s.RulesDigest != digest || s.AllocationPolicy != pnl.FixedWeightV1 || s.AllocatedFlows == nil || s.Fees == nil || s.BaseValueIssues == nil {
 		return false

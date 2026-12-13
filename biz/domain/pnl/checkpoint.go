@@ -12,13 +12,13 @@ import (
 )
 
 const (
-	CheckpointSchema        = 1
+	CheckpointSchema        = 2
 	MaxCheckpointBytes      = 1 << 20
 	MaxCheckpointTotalBytes = 16 << 20
 )
 
 // Checkpoint is a derived, exact continuation state, never an API DTO.
-// Schema1 binds a full input set; schema2 binds an auditable publication epoch.
+// The current schema binds exact financial state to a publication epoch.
 type Checkpoint struct {
 	Source           *CheckpointSource `json:"source,omitempty"`
 	SchemaVersion    uint32            `json:"checkpoint_schema"`
@@ -134,6 +134,8 @@ func checkpointPrices(book priceBook, assets []string, at time.Time) []Checkpoin
 }
 func (e *Engine) makeCheckpoint(p Projection, at time.Time, events []Event, eventRecords, priceRecords int, book priceBook, coverage, previous string, links *checkpointLinks) (Checkpoint, int, error) {
 	n, cursor := checkpointCursor(events, at)
+	// A pure reference replay has no account publication. BindProjection adds
+	// its source envelope without changing the schema or financial state.
 	cp := Checkpoint{SchemaVersion: CheckpointSchema, ProjectionSchema: 2, RulesVersion: e.rules.Version, RulesDigest: p.RulesDigest,
 		From: *p.From, AsOf: at, InputDigest: coverage, EventRecords: eventRecords, PriceRecords: priceRecords, EffectiveEvents: n, Cursor: cursor,
 		Assets: []CheckpointAsset{}, Trades: []CheckpointTrade{}, Prices: checkpointPrices(book, e.assets, at), PreviousDigest: previous, Links: links.exact()}

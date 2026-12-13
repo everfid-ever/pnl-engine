@@ -41,7 +41,7 @@ func (s *PortfolioDomain) RebuildProjection(ctx context.Context, id string) (Wri
 		}
 		events, prices := rawInput(snap, nil, nil)
 		calculationAt := acceptedTime(now, snap)
-		if s.rules.TradeAllocation != nil && snap.Projection.Through.After(calculationAt) {
+		if snap.Projection.Through.After(calculationAt) {
 			calculationAt = snap.Projection.Through
 		}
 		projection, err := s.engine.Project(events, prices, calculationAt, s.limits.ProjectionRowsPerAccount)
@@ -56,10 +56,10 @@ func (s *PortfolioDomain) RebuildProjection(ctx context.Context, id string) (Wri
 	if err != nil {
 		return WriteResult{}, classify(err)
 	}
-	if s.rules.TradeAllocation != nil {
-		result.RulesDigest = s.rulesDigest
-		result.AllocationPolicy = s.rules.TradeAllocation.Policy
-	}
+
+	result.RulesDigest = s.rulesDigest
+	result.AllocationPolicy = s.rules.TradeAllocation.Policy
+
 	return result, classify(err)
 }
 

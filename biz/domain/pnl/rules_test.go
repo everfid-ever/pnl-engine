@@ -75,17 +75,17 @@ func TestAllocationRulesValidation(t *testing.T) {
 		t.Fatal("maximum valid weight rejected", err)
 	}
 	legacy := DefaultRules()
-	legacy.Version = "zeng-pnl-v2"
+	legacy.TradeAllocation = nil
 	if ValidateRules(legacy) == nil {
-		t.Fatal("reserved v2 version lacks its policy")
+		t.Fatal("rules without allocation accepted")
 	}
 	if _, err := New(DefaultRules()); err != nil {
 		t.Fatal(err)
 	}
 	legacy = DefaultRules()
-	legacy.Version = "custom-legacy-version"
+	legacy.Version = "custom-rule-version"
 	if _, err := New(legacy); err != nil {
-		t.Fatal("legacy custom version compatibility", err)
+		t.Fatal("custom current rule version rejected", err)
 	}
 }
 func TestRulesDigestAndIdentity(t *testing.T) {
