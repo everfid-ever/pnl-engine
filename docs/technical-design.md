@@ -37,13 +37,13 @@ biz/
     controller/                    # 健康检查与通知流自定义 handler
     middleware/                   # 认证、request_id、日志、超时与恢复
     router/pnl_api/                # Hertz 生成 Router 与 middleware scaffold
-    csvimport/                    # 有界 CSV → HTTP
   application/
     dto/{base,account,config,ingest,analysis,pnl_api}/ # 真实 Thrift 生成代码
     service/                      # 单一 package service：account/analysis/config/ingest/maintenance/offline
   domain/
     portfolio/                    # IPortfolioDomain / DomainSet / 输入修订与发布
     pnl/                          # 跨离线与 HTTP 复用的纯金融内核
+  infra/csvimport/                # 有界 CSV → HTTP
   infra/mapper/mysql/             # SQL、连接、锁与事务
     internal/ledger/              # 事件与价格修订读写
     internal/rowcodec/            # 持久化行与事件载荷编码
@@ -208,7 +208,7 @@ PNL_RULES_FILE=./target-rules.json go run .
 
 维护命令默认2分钟超时，支持--timeout；migrate输出schema_version=4。默认使用etc/rules.json的zeng-pnl-v3固定权重规则；更换资产集合必须新规则版本和显式重建。重建只更新派生状态/规则及发布头，不改变输入和data_version。完整启动和导入命令见[README](../README.md)。
 
-CSV在adaptor/csvimport有界读取、保留物理行号，再经同一REST/Service/Domain导入；CLI不直写SQL或复制金融算法。事件500/价格1000/正文2MiB，同身份下一修订另起批；单文件32MiB。格式/服务端失败停止，已提交批次保留，按原身份重试；不承诺整文件原子性。
+CSV在infra/csvimport有界读取、保留物理行号，再经同一REST/Service/Domain导入；CLI不直写SQL或复制金融算法。事件500/价格1000/正文2MiB，同身份下一修订另起批；单文件32MiB。格式/服务端失败停止，已提交批次保留，按原身份重试；不承诺整文件原子性。
 
 前端由独立仓库实现，不提供web包、静态资源或SPA fallback；capabilities.web=false。开发代理/部署网关转发业务路径，当前没有跨源CORS。Compose使用数据库卷、健康依赖、一次性迁移和非root Go服务，凭据以0600生成且不覆盖已有.env，不进入镜像。
 

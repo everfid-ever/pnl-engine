@@ -10,7 +10,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/everfid-ever/pnl-engine/biz/adaptor/csvimport"
+	"github.com/everfid-ever/pnl-engine/biz/infra/csvimport"
 )
 
 // runImport 把 CSV 流式提交到运行中的 HTTP 服务。

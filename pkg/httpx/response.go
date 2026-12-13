@@ -78,8 +78,8 @@ func PostProcess(ctx context.Context, c *app.RequestContext, req, resp any, err 
 	if err != nil {
 		var code, reason string
 		status, value, code, reason = ErrorResponse(err, id)
-		c.Set("error_code", code)
-		c.Set("error_reason", reason)
+		c.Set(ContextErrorCode, code)
+		c.Set(ContextErrorReason, reason)
 	} else if r, ok := resp.(Response); ok {
 		if r.GetHTTPStatus() != 0 {
 			status = int(r.GetHTTPStatus())
@@ -87,8 +87,8 @@ func PostProcess(ctx context.Context, c *app.RequestContext, req, resp any, err 
 		m := r.GetMeta()
 		if m != nil {
 			m.RequestID = id
-			c.Set("data_version", m.DataVersion)
-			c.Set("rules_version", m.RulesVersion)
+			c.Set(ContextDataVersion, m.DataVersion)
+			c.Set(ContextRulesVersion, m.RulesVersion)
 		}
 	}
 	status, b := Marshal(status, value, id)

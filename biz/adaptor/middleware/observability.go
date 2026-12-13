@@ -57,7 +57,7 @@ func AccessLog(logger *slog.Logger) app.HandlerFunc {
 		c.Next(ctx)
 
 		account := ""
-		if v, ok := c.Get("account_id"); ok {
+		if v, ok := c.Get(httpx.ContextAccountID); ok {
 			if s, ok := v.(string); ok && accountPattern.MatchString(s) {
 				account = s
 			}
@@ -70,10 +70,10 @@ func AccessLog(logger *slog.Logger) app.HandlerFunc {
 			"request_id", string(c.Response.Header.Peek("X-Request-ID")),
 			"route", string(c.Request.Method())+" "+route,
 			"account_id", account,
-			"data_version", contextString(c, "data_version"),
-			"rules_version", contextString(c, "rules_version"),
-			"error_code", contextString(c, "error_code"),
-			"error_reason", contextString(c, "error_reason"),
+			"data_version", contextString(c, httpx.ContextDataVersion),
+			"rules_version", contextString(c, httpx.ContextRulesVersion),
+			"error_code", contextString(c, httpx.ContextErrorCode),
+			"error_reason", contextString(c, httpx.ContextErrorReason),
 			"status", c.Response.StatusCode(),
 			"duration_ms", time.Since(started).Milliseconds(),
 		)

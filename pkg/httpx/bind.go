@@ -72,7 +72,7 @@ func BindAndValidate(c *app.RequestContext, message any) error {
 		return errorx.New("INTERNAL_ERROR", "", "", "")
 	}
 	if account := value.FieldByName("AccountID"); account.IsValid() && account.Kind() == reflect.String {
-		c.Set("account_id", account.String())
+		c.Set(ContextAccountID, account.String())
 	}
 	query.SetString(string(c.Request.URI().QueryString()))
 	raw.SetBytes(body)
