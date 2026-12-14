@@ -15,7 +15,6 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/biz/conf"
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
-
 	"github.com/everfid-ever/pnl-engine/provider"
 )
 

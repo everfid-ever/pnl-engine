@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/everfid-ever/pnl-engine/biz/application/dto/base"
-
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 )

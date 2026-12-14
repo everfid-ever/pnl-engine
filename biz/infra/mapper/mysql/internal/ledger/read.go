@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
-
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 	"github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql/internal/rowcodec"
+	"github.com/everfid-ever/pnl-engine/types/enum"
 )
 
 // LoadAll 读取全部事件和价格修订，并校验原始输入摘要。
@@ -107,7 +107,7 @@ func queryEvents(ctx context.Context, tx *sql.Tx, snap *portfolio.Snapshot, quer
 			return rowcodec.Corrupt("event metadata")
 		}
 		copy(r.ContentHash[:], hash)
-		if r.Event.Type == pnl.Void {
+		if r.Event.Type == enum.Void {
 			if at.Valid || seq.Valid {
 				rows.Close()
 				return rowcodec.Corrupt("VOID columns")

@@ -10,6 +10,8 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
+	"github.com/everfid-ever/pnl-engine/types/enum"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 // IAppendRepository 负责账户锁与范围读取，两个计算回调都只做内存运算。
@@ -76,7 +78,7 @@ func sourceDigest(previous string, version uint64, events []EventRecord, prices 
 // BindProjection 只绑定发布来源元数据，不修改金融状态。
 func BindProjection(p pnl.Projection, version uint64, events []EventRecord, prices []PriceRecord) (pnl.Projection, error) {
 	if p.SchemaVersion != 2 {
-		return pnl.Projection{}, errorx.New(errorx.CodeUnsupportedData, ReasonUnsupportedStateSchema, "", "")
+		return pnl.Projection{}, errorx.New(errno.CodeUnsupportedData, errno.ReasonUnsupportedStateSchema, "", "")
 	}
 	p.InputRoot = sourceDigest("", version, events, prices)
 	p.Checkpoints = append([]pnl.Checkpoint(nil), p.Checkpoints...)
@@ -84,10 +86,10 @@ func BindProjection(p pnl.Projection, version uint64, events []EventRecord, pric
 	for i, cp := range p.Checkpoints {
 		digest, _, err := pnl.CheckpointDigest(cp)
 		if err != nil || digest != cp.Digest {
-			return pnl.Projection{}, errorx.New(errorx.CodeIntegrity, ReasonCheckpointChecksum, "", "")
+			return pnl.Projection{}, errorx.New(errno.CodeIntegrity, errno.ReasonCheckpointChecksum, "", "")
 		}
 		if cp.SchemaVersion != pnl.CheckpointSchema || cp.ProjectionSchema != 2 {
-			return pnl.Projection{}, errorx.New(errorx.CodeUnsupportedData, ReasonUnsupportedCheckpointSchema, "", "")
+			return pnl.Projection{}, errorx.New(errno.CodeUnsupportedData, errno.ReasonUnsupportedCheckpointSchema, "", "")
 		}
 		cp.Source = &pnl.CheckpointSource{Version: version, BaseVersion: version, Format: pnl.AppendCoverageFormat}
 		cp.InputDigest = p.InputRoot
@@ -145,7 +147,7 @@ func (s *PortfolioDomain) incrementalChange(ctx context.Context, snap AppendSnap
 	if !snap.Recompute {
 		for _, e := range ev {
 			v := e.Event
-			if v.Revision != 1 || v.Type == pnl.Void || v.Type == pnl.Opening || v.OccurredAt.Before(cp.AsOf) || (snap.LastEvent != nil && (v.OccurredAt.Before(snap.LastEvent.At) || (v.OccurredAt.Equal(snap.LastEvent.At) && v.Sequence <= snap.LastEvent.Sequence))) {
+			if v.Revision != 1 || v.Type == enum.Void || v.Type == enum.Opening || v.OccurredAt.Before(cp.AsOf) || (snap.LastEvent != nil && (v.OccurredAt.Before(snap.LastEvent.At) || (v.OccurredAt.Equal(snap.LastEvent.At) && v.Sequence <= snap.LastEvent.Sequence))) {
 				c.FallbackReason = "EVENT_NOT_APPEND"
 				c.TailPlan = historicalPlan(snap, ev, pr)
 				return c, nil
@@ -173,13 +175,13 @@ func (s *PortfolioDomain) incrementalChange(ctx context.Context, snap AppendSnap
 	}
 	// 追加前同时检查记录上限和版本上限，避免提交后才在持久层失败。
 	if snap.EventRecords > s.limits.EventRecordsPerAccount-len(ev) {
-		return Change{}, errorx.New(errorx.CodeLimitExceeded, ReasonEventRecords, "events", "")
+		return Change{}, errorx.New(errno.CodeLimitExceeded, errno.ReasonEventRecords, "events", "")
 	}
 	if snap.PriceRecords > s.limits.PriceRecordsPerAccount-len(pr) {
-		return Change{}, errorx.New(errorx.CodeLimitExceeded, ReasonPriceRecords, "prices", "")
+		return Change{}, errorx.New(errno.CodeLimitExceeded, errno.ReasonPriceRecords, "prices", "")
 	}
 	if c.TargetVersion == ^uint64(0) {
-		return Change{}, errorx.New(errorx.CodeLimitExceeded, ReasonDataVersion, "data_version", "")
+		return Change{}, errorx.New(errno.CodeLimitExceeded, errno.ReasonDataVersion, "data_version", "")
 	}
 	// 本批新增记录与目标版本绑定；版本只在确有新增时前进一步。
 	c.TargetVersion++
@@ -211,7 +213,7 @@ func (s *PortfolioDomain) incrementalChange(ctx context.Context, snap AppendSnap
 	// 其余错误（行数、算术等）直接失败，不能静默产出不完整结果。
 	c.Projection, err = s.engine.AppendProjection(pnl.AppendInput{Checkpoint: cp, Events: allEvents, Prices: allPrices, Now: calculationAt, MaxRows: s.limits.ProjectionRowsPerAccount, InputDigest: root, Version: c.TargetVersion, PublishedVersion: snap.Account.DataVersion, EventRecords: snap.EventRecords + len(ev), PriceRecords: snap.PriceRecords + len(pr)})
 	if err != nil {
-		if core, ok := err.(*pnl.Error); ok && core.Reason == pnl.ReasonInvalidCheckpoint {
+		if core, ok := err.(*pnl.Error); ok && core.Reason == errno.ReasonInvalidCheckpoint {
 			c.FallbackReason = "INVALID_CHECKPOINT_" + core.Field
 			return c, nil
 		}

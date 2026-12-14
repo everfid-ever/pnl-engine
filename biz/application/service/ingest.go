@@ -11,6 +11,7 @@ import (
 	api "github.com/everfid-ever/pnl-engine/biz/application/dto/pnl_api"
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
+	"github.com/everfid-ever/pnl-engine/types/enum"
 )
 
 type IIngestService interface {
@@ -113,13 +114,13 @@ func (s *IngestService) GetEvents(ctx context.Context, req *api.GetEventsReq) (*
 			IsLatest:    row.IsLatest,
 		}
 		// VOID 只表示“删除该身份”，没有发生时间、序号和业务载荷。
-		if e.Type != pnl.Void {
+		if e.Type != enum.Void {
 			at := utc(e.OccurredAt)
 			seq := strconv.FormatUint(e.Sequence, 10)
 			item.OccurredAt = &at
 			item.Sequence = &seq
 			switch e.Type {
-			case pnl.Opening:
+			case enum.Opening:
 				var holdings []*api.Holding
 				if e.Opening != nil {
 					holdings = make([]*api.Holding, len(e.Opening))
@@ -133,7 +134,7 @@ func (s *IngestService) GetEvents(ctx context.Context, req *api.GetEventsReq) (*
 					}
 				}
 				item.Payload = &api.EventPayload{Holdings: holdings}
-			case pnl.TransferIn, pnl.TransferOut:
+			case enum.TransferIn, enum.TransferOut:
 				transfer := e.Transfer
 				quantity := m.formatAmount(transfer.Quantity)
 				basisMode := string(transfer.BasisMode)
@@ -143,7 +144,7 @@ func (s *IngestService) GetEvents(ctx context.Context, req *api.GetEventsReq) (*
 					BasisMode:     &basisMode,
 					TotalCostUsdt: m.formatOptionalAmount(transfer.TotalCost),
 				}
-			case pnl.TradeEvent:
+			case enum.TradeEvent:
 				trade := e.Trade
 				quantity := m.formatAmount(trade.Quantity)
 				price := m.formatAmount(trade.Price)

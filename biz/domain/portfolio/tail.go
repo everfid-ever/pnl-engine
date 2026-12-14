@@ -5,6 +5,8 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
+	"github.com/everfid-ever/pnl-engine/types/enum"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 // TailPlan 给出安全检查点的选择边界，不按价格过期时长猜测影响范围。
@@ -37,18 +39,18 @@ func historicalPlan(snap AppendSnapshot, events []EventRecord, prices []PriceRec
 	for _, row := range events {
 		next := row.Event
 		old, exists := latest[next.ID]
-		if next.Type == pnl.Opening || (exists && old.Type == pnl.Opening) {
+		if next.Type == enum.Opening || (exists && old.Type == enum.Opening) {
 			return nil
 		}
-		if exists && old.Type != pnl.Void {
+		if exists && old.Type != enum.Void {
 			// 删除或移动首日事件可能改变分析起点。
 			// 此时使用完整路径重新确定起点，并校验全局 OPENING 约束。
-			if utcDay(old.OccurredAt).Equal(*snap.Projection.From) && (next.Type == pnl.Void || !utcDay(next.OccurredAt).Equal(*snap.Projection.From)) {
+			if utcDay(old.OccurredAt).Equal(*snap.Projection.From) && (next.Type == enum.Void || !utcDay(next.OccurredAt).Equal(*snap.Projection.From)) {
 				return nil
 			}
 			constrain(old.OccurredAt, true)
 		}
-		if next.Type != pnl.Void {
+		if next.Type != enum.Void {
 			if next.OccurredAt.Before(*snap.Projection.From) {
 				return nil
 			}
@@ -75,12 +77,12 @@ func overlayTail(snap AppendSnapshot, events []EventRecord, prices []PriceRecord
 	}
 	for _, row := range events {
 		e := row.Event
-		if e.Type == pnl.Void {
+		if e.Type == enum.Void {
 			delete(effective, e.ID)
 			continue
 		}
 		if e.OccurredAt.Before(at) {
-			return nil, nil, errorx.New(errorx.CodeIntegrity, ReasonUnsafeTailEvent, "", e.ID)
+			return nil, nil, errorx.New(errno.CodeIntegrity, errno.ReasonUnsafeTailEvent, "", e.ID)
 		}
 		effective[e.ID] = e
 	}
@@ -92,7 +94,7 @@ func overlayTail(snap AppendSnapshot, events []EventRecord, prices []PriceRecord
 	for _, row := range prices {
 		p := row.Price
 		if !p.ObservedAt.After(at) {
-			return nil, nil, errorx.New(errorx.CodeIntegrity, ReasonUnsafeTailPrice, "", "")
+			return nil, nil, errorx.New(errno.CodeIntegrity, errno.ReasonUnsafeTailPrice, "", "")
 		}
 		observations[priceIdentity{p.Asset, p.ObservedAt}] = p
 	}

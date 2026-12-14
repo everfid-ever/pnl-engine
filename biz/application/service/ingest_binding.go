@@ -8,8 +8,9 @@ import (
 	"strings"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
-
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
+	"github.com/everfid-ever/pnl-engine/types/enum"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 var ordinary = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?$`)
@@ -17,7 +18,7 @@ var digits = regexp.MustCompile(`^[0-9]+$`)
 var eventSyntax = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$`)
 
 func business(reason, field string) error {
-	return errorx.New(errorx.CodeValidationFailed, reason, field, "")
+	return errorx.New(errno.CodeValidationFailed, reason, field, "")
 }
 
 // decimalField 先用正则限制十进制文本形式，再解析为定点数；
@@ -32,7 +33,7 @@ func decimalField(m map[string]json.RawMessage, k, field string) (pnl.Decimal, e
 	}
 	d, err := pnl.ParseDecimal(s)
 	if err != nil {
-		return pnl.Decimal{}, business(pnl.ReasonPrecisionExceeded, field+"/"+k)
+		return pnl.Decimal{}, business(errno.ReasonPrecisionExceeded, field+"/"+k)
 	}
 	return d, nil
 }
@@ -155,7 +156,7 @@ func event(b []byte, field string) (pnl.Event, error) {
 	}
 	e.Type = pnl.EventType(s)
 	// 删除事件不携带发生时间/序号/载荷，防止同一删除被解释成不同业务时点。
-	if e.Type == pnl.Void {
+	if e.Type == enum.Void {
 		if len(m) != 3 {
 			return e, invalid(field)
 		}
@@ -178,7 +179,7 @@ func event(b []byte, field string) (pnl.Event, error) {
 		return e, err
 	}
 	switch e.Type {
-	case pnl.Opening:
+	case enum.Opening:
 		v, err := object(m["payload"], "holdings", "holdings", field+"/payload")
 		if err != nil {
 			return e, err
@@ -189,7 +190,7 @@ func event(b []byte, field string) (pnl.Event, error) {
 		}
 		// 期初持仓数量上限同时约束请求体大小和后续分配计算量。
 		if len(rows) > 100 {
-			return e, business(pnl.ReasonInvalidOpening, field+"/payload/holdings")
+			return e, business(errno.ReasonInvalidOpening, field+"/payload/holdings")
 		}
 		for i, b := range rows {
 			h, err := holding(b, fmt.Sprintf("%s/payload/holdings/%d", field, i))
@@ -198,20 +199,20 @@ func event(b []byte, field string) (pnl.Event, error) {
 			}
 			e.Opening = append(e.Opening, h)
 		}
-	case pnl.TransferIn, pnl.TransferOut:
+	case enum.TransferIn, enum.TransferOut:
 		h, err := holding(m["payload"], field+"/payload")
 		if err != nil {
 			return e, err
 		}
 		e.Transfer = &h
-	case pnl.TradeEvent:
+	case enum.TradeEvent:
 		t, err := trade(m["payload"], field+"/payload")
 		if err != nil {
 			return e, err
 		}
 		e.Trade = &t
 	default:
-		return e, business(pnl.ReasonInvalidEvent, field+"/type")
+		return e, business(errno.ReasonInvalidEvent, field+"/type")
 	}
 	return e, nil
 }
@@ -278,7 +279,7 @@ func batch(b []byte, name string, limit int) (string, []json.RawMessage, error) 
 		return "", nil, invalid("/" + name)
 	}
 	if len(rows) > limit {
-		return "", nil, errorx.New(errorx.CodeBatchLimitExceeded, strings.ToUpper(name), "/"+name, "")
+		return "", nil, errorx.New(errno.CodeBatchLimitExceeded, strings.ToUpper(name), "/"+name, "")
 	}
 	return id, rows, nil
 }

@@ -10,7 +10,6 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/biz/application/service"
 	"github.com/everfid-ever/pnl-engine/biz/conf"
-
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 	"github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql"

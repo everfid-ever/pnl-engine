@@ -9,12 +9,13 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
 	"github.com/everfid-ever/pnl-engine/pkg/jsonstrict"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 const BodyBytes int64 = 2 << 20
 
 func invalid(field string) error {
-	return errorx.New(errorx.CodeInvalidRequest, errorx.ReasonInvalidFormat, field, "")
+	return errorx.New(errno.CodeInvalidRequest, errno.ReasonInvalidFormat, field, "")
 }
 
 func readBody(c *app.RequestContext) ([]byte, error) {
@@ -33,11 +34,11 @@ func readBody(c *app.RequestContext) ([]byte, error) {
 		}
 	}
 	if c.Request.Header.ContentLength() > int(BodyBytes) {
-		return nil, errorx.New(errorx.CodePayloadTooLarge, ReasonBodyBytes, "body", "")
+		return nil, errorx.New(errno.CodePayloadTooLarge, errno.ReasonBodyBytes, "body", "")
 	}
 	body := c.Request.Body()
 	if int64(len(body)) > BodyBytes {
-		return nil, errorx.New(errorx.CodePayloadTooLarge, ReasonBodyBytes, "body", "")
+		return nil, errorx.New(errno.CodePayloadTooLarge, errno.ReasonBodyBytes, "body", "")
 	}
 	if err := jsonstrict.Validate(body, false); err != nil {
 		return nil, invalid("body")
@@ -66,12 +67,12 @@ func BindAndValidate(c *app.RequestContext, message any) error {
 	// 反射仅在 HTTP 适配边界使用，不进入领域或金融结果转换。
 	value := reflect.ValueOf(message)
 	if value.Kind() != reflect.Pointer || value.IsNil() || value.Elem().Kind() != reflect.Struct {
-		return errorx.New(errorx.CodeInternalError, "", "", "")
+		return errorx.New(errno.CodeInternalError, "", "", "")
 	}
 	value = value.Elem()
 	query, raw := value.FieldByName("RawQuery"), value.FieldByName("RawBody")
 	if !query.CanSet() || query.Kind() != reflect.String || !raw.CanSet() || raw.Type() != reflect.TypeOf([]byte(nil)) {
-		return errorx.New(errorx.CodeInternalError, "", "", "")
+		return errorx.New(errno.CodeInternalError, "", "", "")
 	}
 	if account := value.FieldByName("AccountID"); account.IsValid() && account.Kind() == reflect.String {
 		c.Set(ContextAccountID, account.String())

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
-
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 	"github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql/internal/rowcodec"
 )

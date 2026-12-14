@@ -4,6 +4,9 @@ import (
 	"reflect"
 	"sort"
 	"time"
+
+	"github.com/everfid-ever/pnl-engine/types/enum"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 // ResumeProjection 从可信边界接续，只返回该边界之后的结果，并校验当日余额。
@@ -15,7 +18,7 @@ func (e *Engine) ResumeProjection(events []Event, prices []Price, now time.Time,
 // validateCheckpoint 校验检查点的摘要、规则身份、日边界、输入覆盖、
 // 价格锚点、维度和内部状态；任何一项不符都不能作为接续起点。
 func (e *Engine) validateCheckpoint(cp Checkpoint, events []Event, prices []Price, ordered []Event, book priceBook, now time.Time) error {
-	bad := func(field string) error { return invalid(ReasonInvalidCheckpoint, "", field) }
+	bad := func(field string) error { return invalid(errno.ReasonInvalidCheckpoint, "", field) }
 	digest, size, err := CheckpointDigest(cp)
 	if err != nil || size > MaxCheckpointBytes || cp.Digest != digest {
 		return bad("checksum")
@@ -50,7 +53,7 @@ func (e *Engine) validateCheckpoint(cp Checkpoint, events []Event, prices []Pric
 // validateCheckpointState 只依赖检查点自身和价格上下文，验证内部自洽：
 // 边界、价格锚点、资产/币对维度、游标和收益链接。
 func (e *Engine) validateCheckpointState(cp Checkpoint, book priceBook, now time.Time) error {
-	bad := func(field string) error { return invalid(ReasonInvalidCheckpoint, "", field) }
+	bad := func(field string) error { return invalid(errno.ReasonInvalidCheckpoint, "", field) }
 	digest, size, err := CheckpointDigest(cp)
 	if err != nil || size > MaxCheckpointBytes || digest != cp.Digest {
 		return bad("checksum")
@@ -113,7 +116,7 @@ func (e *Engine) validateCheckpointState(cp Checkpoint, book priceBook, now time
 	for i, a := range cp.Assets {
 		p := valuation.Items[i]
 		issues := []Issue{}
-		if p.Status != StatusComplete {
+		if p.Status != enum.StatusComplete {
 			issues = append(issues, Issue{a.Asset, cp.AsOf, p.Status})
 		}
 		if !reflect.DeepEqual(a.State.Value, exact(p.Value)) || !reflect.DeepEqual(a.State.MarkPrice, exact(p.Mark)) || !reflect.DeepEqual(a.State.MarkAt, p.MarkAt) || !reflect.DeepEqual(a.State.Issues, issues) {
@@ -130,7 +133,7 @@ func (e *Engine) validateCheckpointState(cp Checkpoint, book priceBook, now time
 	sort.Strings(symbols)
 	for i, t := range cp.Trades {
 		s := t.State
-		if t.Symbol != symbols[i] || s.SchemaVersion != 2 || s.RulesVersion != cp.RulesVersion || s.RulesDigest != cp.RulesDigest || !s.AsOf.Equal(cp.AsOf) || s.AllocationPolicy != FixedWeightV1 || s.AllocatedFlows == nil || s.Fees == nil || s.BaseValueIssues == nil {
+		if t.Symbol != symbols[i] || s.SchemaVersion != 2 || s.RulesVersion != cp.RulesVersion || s.RulesDigest != cp.RulesDigest || !s.AsOf.Equal(cp.AsOf) || s.AllocationPolicy != enum.FixedWeightV1 || s.AllocatedFlows == nil || s.Fees == nil || s.BaseValueIssues == nil {
 			return bad("trade")
 		}
 		for _, v := range []string{s.BuyQuantity, s.BuyQuoteAmount, s.BuyQuoteValue, s.SellQuantity, s.SellQuoteAmount, s.SellQuoteValue, s.FeeValue, s.PTFeeValue, s.AllocatedFlows.InQuantity, s.AllocatedFlows.InValue, s.AllocatedFlows.OutQuantity, s.AllocatedFlows.OutValue} {
@@ -149,14 +152,14 @@ func (e *Engine) validateCheckpointState(cp Checkpoint, book priceBook, now time
 			d.nonnegative(value)
 		}
 		mark, markAt, status := book.lookup(e.rules.Symbols[t.Symbol].Base, cp.AsOf, dailyAge)
-		if status != StatusComplete {
+		if status != enum.StatusComplete {
 			mark = nil
 		}
 		if s.PriceStatus != status || !reflect.DeepEqual(s.LastPrice, exact(mark)) || !reflect.DeepEqual(s.MarkAt, markAt) {
 			return bad("trade_mark")
 		}
 		for _, issue := range s.BaseValueIssues {
-			if issue.Asset != e.rules.Symbols[t.Symbol].Base || !issue.At.Before(cp.AsOf) || (issue.Reason != StatusMissingPrice && issue.Reason != StatusStalePrice) {
+			if issue.Asset != e.rules.Symbols[t.Symbol].Base || !issue.At.Before(cp.AsOf) || (issue.Reason != enum.StatusMissingPrice && issue.Reason != enum.StatusStalePrice) {
 				return bad("trade_issues")
 			}
 		}
@@ -181,7 +184,7 @@ func (d *checkpointDecoder) number(s string) Decimal {
 func (d *checkpointDecoder) nonnegative(s string) Decimal {
 	v := d.number(s)
 	if v.Sign() < 0 {
-		d.err = invalid(ReasonInvalidCheckpoint, "", "negative")
+		d.err = invalid(errno.ReasonInvalidCheckpoint, "", "negative")
 	}
 	return v
 }
@@ -210,7 +213,7 @@ func (e *Engine) restoreCheckpoint(cp Checkpoint, flows map[string]projectionFlo
 	for _, a := range cp.Assets {
 		s := a.State
 		flows[a.Asset] = projectionFlows{d.number(s.InAmount), d.number(s.OutAmount), d.number(s.InValue), d.number(s.OutValue)}
-		p := Position{Asset: a.Asset, Quantity: d.number(s.Quantity), Value: d.optional(s.Value), Mark: d.optional(s.MarkPrice), MarkAt: s.MarkAt, Status: StatusComplete}
+		p := Position{Asset: a.Asset, Quantity: d.number(s.Quantity), Value: d.optional(s.Value), Mark: d.optional(s.MarkPrice), MarkAt: s.MarkAt, Status: enum.StatusComplete}
 		if len(s.Issues) > 0 {
 			p.Status = s.Issues[0].Reason
 		}

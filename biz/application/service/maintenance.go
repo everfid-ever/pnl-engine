@@ -7,6 +7,7 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 type IMaintenanceService interface {
@@ -32,7 +33,7 @@ type IMaintenanceMapper interface{ Migrate(context.Context) error }
 
 func (s *MaintenanceService) Migrate(ctx context.Context) error {
 	if s.Database == nil {
-		return errorx.New(errorx.CodeUnsupportedOperation, portfolio.ReasonMigrationUnsupported, "", "")
+		return errorx.New(errno.CodeUnsupportedOperation, errno.ReasonMigrationUnsupported, "", "")
 	}
 	return s.Database.Migrate(ctx)
 }

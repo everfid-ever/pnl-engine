@@ -14,6 +14,7 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
 	"github.com/everfid-ever/pnl-engine/pkg/httpx"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 var accountPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
@@ -43,7 +44,7 @@ func Recover() app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
 		defer func() {
 			if recover() != nil {
-				httpx.PostProcess(ctx, c, nil, nil, errorx.New(errorx.CodeInternalError, "", "", ""))
+				httpx.PostProcess(ctx, c, nil, nil, errorx.New(errno.CodeInternalError, "", "", ""))
 			}
 		}()
 		c.Next(ctx)
@@ -96,12 +97,12 @@ func Guard() app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
 		p := string(c.Request.URI().Path())
 		if path.Clean(p) != p || (p != "/" && strings.HasSuffix(p, "/")) {
-			httpx.PostProcess(ctx, c, nil, nil, errorx.New(errorx.CodeRouteNotFound, httpx.ReasonRoute, "", ""))
+			httpx.PostProcess(ctx, c, nil, nil, errorx.New(errno.CodeRouteNotFound, errno.ReasonRoute, "", ""))
 			c.Abort()
 			return
 		}
 		if string(c.Request.Method()) == "HEAD" {
-			httpx.PostProcess(ctx, c, nil, nil, errorx.New(errorx.CodeRouteNotFound, httpx.ReasonRoute, "", ""))
+			httpx.PostProcess(ctx, c, nil, nil, errorx.New(errno.CodeRouteNotFound, errno.ReasonRoute, "", ""))
 			c.Abort()
 			return
 		}

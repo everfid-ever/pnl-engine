@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
-
 	"github.com/everfid-ever/pnl-engine/pkg/jsonstrict"
+	"github.com/everfid-ever/pnl-engine/types/enum"
 )
 
 const maxFileBytes = 32 << 20
@@ -117,7 +117,7 @@ func parseInput(b []byte) (pnl.Input, error) {
 	// VOID 只保留身份和修订；其他事件必须同时提供时点、序号和对应类型载荷。
 	for i, v := range raw.Events {
 		e := pnl.Event{ID: v.ID, Revision: v.Revision, Type: v.Type}
-		if v.Type == pnl.Void {
+		if v.Type == enum.Void {
 			if v.At != nil || v.Sequence != nil || len(v.Payload) != 0 {
 				return input, fmt.Errorf("events[%d]: VOID must omit time, sequence and payload", i)
 			}
@@ -137,19 +137,19 @@ func parseInput(b []byte) (pnl.Input, error) {
 				return input, err
 			}
 			switch v.Type {
-			case pnl.Opening:
+			case enum.Opening:
 				var body struct {
 					Holdings []pnl.Holding `json:"holdings"`
 				}
 				err = jsonstrict.Decode(v.Payload, &body)
 				e.Opening = body.Holdings
-			case pnl.TransferIn, pnl.TransferOut:
+			case enum.TransferIn, enum.TransferOut:
 				err = required(v.Payload, "asset", "quantity", "basis_mode")
 				if err == nil {
 					e.Transfer = new(pnl.Holding)
 					err = jsonstrict.Decode(v.Payload, e.Transfer)
 				}
-			case pnl.TradeEvent:
+			case enum.TradeEvent:
 				err = required(v.Payload, "symbol", "side", "quantity", "price", "quote_amount", "fee_asset", "fee_amount")
 				if err == nil {
 					e.Trade = new(pnl.Trade)

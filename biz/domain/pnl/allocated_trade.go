@@ -3,6 +3,9 @@ package pnl
 import (
 	"sort"
 	"time"
+
+	"github.com/everfid-ever/pnl-engine/types/enum"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 func sumMarketValues(m *arithmetic, target **BaseMarketValues, source *BaseMarketValues) {
@@ -98,7 +101,7 @@ func (e *Engine) tradePNL(h history, book priceBook, start Valuation, from, to t
 		}
 		t := v.trade
 		row := buckets[t.Symbol]
-		if t.Side == SideBuy {
+		if t.Side == enum.SideBuy {
 			row.BuyQuantity = m.add(row.BuyQuantity, t.Quantity)
 			buyValue := v.quoteValue
 			row.BuyValue = m.nullableSum(row.BuyValue, &buyValue)
@@ -113,7 +116,7 @@ func (e *Engine) tradePNL(h history, book priceBook, start Valuation, from, to t
 		row.BaseMarketValues.Issues = mergeIssues(row.BaseMarketValues.Issues, v.issues)
 		row.Fees[t.FeeAsset] = m.add(row.Fees[t.FeeAsset], t.FeeAmount)
 		row.FeeValue = m.add(row.FeeValue, v.feeValue)
-		if t.FeeCategory == FeePT {
+		if t.FeeCategory == enum.FeePT {
 			row.PTFeeValue = m.add(row.PTFeeValue, v.feeValue)
 		}
 	}
@@ -176,7 +179,7 @@ func AggregateTradesByAsset(rows []TradePNL) ([]TradePNL, error) {
 				sold := Decimal{}
 				if p.Matched.Sign() > 0 {
 					if p.AverageSell == nil {
-						return nil, invalid(ReasonInvalidTradeAggregate, "", asset)
+						return nil, invalid(errno.ReasonInvalidTradeAggregate, "", asset)
 					}
 					sold = m.mul(p.Matched, *p.AverageSell)
 				}

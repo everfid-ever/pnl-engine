@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 type IReadinessRepository interface{ Check(context.Context) error }
@@ -13,7 +14,7 @@ type IReadinessRepository interface{ Check(context.Context) error }
 func (s *PortfolioDomain) Ready(ctx context.Context) error {
 	storage, ok := s.storage.(IReadinessRepository)
 	if !ok {
-		return errorx.New(errorx.CodeUnsupportedOperation, ReasonReadinessUnsupported, "", "")
+		return errorx.New(errno.CodeUnsupportedOperation, errno.ReasonReadinessUnsupported, "", "")
 	}
 	if err := storage.Check(ctx); err != nil {
 		return classify(err)

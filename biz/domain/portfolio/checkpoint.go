@@ -9,6 +9,7 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 // RecoverySnapshot 是显式维护读取，即使派生结果损坏也必须校验权威输入。
@@ -50,7 +51,7 @@ func (s *PortfolioDomain) VerifyRecovery(ctx context.Context, id string) (Recove
 	}
 	storage, ok := s.storage.(ICheckpointRepository)
 	if !ok {
-		return RecoveryResult{}, errorx.New(errorx.CodeUnsupportedOperation, ReasonRecoveryUnsupported, "", "")
+		return RecoveryResult{}, errorx.New(errno.CodeUnsupportedOperation, errno.ReasonRecoveryUnsupported, "", "")
 	}
 	read, err := storage.RecoverySnapshot(ctx, id)
 	if err != nil {
@@ -84,16 +85,16 @@ func (s *PortfolioDomain) VerifyRecovery(ctx context.Context, id string) (Recove
 		var err error
 		reference, matches := referenceCheckpoint(full, cp)
 		if !matches {
-			err = &pnl.Error{Reason: pnl.ReasonInvalidCheckpoint, Field: "reference_mismatch"}
+			err = &pnl.Error{Reason: errno.ReasonInvalidCheckpoint, Field: "reference_mismatch"}
 		} else {
 			tail, err = s.engine.ResumeProjection(events, prices, now, s.limits.ProjectionRowsPerAccount, reference)
 		}
 		if err == nil && !reflect.DeepEqual(tail, projectionTail(full, cp.AsOf)) {
-			err = &pnl.Error{Reason: pnl.ReasonInvalidCheckpoint, Field: "reference_mismatch"}
+			err = &pnl.Error{Reason: errno.ReasonInvalidCheckpoint, Field: "reference_mismatch"}
 		}
 		if err != nil {
 			var invalid *pnl.Error
-			if !errors.As(err, &invalid) || invalid.Reason != pnl.ReasonInvalidCheckpoint {
+			if !errors.As(err, &invalid) || invalid.Reason != errno.ReasonInvalidCheckpoint {
 				return RecoveryResult{}, classify(err)
 			}
 			at := cp.AsOf

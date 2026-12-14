@@ -3,6 +3,9 @@ package pnl
 import (
 	"sort"
 	"time"
+
+	"github.com/everfid-ever/pnl-engine/types/enum"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 // Project 返回完整替换结果；AppendProjection 返回新增日结果、重新绑定的种子检查点
@@ -104,7 +107,7 @@ func (e *Engine) Project(events []Event, prices []Price, now time.Time, maxRows 
 // seed 非空时只计算检查点之后的区间；tail 非空表示持久化增量接续。
 func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows int, seed *Checkpoint, tail *AppendInput) (Projection, error) {
 	if !validTime(now, now) {
-		return Projection{}, invalid(ReasonInvalidAt, "", "now")
+		return Projection{}, invalid(errno.ReasonInvalidAt, "", "now")
 	}
 	digest, err := RulesDigest(e.rules)
 	if err != nil {
@@ -128,7 +131,7 @@ func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows 
 	if len(ordered) == 0 && tail == nil {
 		// 没有有效事件时返回空投影；若同时给了种子，说明覆盖范围自相矛盾。
 		if seed != nil {
-			return Projection{}, invalid(ReasonInvalidCheckpoint, "", "coverage")
+			return Projection{}, invalid(errno.ReasonInvalidCheckpoint, "", "coverage")
 		}
 		return p, nil
 	}
@@ -143,21 +146,21 @@ func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows 
 	p.From = &from
 	width := len(e.assets) + len(e.rules.Symbols)
 	if maxRows <= 0 {
-		return Projection{}, invalid(ReasonProjectionRows, "", "")
+		return Projection{}, invalid(errno.ReasonProjectionRows, "", "")
 	}
 	// 行预算按“日边界 × (资产 + 币对)”换算成最大日数，超限直接失败。
 	cutoffs := []time.Time{}
 	first := from
 	if tail != nil {
 		if int(p.Through.Sub(from)/(24*time.Hour))+1 > maxRows/width {
-			return Projection{}, invalid(ReasonProjectionRows, "", "")
+			return Projection{}, invalid(errno.ReasonProjectionRows, "", "")
 		}
 		// 增量只生成种子边界之后的日边界，不重算已发布前缀。
 		first = seed.AsOf.AddDate(0, 0, 1)
 	}
 	for d := first; !d.After(p.Through); d = d.AddDate(0, 0, 1) {
 		if len(cutoffs) >= maxRows/width {
-			return Projection{}, invalid(ReasonProjectionRows, "", "")
+			return Projection{}, invalid(errno.ReasonProjectionRows, "", "")
 		}
 		cutoffs = append(cutoffs, d)
 	}
@@ -293,7 +296,7 @@ func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows 
 
 			sum.issues = mergeIssues(sum.issues, v.issues)
 
-			if t.Side == SideBuy {
+			if t.Side == enum.SideBuy {
 				sum.buyQ = m.add(sum.buyQ, t.Quantity)
 				sum.buyQuote = m.add(sum.buyQuote, t.QuoteAmount)
 				sum.buyV = m.add(sum.buyV, quoteValue)
@@ -306,7 +309,7 @@ func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows 
 			}
 			sum.fees[t.FeeAsset] = m.add(sum.fees[t.FeeAsset], t.FeeAmount)
 			sum.fee = m.add(sum.fee, v.feeValue)
-			if t.FeeCategory == FeePT {
+			if t.FeeCategory == enum.FeePT {
 				sum.pt = m.add(sum.pt, v.feeValue)
 			}
 			tradeIndex++
@@ -322,7 +325,7 @@ func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows 
 
 			state.RulesDigest = digest
 
-			if pos.Status != StatusComplete {
+			if pos.Status != enum.StatusComplete {
 				state.Issues = append(state.Issues, Issue{pos.Asset, at, pos.Status})
 			}
 			row := AssetSnapshot{Asset: pos.Asset, AsOf: at, Quantity: pos.Quantity, Value: pos.Value, State: state}
@@ -344,7 +347,7 @@ func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows 
 				fees[a] = q.String()
 			}
 			mark, markAt, status := book.lookup(cfg.Base, at, dailyAge)
-			if status != StatusComplete {
+			if status != enum.StatusComplete {
 				mark = nil
 			}
 			state := TradeState{SchemaVersion: version, RulesVersion: e.rules.Version, AsOf: at, BuyQuantity: sum.buyQ.String(), BuyQuoteAmount: sum.buyQuote.String(), BuyQuoteValue: sum.buyV.String(), BuyBaseValue: exact(sum.buyBase), SellQuantity: sum.sellQ.String(), SellQuoteAmount: sum.sellQuote.String(), SellQuoteValue: sum.sellV.String(), SellBaseValue: exact(sum.sellBase), Fees: fees, FeeValue: sum.fee.String(), PTFeeValue: sum.pt.String(), LastPrice: exact(mark), MarkAt: markAt, PriceStatus: status, BaseValueIssues: append([]Issue{}, sum.issues...)}
@@ -377,12 +380,12 @@ func (e *Engine) project(events []Event, prices []Price, now time.Time, maxRows 
 			cp.EventRecords, cp.PriceRecords = tail.EventRecords, tail.PriceRecords
 			cp.Digest, size, err = CheckpointDigest(cp)
 			if err != nil || size > MaxCheckpointBytes {
-				return Projection{}, invalid(ReasonCheckpointSize, "", "")
+				return Projection{}, invalid(errno.ReasonCheckpointSize, "", "")
 			}
 		}
 		checkpointBytes += size
 		if checkpointBytes > MaxCheckpointTotalBytes {
-			return Projection{}, invalid(ReasonCheckpointSize, "", "")
+			return Projection{}, invalid(errno.ReasonCheckpointSize, "", "")
 		}
 		p.Checkpoints = append(p.Checkpoints, cp)
 		previousHash = cp.Digest
@@ -407,7 +410,7 @@ func (e *Engine) PositionsSparse(events []Event, prices []Price, now, at time.Ti
 // 不构造查询周期或交易统计。稀疏模式从已发布状态恢复起始数量。
 func (e *Engine) positions(events []Event, prices []Price, now, at time.Time, sparse *SparseState) (Valuation, error) {
 	if !validTime(now, now) || !validTime(at, now) {
-		return Valuation{}, invalid(ReasonInvalidAt, "", "")
+		return Valuation{}, invalid(errno.ReasonInvalidAt, "", "")
 	}
 	// 先做全量修订校验，得到有效事件和价格簿。
 	ordered, raw, err := e.effective(Input{Now: now, Events: events, Prices: prices})
@@ -419,7 +422,7 @@ func (e *Engine) positions(events []Event, prices []Price, now, at time.Time, sp
 	}
 	// 截止点早于首条事件时没有可回放的余额起点，不能返回零持仓。
 	if at.Before(day(ordered[0].OccurredAt)) {
-		return Valuation{}, invalid(ReasonBeforeAnalysisStart, "", "")
+		return Valuation{}, invalid(errno.ReasonBeforeAnalysisStart, "", "")
 	}
 	book := priceBook(raw)
 	var initial map[string]Decimal

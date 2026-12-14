@@ -18,8 +18,6 @@ type SymbolRules struct {
 	SettlementScale uint32 `json:"settlement_scale"`
 }
 
-const FixedWeightV1 = enum.FixedWeightV1
-
 // TradeAllocation 是带版本的统计归因策略，不改变真实资产余额。
 type TradeAllocation struct {
 	Policy        string                      `json:"policy"`
@@ -38,7 +36,7 @@ type Rules struct {
 func DefaultRules() Rules {
 	return Rules{Version: "zeng-pnl-v3", Assets: map[string]AssetRules{"USDT": {18}, "BTC": {8}, "ETH": {8}},
 		Symbols:            map[string]SymbolRules{"BTC-USDT": {"BTC", "USDT", 8, 8}, "ETH-USDT": {"ETH", "USDT", 8, 8}},
-		PriceMaxAgeSeconds: 300, DailyPriceMaxAgeSeconds: 900, TradeAllocation: &TradeAllocation{Policy: FixedWeightV1, WeightsByBase: map[string]map[string]int64{}}}
+		PriceMaxAgeSeconds: 300, DailyPriceMaxAgeSeconds: 900, TradeAllocation: &TradeAllocation{Policy: enum.FixedWeightV1, WeightsByBase: map[string]map[string]int64{}}}
 }
 
 var assetSyntax = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,15}$`)
@@ -86,7 +84,7 @@ func ValidateRules(r Rules) error {
 		return fmt.Errorf("trade_allocation requires a new rules_version")
 	}
 	policy := r.TradeAllocation
-	if policy.Policy != FixedWeightV1 {
+	if policy.Policy != enum.FixedWeightV1 {
 		return fmt.Errorf("invalid allocation policy")
 	}
 	// 每个 base 的权重集合必须与该 base 的币对集合完全一致，

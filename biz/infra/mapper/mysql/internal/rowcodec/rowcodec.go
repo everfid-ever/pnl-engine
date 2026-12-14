@@ -9,6 +9,7 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
+	"github.com/everfid-ever/pnl-engine/types/enum"
 )
 
 func Corrupt(what string) error {
@@ -33,15 +34,15 @@ func Decode(data []byte, out any) error {
 // 未知类型视为损坏而不是退回通用 JSON。
 func EncodeEventPayload(e pnl.Event) (any, error) {
 	switch e.Type {
-	case pnl.Void:
+	case enum.Void:
 		return nil, nil
-	case pnl.Opening:
+	case enum.Opening:
 		return json.Marshal(struct {
 			Holdings []pnl.Holding `json:"holdings"`
 		}{e.Opening})
-	case pnl.TransferIn, pnl.TransferOut:
+	case enum.TransferIn, enum.TransferOut:
 		return json.Marshal(e.Transfer)
-	case pnl.TradeEvent:
+	case enum.TradeEvent:
 		return json.Marshal(e.Trade)
 	default:
 		return nil, Corrupt("event type")
@@ -51,12 +52,12 @@ func EncodeEventPayload(e pnl.Event) (any, error) {
 // DecodeEventPayload 根据事件类型还原载荷，并校验 VOID 必须为空载荷。
 func DecodeEventPayload(e *pnl.Event, b []byte) error {
 	switch e.Type {
-	case pnl.Void:
+	case enum.Void:
 		if len(b) != 0 {
 			return Corrupt("VOID payload")
 		}
 		return nil
-	case pnl.Opening:
+	case enum.Opening:
 		var v struct {
 			Holdings []pnl.Holding `json:"holdings"`
 		}
@@ -65,10 +66,10 @@ func DecodeEventPayload(e *pnl.Event, b []byte) error {
 		}
 		e.Opening = v.Holdings
 		return nil
-	case pnl.TransferIn, pnl.TransferOut:
+	case enum.TransferIn, enum.TransferOut:
 		e.Transfer = new(pnl.Holding)
 		return Decode(b, e.Transfer)
-	case pnl.TradeEvent:
+	case enum.TradeEvent:
 		e.Trade = new(pnl.Trade)
 		return Decode(b, e.Trade)
 	default:

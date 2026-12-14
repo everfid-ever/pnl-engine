@@ -6,6 +6,7 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 // IProjectionRepository 是显式重建边界，在账户锁内读取不可变输入，
@@ -25,7 +26,7 @@ func (s *PortfolioDomain) RebuildProjection(ctx context.Context, id string) (Wri
 	}
 	storage, ok := s.storage.(IProjectionRepository)
 	if !ok {
-		return WriteResult{}, errorx.New(errorx.CodeUnsupportedOperation, ReasonRebuildUnsupported, "", "")
+		return WriteResult{}, errorx.New(errno.CodeUnsupportedOperation, errno.ReasonRebuildUnsupported, "", "")
 	}
 	now, err := s.clock()
 	if err != nil {
@@ -33,11 +34,11 @@ func (s *PortfolioDomain) RebuildProjection(ctx context.Context, id string) (Wri
 	}
 	result, err := storage.RebuildProjection(ctx, id, s.rulesVersion, func(snap Snapshot) (pnl.Projection, error) {
 		if snap.Account.ID != id {
-			return pnl.Projection{}, errorx.New(errorx.CodeInternalError, ReasonInvalidSnapshot, "account_id", "")
+			return pnl.Projection{}, errorx.New(errno.CodeInternalError, errno.ReasonInvalidSnapshot, "account_id", "")
 		}
 		// 同名规则不能偷偷改变内容；显式重建也不能绕过规则版本复用校验。
 		if snap.Account.RulesVersion == s.rulesVersion && snap.Account.RulesDigest != "" && snap.Account.RulesDigest != s.rulesDigest {
-			return pnl.Projection{}, errorx.New(errorx.CodeValidationFailed, ReasonRulesVersionReused, "rules_version", "")
+			return pnl.Projection{}, errorx.New(errno.CodeValidationFailed, errno.ReasonRulesVersionReused, "rules_version", "")
 		}
 		if err := ctx.Err(); err != nil {
 			return pnl.Projection{}, err

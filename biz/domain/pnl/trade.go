@@ -2,6 +2,8 @@ package pnl
 
 import (
 	"time"
+
+	"github.com/everfid-ever/pnl-engine/types/enum"
 )
 
 // SummarizeTrades 对筛选后的范围应用统一金额汇总与 ROI 规则。
@@ -55,16 +57,16 @@ func finishTrade(m *arithmetic, row *TradePNL, book priceBook, to time.Time, age
 		row.ClosingPNL = &closingPNL
 	}
 	mark, _, status := book.lookup(asset, to, age)
-	if status == StatusComplete {
+	if status == enum.StatusComplete {
 		row.LastPrice = mark
 	}
 	if row.Holding.Sign() == 0 {
 		row.UnrealizedPNL = new(Decimal)
 	} else {
-		if status != StatusComplete {
+		if status != enum.StatusComplete {
 			row.Issues = mergeIssues(row.Issues, []Issue{{asset, to, status}})
 		}
-		if row.AverageBuy != nil && status == StatusComplete {
+		if row.AverageBuy != nil && status == enum.StatusComplete {
 			unrealizedPNL := m.mul(m.sub(*mark, *row.AverageBuy), row.Holding)
 			row.UnrealizedPNL = &unrealizedPNL
 		}

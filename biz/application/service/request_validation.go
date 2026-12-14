@@ -9,6 +9,7 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
 	"github.com/everfid-ever/pnl-engine/pkg/jsonstrict"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 var assetSyntax = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,15}$`)
@@ -19,7 +20,7 @@ func matchAsset(s string) bool  { return assetSyntax.MatchString(s) }
 func matchSymbol(s string) bool { return symbolSyntax.MatchString(s) }
 
 func invalid(field string) error {
-	return errorx.New(errorx.CodeInvalidRequest, errorx.ReasonInvalidFormat, field, "")
+	return errorx.New(errno.CodeInvalidRequest, errno.ReasonInvalidFormat, field, "")
 }
 func object(b []byte, allowed, required string, field string) (map[string]json.RawMessage, error) {
 	m, err := jsonstrict.Object(b, strings.Fields(allowed), strings.Fields(required))

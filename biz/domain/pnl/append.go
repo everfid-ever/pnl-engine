@@ -5,6 +5,9 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/everfid-ever/pnl-engine/types/enum"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 // CheckpointSource 将可续算的状态前缀绑定到已提交的输入发布版本。
@@ -33,7 +36,7 @@ type AppendInput struct {
 // 输入摘要和记录计数，再把种子检查点与本段范围输入交给共同投影实现。
 func (e *Engine) AppendProjection(in AppendInput) (Projection, error) {
 	if in.Checkpoint.Source == nil {
-		return Projection{}, invalid(ReasonInvalidCheckpoint, "", "append_source")
+		return Projection{}, invalid(errno.ReasonInvalidCheckpoint, "", "append_source")
 	}
 	previous := in.PublishedVersion
 	if previous == 0 {
@@ -43,7 +46,7 @@ func (e *Engine) AppendProjection(in AppendInput) (Projection, error) {
 	// 本段必须确实带来新记录，不能空转推进版本。
 	raw, err := hex.DecodeString(in.InputDigest)
 	if err != nil || len(raw) != 32 || strings.ToLower(in.InputDigest) != in.InputDigest || in.Version == 0 || (in.EventRecords == in.Checkpoint.EventRecords && in.PriceRecords == in.Checkpoint.PriceRecords) || in.EventRecords < in.Checkpoint.EventRecords || in.PriceRecords < in.Checkpoint.PriceRecords || (previous < in.Checkpoint.Source.Version || previous == ^uint64(0) || in.Version != previous+1) {
-		return Projection{}, invalid(ReasonInvalidCheckpoint, "", "append_coverage")
+		return Projection{}, invalid(errno.ReasonInvalidCheckpoint, "", "append_coverage")
 	}
 	return e.project(in.Events, in.Prices, in.Now, in.MaxRows, &in.Checkpoint, &in)
 }
@@ -59,14 +62,14 @@ func (e *Engine) effectiveTail(in AppendInput) ([]Event, map[string][]Price, err
 		if err := e.ValidateEvent(event, in.Now); err != nil {
 			return nil, nil, err
 		}
-		if event.Type == Void || event.OccurredAt.Before(in.Checkpoint.AsOf) || seen[event.ID] {
-			return nil, nil, invalid(ReasonInvalidCheckpoint, "", "tail_event")
+		if event.Type == enum.Void || event.OccurredAt.Before(in.Checkpoint.AsOf) || seen[event.ID] {
+			return nil, nil, invalid(errno.ReasonInvalidCheckpoint, "", "tail_event")
 		}
 		seen[event.ID] = true
 		// 与完整路径一致：省略费用分类补 STANDARD，保证增量与全量同语义。
 		if event.Trade != nil && event.Trade.FeeCategory == "" {
 			t := *event.Trade
-			t.FeeCategory = FeeStandard
+			t.FeeCategory = enum.FeeStandard
 			ordered[i].Trade = &t
 		}
 	}
@@ -79,11 +82,11 @@ func (e *Engine) effectiveTail(in AppendInput) ([]Event, map[string][]Price, err
 		return ordered[i].OccurredAt.Before(ordered[j].OccurredAt)
 	})
 	for i, event := range ordered {
-		if event.Type == Opening && (i != 0 || in.Checkpoint.EffectiveEvents != 0) {
-			return nil, nil, invalid(ReasonInvalidOpening, event.ID, "")
+		if event.Type == enum.Opening && (i != 0 || in.Checkpoint.EffectiveEvents != 0) {
+			return nil, nil, invalid(errno.ReasonInvalidOpening, event.ID, "")
 		}
 		if i > 0 && event.OccurredAt.Equal(ordered[i-1].OccurredAt) && event.Sequence == ordered[i-1].Sequence {
-			return nil, nil, invalid(ReasonAmbiguousEventOrder, event.ID, "sequence")
+			return nil, nil, invalid(errno.ReasonAmbiguousEventOrder, event.ID, "sequence")
 		}
 	}
 	// 检查点价格锚点只覆盖边界时点，不能据此回查更早价格；
@@ -92,11 +95,11 @@ func (e *Engine) effectiveTail(in AppendInput) ([]Event, map[string][]Price, err
 	for _, p := range in.Checkpoint.Prices {
 		value, err := ParseDecimal(p.Value)
 		if err != nil {
-			return nil, nil, invalid(ReasonInvalidCheckpoint, "", "price_anchor")
+			return nil, nil, invalid(errno.ReasonInvalidCheckpoint, "", "price_anchor")
 		}
 		anchor := Price{Asset: p.Asset, ObservedAt: p.At, Revision: p.Revision, Value: &value}
 		if err := e.ValidatePrice(anchor, in.Now); err != nil {
-			return nil, nil, invalid(ReasonInvalidCheckpoint, "", "price_anchor")
+			return nil, nil, invalid(errno.ReasonInvalidCheckpoint, "", "price_anchor")
 		}
 		book[p.Asset] = append(book[p.Asset], anchor)
 	}
@@ -108,13 +111,13 @@ func (e *Engine) effectiveTail(in AppendInput) ([]Event, map[string][]Price, err
 			return nil, nil, err
 		}
 		if !p.ObservedAt.After(in.Checkpoint.AsOf) {
-			return nil, nil, invalid(ReasonInvalidCheckpoint, "", "tail_price")
+			return nil, nil, invalid(errno.ReasonInvalidCheckpoint, "", "tail_price")
 		}
 		if keys[p.Asset] == nil {
 			keys[p.Asset] = map[time.Time]bool{}
 		}
 		if keys[p.Asset][p.ObservedAt] {
-			return nil, nil, invalid(ReasonInvalidCheckpoint, "", "duplicate_price")
+			return nil, nil, invalid(errno.ReasonInvalidCheckpoint, "", "duplicate_price")
 		}
 		keys[p.Asset][p.ObservedAt] = true
 		if !p.Voided {

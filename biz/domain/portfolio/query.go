@@ -5,8 +5,9 @@ import (
 	"time"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
-
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
+	"github.com/everfid-ever/pnl-engine/types/enum"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 type Query struct {
@@ -49,7 +50,7 @@ func (s *PortfolioDomain) Analyze(ctx context.Context, id string, query Query) (
 	// 查询窗口规则：普通查询必须同时给 from/to 或都省略；
 	// 累计模式不接受 from，只从投影起点累计，允许单独给 to。
 	if (!query.Cumulative && (query.From == nil) != (query.To == nil)) || (query.Cumulative && query.From != nil) {
-		return AnalysisResult{}, errorx.New(errorx.CodeValidationFailed, pnl.ReasonInvalidDateRange, "from_date/to_date", "")
+		return AnalysisResult{}, errorx.New(errno.CodeValidationFailed, errno.ReasonInvalidDateRange, "from_date/to_date", "")
 	}
 	snap, err := s.snapshot(ctx, id)
 	if err != nil {
@@ -61,7 +62,7 @@ func (s *PortfolioDomain) Analyze(ctx context.Context, id string, query Query) (
 		return AnalysisResult{}, err
 	}
 	if snap.Projection.From == nil {
-		return AnalysisResult{}, errorx.New(errorx.CodeValidationFailed, pnl.ReasonNoEvents, "", "")
+		return AnalysisResult{}, errorx.New(errno.CodeValidationFailed, errno.ReasonNoEvents, "", "")
 	}
 	// 缺省取最近 30 个完整 UTC 日，而不是从投影起点开始，
 	// 避免默认查询随历史数据增长而变慢。
@@ -72,7 +73,7 @@ func (s *PortfolioDomain) Analyze(ctx context.Context, id string, query Query) (
 		if query.To != nil {
 			to = *query.To
 		} else if !from.Before(to) {
-			return AnalysisResult{}, errorx.New(errorx.CodeValidationFailed, ReasonNoCompleteDays, "", "")
+			return AnalysisResult{}, errorx.New(errno.CodeValidationFailed, errno.ReasonNoCompleteDays, "", "")
 		}
 	} else if query.From == nil {
 		// 默认窗口不能早于投影起点；没有完整日时明确失败，不能返回空序列冒充零收益。
@@ -80,7 +81,7 @@ func (s *PortfolioDomain) Analyze(ctx context.Context, id string, query Query) (
 			from = *snap.Projection.From
 		}
 		if !from.Before(to) {
-			return AnalysisResult{}, errorx.New(errorx.CodeValidationFailed, ReasonNoCompleteDays, "", "")
+			return AnalysisResult{}, errorx.New(errno.CodeValidationFailed, errno.ReasonNoCompleteDays, "", "")
 		}
 	} else {
 		from, to = *query.From, *query.To
@@ -138,7 +139,7 @@ func (s *PortfolioDomain) Positions(ctx context.Context, id string, at *time.Tim
 	}
 	// 空账户请求历史时点没有可回放的余额起点，不能把“不存在”当成“零持仓”。
 	if at != nil && snap.Projection.From == nil && cutoff.Before(now) {
-		return PositionResult{}, errorx.New(errorx.CodeValidationFailed, pnl.ReasonNoEvents, "at", "")
+		return PositionResult{}, errorx.New(errno.CodeValidationFailed, errno.ReasonNoEvents, "at", "")
 	}
 	if err := ctx.Err(); err != nil {
 		return PositionResult{}, err
@@ -184,16 +185,16 @@ type TradeResult struct {
 // 两者互斥，且都必须是当前规则已配置的维度。
 func (s *PortfolioDomain) Trades(ctx context.Context, id string, q TradeQuery) (TradeResult, error) {
 	if q.Asset != "" && q.Symbol != "" {
-		return TradeResult{}, errorx.New(errorx.CodeInvalidRequest, ReasonMutuallyExclusiveFilters, "asset/symbol", "")
+		return TradeResult{}, errorx.New(errno.CodeInvalidRequest, errno.ReasonMutuallyExclusiveFilters, "asset/symbol", "")
 	}
 	if q.Asset != "" {
 		if _, ok := s.rules.Assets[q.Asset]; !ok {
-			return TradeResult{}, errorx.New(errorx.CodeValidationFailed, pnl.ReasonUnsupportedAsset, "asset", "")
+			return TradeResult{}, errorx.New(errno.CodeValidationFailed, errno.ReasonUnsupportedAsset, "asset", "")
 		}
 	}
 	if q.Symbol != "" {
 		if _, ok := s.rules.Symbols[q.Symbol]; !ok {
-			return TradeResult{}, errorx.New(errorx.CodeValidationFailed, pnl.ReasonUnsupportedSymbol, "symbol", "")
+			return TradeResult{}, errorx.New(errno.CodeValidationFailed, errno.ReasonUnsupportedSymbol, "symbol", "")
 		}
 	}
 	r, err := s.Analyze(ctx, id, q.Query)
@@ -201,12 +202,12 @@ func (s *PortfolioDomain) Trades(ctx context.Context, id string, q TradeQuery) (
 		return TradeResult{}, err
 	}
 	rows := []pnl.TradePNL{}
-	scope := ScopeAll
+	scope := enum.ScopeAll
 	if q.Asset != "" {
-		scope = ScopeAsset
+		scope = enum.ScopeAsset
 	}
 	if q.Symbol != "" {
-		scope = ScopeSymbol
+		scope = enum.ScopeSymbol
 	}
 	// 汇总均价只在各自维度内有效，不能跨币对重新配对买卖数量。
 	source := r.Report.Trades
@@ -237,7 +238,7 @@ type DailyResult struct {
 func (s *PortfolioDomain) Daily(ctx context.Context, id string, q Query, asset string) (DailyResult, error) {
 	if asset != "" {
 		if _, ok := s.rules.Assets[asset]; !ok {
-			return DailyResult{}, errorx.New(errorx.CodeValidationFailed, pnl.ReasonUnsupportedAsset, "asset", "")
+			return DailyResult{}, errorx.New(errno.CodeValidationFailed, errno.ReasonUnsupportedAsset, "asset", "")
 		}
 	}
 	r, err := s.Analyze(ctx, id, q)

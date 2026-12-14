@@ -9,6 +9,7 @@ import (
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 // inputFailure 把领域错误还原成请求中的具体行号/事件身份，
@@ -16,13 +17,13 @@ import (
 func inputFailure(err error, kind string, events []pnl.Event) error {
 	var e *errorx.Error
 	if !errors.As(err, &e) ||
-		e.Code == errorx.CodeInternalError ||
-		e.Code == errorx.CodeUnavailable ||
-		e.Code == errorx.CodeNotFound ||
-		e.Code == errorx.CodeIntegrity ||
-		e.Code == errorx.CodeUnsupportedData ||
-		e.Code == errorx.CodeUnsupportedOperation ||
-		e.Code == errorx.CodeNotImplemented {
+		e.Code == errno.CodeInternalError ||
+		e.Code == errno.CodeUnavailable ||
+		e.Code == errno.CodeNotFound ||
+		e.Code == errno.CodeIntegrity ||
+		e.Code == errno.CodeUnsupportedData ||
+		e.Code == errno.CodeUnsupportedOperation ||
+		e.Code == errno.CodeNotImplemented {
 		return err
 	}
 	field := "/" + kind

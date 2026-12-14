@@ -4,9 +4,9 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 	"github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql/internal/rowcodec"
+	"github.com/everfid-ever/pnl-engine/types/enum"
 )
 
 // Append 写入已校验的输入修订，提交由仓储调用方负责。
@@ -17,7 +17,7 @@ func Append(ctx context.Context, tx *sql.Tx, id string, events []portfolio.Event
 			return err
 		}
 		var at, seq any
-		if r.Event.Type != pnl.Void {
+		if r.Event.Type != enum.Void {
 			at, seq = r.Event.OccurredAt.UTC(), r.Event.Sequence
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO events(account_id,event_id,revision,event_type,occurred_at,event_order,payload,content_hash,data_version,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)`, id, r.Event.ID, r.Event.Revision, r.Event.Type, at, seq, payload, r.ContentHash[:], r.DataVersion, r.CreatedAt.UTC())

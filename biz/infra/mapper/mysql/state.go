@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
+	"github.com/everfid-ever/pnl-engine/types/enum"
 )
 
 func validDigest(s string) bool {
@@ -62,7 +63,7 @@ func validTradeState(s pnl.TradeState, digest string, m *manifest) bool {
 	if !stateSchema(s.SchemaVersion, m) {
 		return false
 	}
-	if !validDigest(digest) || s.RulesDigest != digest || s.AllocationPolicy != pnl.FixedWeightV1 || s.AllocatedFlows == nil || s.Fees == nil || s.BaseValueIssues == nil {
+	if !validDigest(digest) || s.RulesDigest != digest || s.AllocationPolicy != enum.FixedWeightV1 || s.AllocatedFlows == nil || s.Fees == nil || s.BaseValueIssues == nil {
 		return false
 	}
 	f := s.AllocatedFlows

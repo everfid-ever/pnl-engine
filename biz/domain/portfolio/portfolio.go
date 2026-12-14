@@ -11,8 +11,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
-
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 type Limits struct {
@@ -41,29 +41,29 @@ func classify(err error) error {
 	}
 	var core *pnl.Error
 	if errors.As(err, &core) {
-		code := errorx.CodeValidationFailed
+		code := errno.CodeValidationFailed
 		switch core.Reason {
-		case pnl.ReasonInputConflict:
-			code = errorx.CodeInputConflict
-		case pnl.ReasonRevisionConflict:
-			code = errorx.CodeRevisionConflict
-		case pnl.ReasonInvalidSparseState:
-			code = errorx.CodeIntegrity
-		case pnl.ReasonProjectionRows, pnl.ReasonCheckpointSize:
-			code = errorx.CodeLimitExceeded
+		case errno.ReasonInputConflict:
+			code = errno.CodeInputConflict
+		case errno.ReasonRevisionConflict:
+			code = errno.CodeRevisionConflict
+		case errno.ReasonInvalidSparseState:
+			code = errno.CodeIntegrity
+		case errno.ReasonProjectionRows, errno.ReasonCheckpointSize:
+			code = errno.CodeLimitExceeded
 		}
 		return errorx.Wrap(code, core.Reason, core.Field, core.EventID, err)
 	}
-	code, reason := errorx.CodeInternalError, ReasonStorageOrCalculationFailure
+	code, reason := errno.CodeInternalError, errno.ReasonStorageOrCalculationFailure
 	switch {
 	case errors.Is(err, ErrNotFound):
-		code, reason = errorx.CodeNotFound, ReasonAccount
+		code, reason = errno.CodeNotFound, errno.ReasonAccount
 	case errors.Is(err, ErrAccountExists):
-		code, reason = errorx.CodeAccountConflict, ReasonNameMismatch
+		code, reason = errno.CodeAccountConflict, errno.ReasonNameMismatch
 	case errors.Is(err, ErrAccountLimit):
-		code, reason = errorx.CodeLimitExceeded, ReasonAccounts
+		code, reason = errno.CodeLimitExceeded, errno.ReasonAccounts
 	case errors.Is(err, ErrUnavailable):
-		code, reason = errorx.CodeUnavailable, ReasonStorage
+		code, reason = errno.CodeUnavailable, errno.ReasonStorage
 	}
 	return errorx.Wrap(code, reason, "", "", err)
 }
@@ -100,14 +100,14 @@ var accountSyntax = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 
 func checkAccount(id string) error {
 	if !accountSyntax.MatchString(id) {
-		return errorx.New(errorx.CodeInvalidRequest, ReasonInvalidAccountID, "account_id", "")
+		return errorx.New(errno.CodeInvalidRequest, errno.ReasonInvalidAccountID, "account_id", "")
 	}
 	return nil
 }
 func (s *PortfolioDomain) clock() (time.Time, error) {
 	t := s.now().UTC().Truncate(time.Microsecond)
 	if t.Year() < 1000 || t.Year() > 9999 {
-		return time.Time{}, errorx.New(errorx.CodeInternalError, ReasonInvalidClock, "", "")
+		return time.Time{}, errorx.New(errno.CodeInternalError, errno.ReasonInvalidClock, "", "")
 	}
 	return t, nil
 }
@@ -123,7 +123,7 @@ func (s *PortfolioDomain) CreateAccount(ctx context.Context, id, name string) (A
 	}
 	name = strings.TrimSpace(name)
 	if !utf8.ValidString(name) || utf8.RuneCountInString(name) < 1 || utf8.RuneCountInString(name) > 128 {
-		return Account{}, false, errorx.New(errorx.CodeInvalidRequest, ReasonInvalidAccountName, "name", "")
+		return Account{}, false, errorx.New(errno.CodeInvalidRequest, errno.ReasonInvalidAccountName, "name", "")
 	}
 	now, err := s.clock()
 	if err != nil {
@@ -152,10 +152,10 @@ func (s *PortfolioDomain) ListAccounts(ctx context.Context) ([]Account, error) {
 }
 func (s *PortfolioDomain) readyAccount(account Account, id string) error {
 	if account.ID != id {
-		return errorx.New(errorx.CodeInternalError, ReasonInvalidSnapshot, "account_id", "")
+		return errorx.New(errno.CodeInternalError, errno.ReasonInvalidSnapshot, "account_id", "")
 	}
 	if account.DataVersion != account.ProjectedVersion || account.RulesVersion != s.rulesVersion || account.RulesDigest != s.rulesDigest {
-		return errorx.New(errorx.CodeUnavailable, ReasonRulesOrProjectionNotReady, "", "")
+		return errorx.New(errno.CodeUnavailable, errno.ReasonRulesOrProjectionNotReady, "", "")
 	}
 	return nil
 }
@@ -168,20 +168,20 @@ func (s *PortfolioDomain) ready(snapshot Snapshot, id string) error {
 	}
 	if snapshot.Projection.From != nil {
 		if snapshot.Projection.SchemaVersion != 2 {
-			return errorx.New(errorx.CodeUnavailable, ReasonRulesOrProjectionNotReady, "", "")
+			return errorx.New(errno.CodeUnavailable, errno.ReasonRulesOrProjectionNotReady, "", "")
 		}
 		if snapshot.Sparse {
 			initial := map[string]bool{}
 			for _, v := range snapshot.AssetStates {
 				if _, ok := s.rules.Assets[v.Asset]; !ok {
-					return errorx.New(errorx.CodeUnavailable, ReasonRulesOrProjectionNotReady, "", "")
+					return errorx.New(errno.CodeUnavailable, errno.ReasonRulesOrProjectionNotReady, "", "")
 				}
 				if v.State.AsOf.Equal(*snapshot.Projection.From) {
 					initial[v.Asset] = true
 				}
 			}
 			if len(initial) != len(s.rules.Assets) {
-				return errorx.New(errorx.CodeUnavailable, ReasonRulesOrProjectionNotReady, "", "")
+				return errorx.New(errno.CodeUnavailable, errno.ReasonRulesOrProjectionNotReady, "", "")
 			}
 		}
 

@@ -14,20 +14,7 @@ func invalid(reason, id, field string) error { return &Error{reason, id, field} 
 
 type Basis = enum.Basis
 
-const (
-	Provided     = enum.Provided
-	RebaseAtMark = enum.RebaseAtMark
-)
-
 type EventType = enum.EventType
-
-const (
-	Opening     = enum.Opening
-	TransferIn  = enum.TransferIn
-	TransferOut = enum.TransferOut
-	TradeEvent  = enum.TradeEvent
-	Void        = enum.Void
-)
 
 type Holding struct {
 	Asset     string   `json:"asset"`

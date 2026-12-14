@@ -14,7 +14,6 @@ import (
 	"syscall"
 
 	"github.com/everfid-ever/pnl-engine/biz/conf"
-
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/pkg/jsonstrict"
 	"github.com/everfid-ever/pnl-engine/provider"

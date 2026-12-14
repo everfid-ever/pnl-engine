@@ -13,6 +13,8 @@ import (
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 	"github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql/internal/ledger"
 	"github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql/internal/rowcodec"
+	"github.com/everfid-ever/pnl-engine/types/enum"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 var _ portfolio.IAppendRepository = (*Store)(nil)
@@ -170,7 +172,7 @@ func effectiveEventCount(before, after []portfolio.EventRecord) int {
 	}
 	count := 0
 	for _, v := range latest {
-		if v.Event.Type != pnl.Void {
+		if v.Event.Type != enum.Void {
 			count++
 		}
 	}
@@ -255,7 +257,7 @@ func loadAppendHead(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot, m 
 	}
 	want, n, err := pnl.CheckpointDigest(cp)
 	if err != nil || n > pnl.MaxCheckpointBytes || want != cp.Digest || !bytes.Equal(hash, checkpointHash(snap.Account.ID, version, want)) || !bytes.Equal(hash, m.checkpointHead) {
-		return nil, portfolio.ReasonCheckpointChecksum, nil
+		return nil, errno.ReasonCheckpointChecksum, nil
 	}
 	if schema != pnl.CheckpointSchema || cp.SchemaVersion != schema || cp.Source == nil || cp.Source.Version != version || cp.Source.BaseVersion == 0 || cp.Source.BaseVersion > version || cp.Source.Format != pnl.AppendCoverageFormat || version != snap.Account.DataVersion || rules != snap.Account.RulesVersion || digest != snap.Account.RulesDigest || cp.RulesVersion != rules || cp.RulesDigest != digest || cp.InputDigest != hex.EncodeToString(m.inputRoot) || cp.EventRecords != m.events || cp.PriceRecords != m.prices || !cp.AsOf.Equal(m.through.Time) || !cp.From.Equal(m.from.Time) {
 		return nil, "CHECKPOINT_IDENTITY", nil

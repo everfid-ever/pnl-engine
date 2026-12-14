@@ -10,6 +10,7 @@ import (
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 	"github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql/internal/rowcodec"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 // seedState 去掉来源/覆盖/摘要等发布元数据，只保留可比较的金融状态，
@@ -130,7 +131,7 @@ func writeAppendProjection(ctx context.Context, tx *sql.Tx, snap portfolio.Snaps
 		}
 		total += size
 		if total > pnl.MaxCheckpointTotalBytes {
-			return &pnl.Error{Reason: pnl.ReasonCheckpointSize}
+			return &pnl.Error{Reason: errno.ReasonCheckpointSize}
 		}
 		if total < 0 {
 			return rowcodec.Corrupt("checkpoint total size")

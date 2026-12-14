@@ -2,6 +2,8 @@ package pnl
 
 import (
 	"time"
+
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 // SparseState 与原始输入来自同一次一致性读取，发布内容已经校验。
@@ -15,7 +17,7 @@ type SparseState struct {
 // 它只信任与当前规则、发布边界一致的状态；存储的日收益/价格不会直接复用。
 func (e *Engine) sparseStart(state SparseState, from, at time.Time) (time.Time, map[string]Decimal, error) {
 	bad := func() (time.Time, map[string]Decimal, error) {
-		return time.Time{}, nil, invalid(ReasonInvalidSparseState, "", "")
+		return time.Time{}, nil, invalid(errno.ReasonInvalidSparseState, "", "")
 	}
 	// 发布边界必须对齐 UTC 日，且 Through 不早于 From。
 	if !state.From.Equal(day(state.From)) || !state.Through.Equal(day(state.Through)) || state.Through.Before(state.From) {

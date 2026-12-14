@@ -53,7 +53,7 @@ biz/
 etc/rules.json                    # 运行规则文件
 provider/                         # Provider / wire.go / wire_gen.go
 types/{errno,enum}/               # 错误码/原因和领域枚举源定义
-pkg/{errorx,jsonstrict,authn,httpx}/ # errorx 错误类型与兼容别名
+pkg/{errorx,jsonstrict,authn,httpx}/ # errorx 错误类型与构造器
 script/check_generated.py        # 只读核验：复制后执行相同的 make update
 script/check_errors.py           # 错误码常量、HTTP 元数据和字面量 code 一致性
 Makefile                          # 直接 hz update / wire / check-generated / check

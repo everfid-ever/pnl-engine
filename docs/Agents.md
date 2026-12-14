@@ -147,7 +147,7 @@ HTTP 的 `BindAndValidate` 对生成请求做绑定，在 HTTP 边界用反射�
 
 ## 7. 错误、测试与全局维护
 
-- Service/Domain及HTTP适配直接使用共享pkg/errorx.Error（纯金融内核的pnl.Error由领域分类）。错误码/原因定义在`types/errno`，枚举定义在`types/enum`；`pkg/errorx`、`pnl`、`portfolio`、`pkg/httpx` 保留兼容别名。禁止再定义同字段requestError/apiError及Classification转接接口；固定状态码与错误信封集中在httpx，禁止按中文错误文本分类。错误码/HTTP 元数据由`script/check_errors.py`核验；目标分类与迁移见[错误分类](error-taxonomy.md)。
+- Service/Domain及HTTP适配直接使用共享pkg/errorx.Error（纯金融内核的pnl.Error由领域分类）。错误码/原因定义在`types/errno`，枚举定义在`types/enum`，调用方直接使用这些常量；`pnl`仅保留`Basis`/`EventType`类型别名。禁止再定义同字段requestError/apiError及Classification转接接口；固定状态码与错误信封集中在httpx，禁止按中文错误文本分类。错误码/HTTP 元数据由`script/check_errors.py`核验；目标分类与迁移见[错误分类](error-taxonomy.md)。
 - Go 测试、测试辅助代码和固定样例在仓库外的自测副本维护。对照独立预期核验金融结果、API、并发和故障回滚，测试数据不作为生产运行的依赖。M1 与 M2 的验收范围见已有正式报告。
 - 工作树使用 `make check` 做静态检查和构建，IDL 变更时运行 `make check-generated`。竞态、真实 MySQL、性能及 Compose 在本地隔离环境执行，记录实际执行范围。
 - 按业务组拆文件，不堆 utils/common，不新增提前占位的 M3 空包。新增接口同步更新 API/技术方案/验收说明；活动规范只以本文为准；变更时同步正式文档，不新增阶段流水账。

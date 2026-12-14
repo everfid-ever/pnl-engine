@@ -8,9 +8,9 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/biz/application/dto/base"
 	api "github.com/everfid-ever/pnl-engine/biz/application/dto/pnl_api"
-
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
+	"github.com/everfid-ever/pnl-engine/types/enum"
 )
 
 const bodyBytes int64 = 2 << 20
@@ -46,7 +46,7 @@ func (s *ConfigService) GetConfig(ctx context.Context, req *api.GetConfigReq) (*
 	resp := &api.GetConfigResp{
 		Data: &api.ConfigData{
 			Capabilities:   &api.Capabilities{RestOperations: 14, Csv: true, MultiQuote: true, Incremental: s.PortfolioDomain.SupportsIncremental()},
-			ValuationAsset: "USDT", RulesVersion: rules.Version, RateMethod: pnl.RateMethodDailyLinked,
+			ValuationAsset: "USDT", RulesVersion: rules.Version, RateMethod: enum.RateMethodDailyLinked,
 			Assets: assets, Symbols: symbols, PriceMaxAgeSeconds: rules.PriceMaxAgeSeconds,
 			DailyPriceMaxAgeSeconds: rules.DailyPriceMaxAgeSeconds,
 			Limits: &api.Limits{

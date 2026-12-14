@@ -33,7 +33,7 @@ def main() -> int:
         return fail("codeMeta map closing brace not found")
     block = rest[:end]
 
-    entries = re.findall(r"errorx\.(Code\w+)\s*:\s*\{(.*?)\},", block, re.S)
+    entries = re.findall(r"errno\.(Code\w+)\s*:\s*\{(.*?)\},", block, re.S)
     names = [name for name, _ in entries]
     if len(names) != len(set(names)):
         return fail("duplicate codeMeta entries")

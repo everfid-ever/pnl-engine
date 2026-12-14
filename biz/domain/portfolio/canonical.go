@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
+	"github.com/everfid-ever/pnl-engine/types/enum"
 )
 
 // canonicalFormat 是输入内容摘要的格式身份；改变规范化规则必须升版本，
@@ -77,7 +78,7 @@ func (s *PortfolioDomain) normalizeEvent(id string, event pnl.Event, now time.Ti
 		t := *event.Trade
 		// 省略费用分类等价于 STANDARD；先补默认值再摘要，避免同一语义产生两个身份。
 		if t.FeeCategory == "" {
-			t.FeeCategory = pnl.FeeStandard
+			t.FeeCategory = enum.FeeStandard
 		}
 		e.Trade = &t
 	}
@@ -93,7 +94,7 @@ func (s *PortfolioDomain) normalizeEvent(id string, event pnl.Event, now time.Ti
 func canonicalEvent(id string, e pnl.Event) ([]byte, error) {
 	var payload any
 	switch e.Type {
-	case pnl.Opening:
+	case enum.Opening:
 		h := make([]canonicalHolding, len(e.Opening))
 		for i, v := range e.Opening {
 			h[i] = holdingValue(v)
@@ -101,9 +102,9 @@ func canonicalEvent(id string, e pnl.Event) ([]byte, error) {
 		payload = struct {
 			Holdings []canonicalHolding `json:"holdings"`
 		}{h}
-	case pnl.TransferIn, pnl.TransferOut:
+	case enum.TransferIn, enum.TransferOut:
 		payload = holdingValue(*e.Transfer)
-	case pnl.TradeEvent:
+	case enum.TradeEvent:
 		t := e.Trade
 		payload = struct {
 			Symbol   string `json:"symbol"`
@@ -117,7 +118,7 @@ func canonicalEvent(id string, e pnl.Event) ([]byte, error) {
 		}{t.Symbol, t.Side, t.Quantity.String(), t.Price.String(), t.QuoteAmount.String(), t.FeeAsset, t.FeeAmount.String(), t.FeeCategory}
 	}
 	at, sequence := "", ""
-	if e.Type != pnl.Void {
+	if e.Type != enum.Void {
 		at = e.OccurredAt.Format(time.RFC3339Nano)
 		sequence = strconv.FormatUint(e.Sequence, 10)
 	}

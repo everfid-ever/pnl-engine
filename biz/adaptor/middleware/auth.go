@@ -10,6 +10,7 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
 	"github.com/everfid-ever/pnl-engine/pkg/httpx"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 // Auth 校验操作员 Bearer 令牌。健康检查是唯一不需要认证的入口；
@@ -31,7 +32,7 @@ func Auth(tokenHash [32]byte) app.HandlerFunc {
 		}
 		if !authenticated {
 			c.Response.Header.Set("WWW-Authenticate", "Bearer")
-			httpx.PostProcess(ctx, c, nil, nil, errorx.New(errorx.CodeUnauthorized, "", "", ""))
+			httpx.PostProcess(ctx, c, nil, nil, errorx.New(errno.CodeUnauthorized, "", "", ""))
 			c.Abort()
 			return
 		}

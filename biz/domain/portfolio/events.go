@@ -6,6 +6,7 @@ import (
 	"sort"
 
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
 type EventQuery struct {
@@ -30,7 +31,7 @@ var eventIDSyntax = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$`)
 // History 才展开旧修订；翻页超过第一页必须携带同一 data_version。
 func (s *PortfolioDomain) Events(ctx context.Context, id string, q EventQuery) (EventPage, error) {
 	if q.Page < 1 || q.PageSize < 1 || q.PageSize > 500 || (q.Page > 1 && q.Version == nil) || (q.ID != "" && !eventIDSyntax.MatchString(q.ID)) {
-		return EventPage{}, errorx.New(errorx.CodeInvalidRequest, ReasonInvalidPagination, "", "")
+		return EventPage{}, errorx.New(errno.CodeInvalidRequest, errno.ReasonInvalidPagination, "", "")
 	}
 	snap, err := s.snapshot(ctx, id)
 	if err != nil {
@@ -38,7 +39,7 @@ func (s *PortfolioDomain) Events(ctx context.Context, id string, q EventQuery) (
 	}
 	// 版本不一致说明翻页期间有新提交，继续拼接会产生跨版本的结果。
 	if q.Version != nil && *q.Version != snap.Account.DataVersion {
-		return EventPage{}, errorx.New(errorx.CodeDataChanged, ReasonSnapshotVersion, "data_version", "")
+		return EventPage{}, errorx.New(errno.CodeDataChanged, errno.ReasonSnapshotVersion, "data_version", "")
 	}
 	// 先找出每个身份的最大修订号，后面的过滤和 IsLatest 标记都依赖它。
 	latest := make(map[string]uint32)
