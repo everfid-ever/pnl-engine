@@ -12,36 +12,37 @@ import (
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
 )
 
-var statuses = map[string]int{
-	errorx.CodeInvalidRequest:     400,
-	errorx.CodeUnauthorized:       401,
-	errorx.CodeNotFound:           404,
-	errorx.CodeAccountExists:      409,
-	errorx.CodeInputConflict:      409,
-	errorx.CodeRevisionConflict:   409,
-	errorx.CodeDataChanged:        409,
-	errorx.CodeBatchTooLarge:      413,
-	errorx.CodeValidationFailed:   422,
-	errorx.CodeLimitExceeded:      422,
-	errorx.CodeFeatureUnavailable: 503,
-	errorx.CodeUnavailable:        503,
-	errorx.CodeInternalError:      500,
+type codeMetaInfo struct {
+	Status    int
+	Message   string
+	Retryable bool
 }
 
-var messages = map[string]string{
-	errorx.CodeInvalidRequest:     "请求格式错误",
-	errorx.CodeUnauthorized:       "认证失败",
-	errorx.CodeNotFound:           "资源不存在",
-	errorx.CodeAccountExists:      "账户名称冲突",
-	errorx.CodeInputConflict:      "输入内容冲突",
-	errorx.CodeRevisionConflict:   "修订号不连续",
-	errorx.CodeDataChanged:        "数据已变化，请从第一页重新查询",
-	errorx.CodeBatchTooLarge:      "批次或正文超限",
-	errorx.CodeValidationFailed:   "业务校验失败",
-	errorx.CodeLimitExceeded:      "超出配置限额",
-	errorx.CodeFeatureUnavailable: "当前阶段尚未启用",
-	errorx.CodeUnavailable:        "服务暂不可用",
-	errorx.CodeInternalError:      "内部错误",
+// codeMeta 是错误码到 HTTP 语义的唯一映射；新增 code 必须同时补齐状态、消息和可重试性。
+var codeMeta = map[string]codeMetaInfo{
+	errorx.CodeInvalidRequest:       {Status: 400, Message: "请求格式错误"},
+	errorx.CodeUnauthorized:         {Status: 401, Message: "认证失败"},
+	errorx.CodeRouteNotFound:        {Status: 404, Message: "请求路径不存在"},
+	errorx.CodeNotFound:             {Status: 404, Message: "资源不存在"},
+	errorx.CodeAccountConflict:      {Status: 409, Message: "账户名称冲突"},
+	errorx.CodeInputConflict:        {Status: 409, Message: "输入内容冲突"},
+	errorx.CodeRevisionConflict:     {Status: 409, Message: "修订号不连续"},
+	errorx.CodeDataChanged:          {Status: 409, Message: "数据已变化，请从第一页重新查询"},
+	errorx.CodeUnsupportedData:      {Status: 409, Message: "数据版本不受支持，请显式重建"},
+	errorx.CodePayloadTooLarge:      {Status: 413, Message: "请求正文超限"},
+	errorx.CodeValidationFailed:     {Status: 422, Message: "业务校验失败"},
+	errorx.CodeLimitExceeded:        {Status: 422, Message: "超出配置限额"},
+	errorx.CodeBatchLimitExceeded:   {Status: 422, Message: "批次数量超限"},
+	errorx.CodeInternalError:        {Status: 500, Message: "内部错误"},
+	errorx.CodeIntegrity:            {Status: 500, Message: "数据完整性校验失败"},
+	errorx.CodeUnsupportedOperation: {Status: 501, Message: "当前入口不支持该操作"},
+	errorx.CodeNotImplemented:       {Status: 501, Message: "当前阶段尚未启用"},
+	errorx.CodeUnavailable:          {Status: 503, Message: "服务暂不可用", Retryable: true},
+}
+
+// Retryable 表示该错误码是否通常属于可重试的临时故障。
+func Retryable(code string) bool {
+	return codeMeta[code].Retryable
 }
 
 type errorDetails struct {
@@ -69,17 +70,16 @@ func ErrorResponse(err error, id string) (int, any, string, string) {
 	} else if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		e = errorx.New(errorx.CodeUnavailable, ReasonRequestCancelled, "", "")
 	}
-	status, ok := statuses[e.Code]
+	meta, ok := codeMeta[e.Code]
 	if !ok {
 		e = errorx.New(errorx.CodeInternalError, "", "", "")
-		status = 500
+		meta = codeMeta[errorx.CodeInternalError]
 	}
-	message := messages[e.Code]
 	var details *errorDetails
 	if e.Code != errorx.CodeInternalError && (e.Reason != "" || e.Field != "" || e.EventID != "") {
 		details = &errorDetails{e.Reason, e.Field, e.EventID}
 	}
-	return status, errorEnvelope{errorContent{e.Code, message, details}, id}, e.Code, e.Reason
+	return meta.Status, errorEnvelope{errorContent{e.Code, meta.Message, details}, id}, e.Code, e.Reason
 }
 func Marshal(status int, value any, id string) (int, []byte) {
 	b, err := json.Marshal(value)

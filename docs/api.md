@@ -1,12 +1,13 @@
 # pnl-engine 接口文档
 
-版本：v0.6 · 日期：2026-12-13 · 状态：单/多币统一现行契约；M1独立金融预期保持，独立前端及M3通知另验。
+版本：v0.7 · 日期：2026-12-14 · 状态：单/多币统一现行契约；错误分类已拆分，M1独立金融预期保持，独立前端及M3通知另验。
 
 业务定义见[需求](requirements.md)，规则/状态见[数据契约](rules.md)，来源解释见[决策](zeng-alignment.md)。本文件定义HTTP协议；启动与CLI见[README](../README.md)，已验收范围见[M1验收](m1-api-acceptance.md)和[M2验收](m2-acceptance.md)。
 
 ## 本次契约变更
 
-- config.stage通过Thrift移除，字段编号1保留不复用；路径、账户载体、状态码、金额/null和错误协议不变。
+- 错误分类按[错误分类](error-taxonomy.md)落地：`ACCOUNT_EXISTS`→`ACCOUNT_CONFLICT`；`FEATURE_UNAVAILABLE`→`NOT_IMPLEMENTED`（501）；`BATCH_TOO_LARGE`拆分为`PAYLOAD_TOO_LARGE`（413）和`BATCH_LIMIT_EXCEEDED`（422）；新增`ROUTE_NOT_FOUND`、`UNSUPPORTED_DATA`、`UNSUPPORTED_OPERATION`、`INTEGRITY`；`UNAVAILABLE`收窄为临时故障。
+- config.stage通过Thrift移除，字段编号1保留不复用；路径、账户载体、金额/null和金融契约不变。
 - 默认单币同样接受任一已配置资产作为费用币；正数第三币费用要求事件时刻有效估值和足够余额，零费用不要求费用币行情。
 - 默认单币同样返回规则指纹和分配策略；交易元数据value_basis=QUOTE_CONVERTED，symbol行提供raw_quote，所有交易行/汇总提供base_market_values；离线报告增加asset_trades。金融数值和费用口径保持。
 
@@ -38,12 +39,12 @@
 
 ### 2.1 路径与账户范围
 
-所有业务路径直接从根开始，例如 `/account/create`、`/analysis/asset_summary`，没有 API 公共前缀或 URL 版本段。旧路径已经下线，不提供别名或重定向，合法 Token 访问旧路径返回404。路径对大小写和末尾斜杠敏感。本文 v0.6 是协议文档修订号，不写入 URL。
+所有业务路径直接从根开始，例如 `/account/create`、`/analysis/asset_summary`，没有 API 公共前缀或 URL 版本段。旧路径已经下线，不提供别名或重定向，合法 Token 访问旧路径返回404。路径对大小写和末尾斜杠敏感。本文 v0.7 是协议文档修订号，不写入 URL。
 
 - `GET /event/list` 和六个 `/analysis/` 查询必须在 query 提供且仅提供一个非空 `account_id`；GET 不接受非空正文。
 - `POST /account/create`、`POST /event/import`、`POST /valuation_price/import` 的 `account_id` 必须是 JSON body 的顶层字符串。POST 不接受查询参数，不从 URL、GET body、请求头或其他位置补齐账户。
 - `GET /account/list`、`GET /config/get` 是全局查询，不接受 `account_id` 或其他未定义参数。
-- `GET /notification/stream` 仍是 M3 占位；账户范围放 query，当前未启用时返回503 FEATURE_UNAVAILABLE。
+- `GET /notification/stream` 仍是 M3 占位；账户范围放 query，当前未启用时返回501 NOT_IMPLEMENTED。
 - 缺失、空、重复、非字符串账户字段以及重复/未知 query 均为400。账户语法与不存在账户的处理仍遵守后文规则。
 
 例：`GET /analysis/asset_summary?account_id=demo&from_date=2026-12-08&to_date=2026-12-09`；事件导入正文为 `{"account_id":"demo","events":[...]}`，估值价导入正文为 `{"account_id":"demo","prices":[...]}`。
@@ -75,21 +76,28 @@ issues统一为`{asset,at,reason}`，reason仅MISSING_PRICE/STALE_PRICE。查不
 
 | HTTP | code | 情况 |
 |---|---|---|
-| 400 | INVALID_REQUEST | JSON/字段/格式/范围类型错误、错误Content-Type |
+| 400 | INVALID_REQUEST | JSON/字段/格式/请求形状错误、错误Content-Type |
 | 401 | UNAUTHORIZED | 认证失败 |
-| 404 | NOT_FOUND | 路由/账户不存在 |
-| 409 | ACCOUNT_EXISTS | 同账户ID不同名称 |
+| 404 | ROUTE_NOT_FOUND | 路由、HEAD或非规范路径不存在 |
+| 404 | NOT_FOUND | 账户等业务资源不存在 |
+| 409 | ACCOUNT_CONFLICT | 同账户ID不同名称 |
 | 409 | INPUT_CONFLICT | 同身份同修订不同规范内容 |
 | 409 | REVISION_CONFLICT | 新修订跳号或不从1开始 |
 | 409 | DATA_CHANGED | 翻页版本不一致 |
-| 413 | BATCH_TOO_LARGE | 正文/批次数量超限 |
+| 409 | UNSUPPORTED_DATA | 已存schema/检查点版本不支持，需显式重建 |
+| 413 | PAYLOAD_TOO_LARGE | 请求正文字节超限 |
 | 422 | VALIDATION_FAILED | 有效格式的业务约束失败 |
 | 422 | LIMIT_EXCEEDED | 配置保护限额超出 |
-| 503 | FEATURE_UNAVAILABLE | 当前明确声明的阶段尚未启用该操作 |
-| 503 | UNAVAILABLE | 依赖/当前规则发布不可用 |
+| 422 | BATCH_LIMIT_EXCEEDED | 事件/价格批次条数超限 |
 | 500 | INTERNAL_ERROR | 未预期内部错误 |
+| 500 | INTEGRITY | 检查点校验和、稀疏状态或追加安全性失败 |
+| 501 | UNSUPPORTED_OPERATION | 当前入口不支持迁移/恢复/重建/就绪检查能力 |
+| 501 | NOT_IMPLEMENTED | 当前明确声明的阶段尚未启用该操作 |
+| 503 | UNAVAILABLE | 存储/当前规则发布临时不可用，或请求取消 |
 
 VALIDATION_FAILED.reason：UNSUPPORTED_ASSET、UNSUPPORTED_SYMBOL、INVALID_FEE、INVALID_BASIS、INVALID_OPENING、INSUFFICIENT_BALANCE、MISSING_HISTORICAL_PRICE、AMBIGUOUS_EVENT_ORDER、INVALID_DATE_RANGE、BEFORE_ANALYSIS_START、NO_EVENTS、NO_COMPLETE_DAYS、INVALID_AT、INVALID_PRICE、PRECISION_EXCEEDED、DUPLICATE_BATCH_ID、INVALID_EVENT、INVALID_QUOTE_AMOUNT。例如价格字符串不可解析为普通小数是400，合法小数<=0是422 INVALID_PRICE。
+
+其他 reason 归类：BODY_BYTES→PAYLOAD_TOO_LARGE；EVENTS/PRICES→BATCH_LIMIT_EXCEEDED；UNSUPPORTED_STATE_SCHEMA/UNSUPPORTED_CHECKPOINT_SCHEMA→UNSUPPORTED_DATA；CHECKPOINT_CHECKSUM/INVALID_SPARSE_STATE/UNSAFE_TAIL_EVENT/UNSAFE_TAIL_PRICE→INTEGRITY；RECOVERY_UNSUPPORTED/REBUILD_UNSUPPORTED/READINESS_UNSUPPORTED/MIGRATION_UNSUPPORTED→UNSUPPORTED_OPERATION；M3_REQUIRED→NOT_IMPLEMENTED；STORAGE/RULES_OR_PROJECTION_NOT_READY/REQUEST_CANCELLED→UNAVAILABLE。完整映射见[错误分类](error-taxonomy.md)。
 
 ## 3. 账户与配置
 
@@ -229,7 +237,7 @@ M3启用WebSocket，query.account_id必填，URL中不得包含Token。非浏览
 
 单/多币的账户创建、事件/价格导入和账户读meta均返回rules_digest/allocation_policy；config返回完整指纹和规范权重，不返回stage。全局账户列表meta仍仅request_id；TradePNL/TradeTotals返回base_market_values，symbol行另有raw_quote。
 
-HTTP不迁移或自动重建。缺迁移、未绑定旧账户或配置/发布身份不匹配时返回503；同版本修改权重不可用重试修复，维护命令重建也拒绝RULES_VERSION_REUSED。规则切换和已发布结果损坏使用显式pnl-db rebuild，14个REST路径不新增维护入口。CSV沿用原表头，单/多币成功摘要和进度均带规则指纹/策略；批次仍各自原子，不把整份文件描述为一个事务。
+HTTP不迁移或自动重建。缺迁移、未绑定旧账户或配置/发布身份不匹配时返回503 UNAVAILABLE；已存schema/检查点版本不支持时返回409 UNSUPPORTED_DATA。同版本修改权重不可用重试修复，维护命令重建也拒绝RULES_VERSION_REUSED。规则切换和已发布结果损坏使用显式pnl-db rebuild，14个REST路径不新增维护入口。CSV沿用原表头，单/多币成功摘要和进度均带规则指纹/策略；批次仍各自原子，不把整份文件描述为一个事务。
 
 ## 检查点部署与重建
 

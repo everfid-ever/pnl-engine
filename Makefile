@@ -7,7 +7,7 @@ MAIN_IDL := $(abspath $(IDL_DIR)/api.thrift)
 IDL_OPTIONS := --idl "$(MAIN_IDL)" -I "$(abspath $(IDL_DIR))"
 EXTRA_OPTIONS := --unset_omitempty=true --enable_extends=true
 
-.PHONY: generate update update-macos check-generated wire check
+.PHONY: generate update update-macos check-generated check-errors wire check
 
 update:
 	$(HZ) update $(IDL_OPTIONS) --mod $(MODULE_NAME) $(EXTRA_OPTIONS)
@@ -20,6 +20,9 @@ check-generated:
 wire:
 	$(WIRE) ./provider
 
-check:
+check-errors:
+	python3 script/check_errors.py
+
+check: check-errors
 	go vet ./...
 	go build ./...

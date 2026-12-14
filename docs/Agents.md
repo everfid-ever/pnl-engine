@@ -11,7 +11,7 @@ IDL / Thrift → 生成 DTO 与 Router → Controller → Application Service
                                              → Domain（按业务需要）→ Mapper / Client
 ```
 
-业务口径以[Zeng对齐](zeng-alignment.md)、[需求](requirements.md)和[API](api.md)为准。金融v0.3、canonical-v1及001–004迁移校验和保持；HTTP采用业务/用例路径，现行契约v0.6去掉config.stage并统一规则/诊断元数据。默认规则为`zeng-pnl-v3`（BTC/ETH各一个USDT币对，权重1），单币与多币共用FIXED_WEIGHT_V1计算；独立多币fixture仍使用其既有`zeng-pnl-v2`规则与指纹。版本代表完整规则身份，不代表里程碑。前端独立，M3–M4及最终系统验收待完成。
+业务口径以[Zeng对齐](zeng-alignment.md)、[需求](requirements.md)和[API](api.md)为准。金融v0.3、canonical-v1及001–004迁移校验和保持；HTTP采用业务/用例路径，现行契约v0.7去掉config.stage、统一规则/诊断元数据并完成错误分类拆分。默认规则为`zeng-pnl-v3`（BTC/ETH各一个USDT币对，权重1），单币与多币共用FIXED_WEIGHT_V1计算；独立多币fixture仍使用其既有`zeng-pnl-v2`规则与指纹。版本代表完整规则身份，不代表里程碑。前端独立，M3–M4及最终系统验收待完成。
 
 ### 里程碑与版本边界
 
@@ -147,7 +147,7 @@ HTTP 的 `BindAndValidate` 对生成请求做绑定，在 HTTP 边界用反射�
 
 ## 7. 错误、测试与全局维护
 
-- Service/Domain及HTTP适配直接使用共享pkg/errorx.Error（纯金融内核的pnl.Error由领域分类）。禁止再定义同字段requestError/apiError及Classification转接接口；固定状态码与错误信封集中在httpx，禁止按中文错误文本分类。
+- Service/Domain及HTTP适配直接使用共享pkg/errorx.Error（纯金融内核的pnl.Error由领域分类）。禁止再定义同字段requestError/apiError及Classification转接接口；固定状态码与错误信封集中在httpx，禁止按中文错误文本分类。错误码/HTTP 元数据由`script/check_errors.py`核验；目标分类与迁移见[错误分类](error-taxonomy.md)。
 - Go 测试、测试辅助代码和固定样例在仓库外的自测副本维护。对照独立预期核验金融结果、API、并发和故障回滚，测试数据不作为生产运行的依赖。M1 与 M2 的验收范围见已有正式报告。
 - 工作树使用 `make check` 做静态检查和构建，IDL 变更时运行 `make check-generated`。竞态、真实 MySQL、性能及 Compose 在本地隔离环境执行，记录实际执行范围。
 - 按业务组拆文件，不堆 utils/common，不新增提前占位的 M3 空包。新增接口同步更新 API/技术方案/验收说明；活动规范只以本文为准；变更时同步正式文档，不新增阶段流水账。
@@ -177,7 +177,7 @@ IDL 的业务注释从源文件修改并重新生成 DTO。工具指令（如go:
 
 输入只追加修订；有效选择、幂等、规范化与候选校验由领域完成。Mapper拥有账户锁和事务，在锁内执行领域提供的纯内存回调；输入、投影与data_version/rules_version同事务发布，重复不增版本。RR快照一次取得一致状态；SQL事务、连接和框架Context不可穿过端口。
 
-规则内容变更须新版本并显式验证/重建；普通重复导入不能修复投影。缺价返回null及issues，不能变0。API输出必须保留实际UTC区间/at、metric_basis、data_version/rules_version。CSV、HTTP、CLI遵守同一业务/身份基线。原限额、503阶段能力、健康/认证、退出和日志保密保持。
+规则内容变更须新版本并显式验证/重建；普通重复导入不能修复投影。缺价返回null及issues，不能变0。API输出必须保留实际UTC区间/at、metric_basis、data_version/rules_version。CSV、HTTP、CLI遵守同一业务/身份基线。原限额、501阶段能力、健康/认证、退出和日志保密保持。
 
 本仓库仅后端API、CSV、Compose，无内置前端/静态资源。M3才增加Kafka/WS/缓存/数仓实际适配，M4才签收多实例和最终负载；架构迁移不能冒充新增业务阶段完成。
 

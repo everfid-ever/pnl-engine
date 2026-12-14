@@ -50,7 +50,7 @@ func (s *PortfolioDomain) VerifyRecovery(ctx context.Context, id string) (Recove
 	}
 	storage, ok := s.storage.(ICheckpointRepository)
 	if !ok {
-		return RecoveryResult{}, errorx.New(errorx.CodeUnavailable, ReasonRecoveryUnsupported, "", "")
+		return RecoveryResult{}, errorx.New(errorx.CodeUnsupportedOperation, ReasonRecoveryUnsupported, "", "")
 	}
 	read, err := storage.RecoverySnapshot(ctx, id)
 	if err != nil {

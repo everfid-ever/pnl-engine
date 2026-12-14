@@ -66,14 +66,16 @@ func AccessLog(logger *slog.Logger) app.HandlerFunc {
 		if route == "" {
 			route = string(c.Request.URI().Path())
 		}
+		errorCode := contextString(c, httpx.ContextErrorCode)
 		logger.Info("http request",
 			"request_id", string(c.Response.Header.Peek("X-Request-ID")),
 			"route", string(c.Request.Method())+" "+route,
 			"account_id", account,
 			"data_version", contextString(c, httpx.ContextDataVersion),
 			"rules_version", contextString(c, httpx.ContextRulesVersion),
-			"error_code", contextString(c, httpx.ContextErrorCode),
+			"error_code", errorCode,
 			"error_reason", contextString(c, httpx.ContextErrorReason),
+			"retryable", httpx.Retryable(errorCode),
 			"status", c.Response.StatusCode(),
 			"duration_ms", time.Since(started).Milliseconds(),
 		)
@@ -94,12 +96,12 @@ func Guard() app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
 		p := string(c.Request.URI().Path())
 		if path.Clean(p) != p || (p != "/" && strings.HasSuffix(p, "/")) {
-			httpx.PostProcess(ctx, c, nil, nil, errorx.New(errorx.CodeNotFound, httpx.ReasonRoute, "", ""))
+			httpx.PostProcess(ctx, c, nil, nil, errorx.New(errorx.CodeRouteNotFound, httpx.ReasonRoute, "", ""))
 			c.Abort()
 			return
 		}
 		if string(c.Request.Method()) == "HEAD" {
-			httpx.PostProcess(ctx, c, nil, nil, errorx.New(errorx.CodeNotFound, httpx.ReasonRoute, "", ""))
+			httpx.PostProcess(ctx, c, nil, nil, errorx.New(errorx.CodeRouteNotFound, httpx.ReasonRoute, "", ""))
 			c.Abort()
 			return
 		}

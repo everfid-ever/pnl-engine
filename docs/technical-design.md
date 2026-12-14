@@ -53,12 +53,13 @@ etc/rules.json                    # 运行规则文件
 provider/                         # Provider / wire.go / wire_gen.go
 pkg/{errorx,jsonstrict,authn,httpx}/
 script/check_generated.py        # 只读核验：复制后执行相同的 make update
+script/check_errors.py           # 错误码常量、HTTP 元数据和字面量 code 一致性
 Makefile                          # 直接 hz update / wire / check-generated / check
 ```
 
 IDL通过原生hz生成业务DTO/Router，Controller仅绑定请求和调用Service；Service直接组装生成DTO，复用现有PortfolioDomain。Domain负责账户、修订、余额及发布不变量；Mapper持有SQL、连接、迁移和事务。纯 pnl.Engine 跨在线、离线及维护入口复用。精确数值与规则分别在同包的 decimal.go 和 rules.go，规则指纹在 rules_identity.go。显示 DTO 不作为金融状态。
 
-Provider/Wire在启动时装配并发布一次；Controller统一provider.Get()，Service/Domain不反查Provider。维护入口使用生成构造函数和cleanup；测试装配在仓库外的自测副本维护。DTO不建立单项/列表转发链，错误统一errorx.Error，严格请求适配和显示精度规则见Agents。
+Provider/Wire在启动时装配并发布一次；Controller统一provider.Get()，Service/Domain不反查Provider。维护入口使用生成构造函数和cleanup；测试装配在仓库外的自测副本维护。DTO不建立单项/列表转发链，错误统一errorx.Error，严格请求适配和显示精度规则见Agents；错误分类目标与迁移映射见[错误分类](error-taxonomy.md)。
 
 ## 3. 计算模型
 

@@ -60,7 +60,7 @@ func NotificationStream(ctx context.Context, c *app.RequestContext) {
 			}
 		}
 	}
-	httpx.PostProcess(ctx, c, nil, nil, errorx.New(errorx.CodeFeatureUnavailable, reasonM3Required, "", ""))
+	httpx.PostProcess(ctx, c, nil, nil, errorx.New(errorx.CodeNotImplemented, reasonM3Required, "", ""))
 }
 
 func writeStatus(c *app.RequestContext, status int, value string) {

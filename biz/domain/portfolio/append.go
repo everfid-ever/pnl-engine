@@ -76,7 +76,7 @@ func sourceDigest(previous string, version uint64, events []EventRecord, prices 
 // BindProjection 只绑定发布来源元数据，不修改金融状态。
 func BindProjection(p pnl.Projection, version uint64, events []EventRecord, prices []PriceRecord) (pnl.Projection, error) {
 	if p.SchemaVersion != 2 {
-		return pnl.Projection{}, errorx.New(errorx.CodeUnavailable, ReasonUnsupportedStateSchema, "", "")
+		return pnl.Projection{}, errorx.New(errorx.CodeUnsupportedData, ReasonUnsupportedStateSchema, "", "")
 	}
 	p.InputRoot = sourceDigest("", version, events, prices)
 	p.Checkpoints = append([]pnl.Checkpoint(nil), p.Checkpoints...)
@@ -84,10 +84,10 @@ func BindProjection(p pnl.Projection, version uint64, events []EventRecord, pric
 	for i, cp := range p.Checkpoints {
 		digest, _, err := pnl.CheckpointDigest(cp)
 		if err != nil || digest != cp.Digest {
-			return pnl.Projection{}, errorx.New(errorx.CodeUnavailable, ReasonCheckpointChecksum, "", "")
+			return pnl.Projection{}, errorx.New(errorx.CodeIntegrity, ReasonCheckpointChecksum, "", "")
 		}
 		if cp.SchemaVersion != pnl.CheckpointSchema || cp.ProjectionSchema != 2 {
-			return pnl.Projection{}, errorx.New(errorx.CodeUnavailable, ReasonUnsupportedCheckpointSchema, "", "")
+			return pnl.Projection{}, errorx.New(errorx.CodeUnsupportedData, ReasonUnsupportedCheckpointSchema, "", "")
 		}
 		cp.Source = &pnl.CheckpointSource{Version: version, BaseVersion: version, Format: pnl.AppendCoverageFormat}
 		cp.InputDigest = p.InputRoot

@@ -139,7 +139,7 @@ interface ApiErrorBody {
 
 request.ts注入Authorization: Bearer TOKEN，禁止在请求参数/URL里传Token，Axios请求接受signal。Token保存在不启用persist的session store，连接成功清空输入框；退出、401或页面刷新后重新连接。断开连接先取消全部请求，再清空Query缓存和页面结果，并更新sessionEpoch，阻止旧请求回写。Token本身不进入queryKey、路由、local/sessionStorage、VITE环境、日志或错误上报。
 
-错误对象保留httpStatus/code/reason/field/event_id/request_id，页面按稳定分类处理而不解析中文message。401统一清会话；409 DATA_CHANGED清历史分页再从第一页加载；400/422定位参数；503 FEATURE_UNAVAILABLE展示当前阶段未启用；UNAVAILABLE显示依赖不可用；网络/超时给出重试操作。取消请求不弹错误。写请求不自动重试，超时/5xx标记可能已提交，原身份/原修订重新确认，不制造新ID。
+错误对象保留httpStatus/code/reason/field/event_id/request_id，页面按稳定分类处理而不解析中文message。401统一清会话；409 DATA_CHANGED清历史分页再从第一页加载；409 UNSUPPORTED_DATA提示显式重建；400/422定位参数；501 NOT_IMPLEMENTED展示当前阶段未启用；503 UNAVAILABLE显示依赖不可用；网络/超时给出重试操作。取消请求不弹错误。写请求不自动重试，超时/5xx标记可能已提交，原身份/原修订重新确认，不制造新ID。
 
 ## 6. 查询状态与一致快照
 
@@ -195,7 +195,7 @@ Recharts仅允许将已知且有限的值转Number绘图，保留rawValue供tool
 
 开发时Vite提供前端页面，按 `/account/`、`/config/`、`/event/`、`/valuation_price/`、`/analysis/`、`/notification/` 前缀代理到后端 origin，保留原路径。Axios baseURL 使用空字符串（同域）或后端 origin；接口函数传完整业务路径，如 `/account/list`。健康接口按需单独代理。页面 `/accounts/...` 的路由参数只用于前端状态，HTTP账户通过query/body发送。
 
-生产网关把上述业务前缀和健康路径优先转发到Go；API 的401/404/503原样返回，其余前端页面才允许SPA fallback。前端静态资源与后端分别发布，部署后检查深链接与业务404，后端不读前端dist。
+生产网关把上述业务前缀和健康路径优先转发到Go；API 的401/404/501/503原样返回，其余前端页面才允许SPA fallback。前端静态资源与后端分别发布，部署后检查深链接与业务404，后端不读前端dist。
 
 当前Go未提供跨源CORS。优先采用同域反向代理；若将来确定必须跨源部署，再单独设计允许Origin、Authorization预检及凭据策略并补齐后端测试后启用。M3启用后，网关再支持/notification/stream升级和已定义认证消息；web=false与websocket能力是独立字段，不因此删除WS计划。
 

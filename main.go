@@ -66,7 +66,7 @@ func run(ctx context.Context, c conf.Config, logger *slog.Logger) error {
 		server.WithMaxRequestBodySize(int(httpx.BodyBytes)*4),
 	)
 	h.NoRoute(func(ctx context.Context, c *app.RequestContext) {
-		httpx.PostProcess(ctx, c, nil, nil, errorx.New(errorx.CodeNotFound, "ROUTE", "", ""))
+		httpx.PostProcess(ctx, c, nil, nil, errorx.New(errorx.CodeRouteNotFound, httpx.ReasonRoute, "", ""))
 	})
 	// 中间件顺序：请求 ID → 超时 → 审计 → panic 恢复 → 认证 → 路径守卫。
 	// 审计位于外层，能够记录认证失败或 panic 之后的最终响应。

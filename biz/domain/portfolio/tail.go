@@ -80,7 +80,7 @@ func overlayTail(snap AppendSnapshot, events []EventRecord, prices []PriceRecord
 			continue
 		}
 		if e.OccurredAt.Before(at) {
-			return nil, nil, errorx.New(errorx.CodeUnavailable, ReasonUnsafeTailEvent, "", e.ID)
+			return nil, nil, errorx.New(errorx.CodeIntegrity, ReasonUnsafeTailEvent, "", e.ID)
 		}
 		effective[e.ID] = e
 	}
@@ -92,7 +92,7 @@ func overlayTail(snap AppendSnapshot, events []EventRecord, prices []PriceRecord
 	for _, row := range prices {
 		p := row.Price
 		if !p.ObservedAt.After(at) {
-			return nil, nil, errorx.New(errorx.CodeUnavailable, ReasonUnsafeTailPrice, "", "")
+			return nil, nil, errorx.New(errorx.CodeIntegrity, ReasonUnsafeTailPrice, "", "")
 		}
 		observations[priceIdentity{p.Asset, p.ObservedAt}] = p
 	}

@@ -21,7 +21,7 @@ func (s *PortfolioDomain) ImportEvents(ctx context.Context, id string, events []
 		return WriteResult{}, errorx.New(errorx.CodeInvalidRequest, ReasonEmptyBatch, "events", "")
 	}
 	if len(events) > s.limits.EventsPerBatch {
-		return WriteResult{}, errorx.New(errorx.CodeBatchTooLarge, ReasonEvents, "events", "")
+		return WriteResult{}, errorx.New(errorx.CodeBatchLimitExceeded, ReasonEvents, "events", "")
 	}
 	now, err := s.clock()
 	if err != nil {
@@ -71,7 +71,7 @@ func (s *PortfolioDomain) ImportPrices(ctx context.Context, id string, prices []
 		return WriteResult{}, errorx.New(errorx.CodeInvalidRequest, ReasonEmptyBatch, "prices", "")
 	}
 	if len(prices) > s.limits.PricesPerBatch {
-		return WriteResult{}, errorx.New(errorx.CodeBatchTooLarge, ReasonPrices, "prices", "")
+		return WriteResult{}, errorx.New(errorx.CodeBatchLimitExceeded, ReasonPrices, "prices", "")
 	}
 	now, err := s.clock()
 	if err != nil {

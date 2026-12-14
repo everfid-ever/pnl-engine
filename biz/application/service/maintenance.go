@@ -32,7 +32,7 @@ type IMaintenanceMapper interface{ Migrate(context.Context) error }
 
 func (s *MaintenanceService) Migrate(ctx context.Context) error {
 	if s.Database == nil {
-		return errorx.New(errorx.CodeUnavailable, portfolio.ReasonMigrationUnsupported, "", "")
+		return errorx.New(errorx.CodeUnsupportedOperation, portfolio.ReasonMigrationUnsupported, "", "")
 	}
 	return s.Database.Migrate(ctx)
 }

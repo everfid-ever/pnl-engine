@@ -278,7 +278,7 @@ func batch(b []byte, name string, limit int) (string, []json.RawMessage, error) 
 		return "", nil, invalid("/" + name)
 	}
 	if len(rows) > limit {
-		return "", nil, errorx.New(errorx.CodeBatchTooLarge, strings.ToUpper(name), "/"+name, "")
+		return "", nil, errorx.New(errorx.CodeBatchLimitExceeded, strings.ToUpper(name), "/"+name, "")
 	}
 	return id, rows, nil
 }

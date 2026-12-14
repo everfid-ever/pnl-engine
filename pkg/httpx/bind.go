@@ -33,11 +33,11 @@ func readBody(c *app.RequestContext) ([]byte, error) {
 		}
 	}
 	if c.Request.Header.ContentLength() > int(BodyBytes) {
-		return nil, errorx.New(errorx.CodeBatchTooLarge, ReasonBodyBytes, "body", "")
+		return nil, errorx.New(errorx.CodePayloadTooLarge, ReasonBodyBytes, "body", "")
 	}
 	body := c.Request.Body()
 	if int64(len(body)) > BodyBytes {
-		return nil, errorx.New(errorx.CodeBatchTooLarge, ReasonBodyBytes, "body", "")
+		return nil, errorx.New(errorx.CodePayloadTooLarge, ReasonBodyBytes, "body", "")
 	}
 	if err := jsonstrict.Validate(body, false); err != nil {
 		return nil, invalid("body")

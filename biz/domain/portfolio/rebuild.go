@@ -25,7 +25,7 @@ func (s *PortfolioDomain) RebuildProjection(ctx context.Context, id string) (Wri
 	}
 	storage, ok := s.storage.(IProjectionRepository)
 	if !ok {
-		return WriteResult{}, errorx.New(errorx.CodeUnavailable, ReasonRebuildUnsupported, "", "")
+		return WriteResult{}, errorx.New(errorx.CodeUnsupportedOperation, ReasonRebuildUnsupported, "", "")
 	}
 	now, err := s.clock()
 	if err != nil {

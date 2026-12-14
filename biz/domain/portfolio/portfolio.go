@@ -43,10 +43,12 @@ func classify(err error) error {
 	if errors.As(err, &core) {
 		code := errorx.CodeValidationFailed
 		switch core.Reason {
-		case pnl.ReasonInputConflict, pnl.ReasonRevisionConflict:
-			code = core.Reason
+		case pnl.ReasonInputConflict:
+			code = errorx.CodeInputConflict
+		case pnl.ReasonRevisionConflict:
+			code = errorx.CodeRevisionConflict
 		case pnl.ReasonInvalidSparseState:
-			code = errorx.CodeUnavailable
+			code = errorx.CodeIntegrity
 		case pnl.ReasonProjectionRows, pnl.ReasonCheckpointSize:
 			code = errorx.CodeLimitExceeded
 		}
@@ -57,7 +59,7 @@ func classify(err error) error {
 	case errors.Is(err, ErrNotFound):
 		code, reason = errorx.CodeNotFound, ReasonAccount
 	case errors.Is(err, ErrAccountExists):
-		code, reason = errorx.CodeAccountExists, ReasonNameMismatch
+		code, reason = errorx.CodeAccountConflict, ReasonNameMismatch
 	case errors.Is(err, ErrAccountLimit):
 		code, reason = errorx.CodeLimitExceeded, ReasonAccounts
 	case errors.Is(err, ErrUnavailable):
@@ -105,7 +107,7 @@ func checkAccount(id string) error {
 func (s *PortfolioDomain) clock() (time.Time, error) {
 	t := s.now().UTC().Truncate(time.Microsecond)
 	if t.Year() < 1000 || t.Year() > 9999 {
-		return time.Time{}, errorx.New(errorx.CodeUnavailable, ReasonInvalidClock, "", "")
+		return time.Time{}, errorx.New(errorx.CodeInternalError, ReasonInvalidClock, "", "")
 	}
 	return t, nil
 }

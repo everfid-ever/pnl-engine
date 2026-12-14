@@ -1,6 +1,8 @@
 # M1接口验收报告
 
-更新：2026-12-13 · HTTP契约v0.6 · 金融v0.3 / 默认zeng-pnl-v3 · 固定时钟：2026-12-09T12:00:00Z
+> v0.7 错误分类已落地：API-04/06 的批次条数改为 422 `BATCH_LIMIT_EXCEEDED`，API-15 改为 501 `NOT_IMPLEMENTED`。以下 107/107 为 v0.6 历史记录，需在仓库外测试副本按新预期重跑。
+
+更新：2026-12-14 · HTTP契约v0.7 · 金融v0.3 / 默认zeng-pnl-v3 · 固定时钟：2026-12-09T12:00:00Z
 
 ## 1. 验收结论
 
@@ -29,7 +31,7 @@ M1的14个REST操作均有正常及异常场景，合计104个用例；另有3�
 | API-01 | `POST /account/create` | 2 / 6 | 200/201/400/401/409 | PASS / PASS |
 | API-02 | `GET /account/list` | 2 / 2 | 200/400/401 | PASS / PASS |
 | API-03 | `GET /config/get` | 1 / 2 | 200/400/401 | PASS / PASS |
-| API-04 | `POST /event/import` | 5 / 10 | 200/400/401/404/409/413/500 | PASS / PASS |
+| API-04 | `POST /event/import` | 5 / 10 | 200/400/401/404/409/413/422/500 | PASS / PASS |
 | API-05 | `GET /event/list` | 5 / 5 | 200/400/401/404/409 | PASS / PASS |
 | API-06 | `POST /valuation_price/import` | 4 / 8 | 200/400/401/404/413/422/500 | PASS / PASS |
 | API-07 | `GET /analysis/balances` | 3 / 6 | 200/400/401/404 | PASS / PASS |
@@ -41,7 +43,7 @@ M1的14个REST操作均有正常及异常场景，合计104个用例；另有3�
 | API-13 | `GET /analysis/asset_allocation` | 2 / 4 | 200/400/401/404 | PASS / PASS |
 | API-14 | `GET /analysis/btc_benchmark` | 2 / 5 | 200/400/401/404/422 | PASS / PASS |
 
-通知占位 API-15 的验收状态为503 M3_REQUIRED、401未认证、400未知query均PASS；未进行WebSocket升级或通知推送验收。
+通知占位 API-15 的验收状态为501 NOT_IMPLEMENTED、401未认证、400未知query均PASS；未进行WebSocket升级或通知推送验收。
 
 ## 4. 独立预期核对
 
@@ -110,7 +112,7 @@ M1的14个REST操作均有正常及异常场景，合计104个用例；另有3�
 | API-04/revision_gap | 跳到revision3，409且原状态不变 | 409 | PASS | PASS |
 | API-04/content_conflict | 相同身份与修订异内容409，原状态不变 | 409 | PASS | PASS |
 | API-04/invalid_batch | 第二条sequence是JSON数字，整批拒绝且第一条不落库 | 400 | PASS | PASS |
-| API-04/batch_limit | 501条事件触发413，版本不变 | 413 | PASS | PASS |
+| API-04/batch_limit | 501条事件触发422，版本不变 | 422 | PASS | PASS |
 | API-04/unknown_account | 不存在账户404 | 404 | PASS | PASS |
 | API-04/unauthorized | 缺少Bearer返回401且不泄露业务数据 | 401 | PASS | PASS |
 | API-04/post_query | POST禁止query账户与body账户冲突，且不写入 | 400 | PASS | PASS |
@@ -132,7 +134,7 @@ M1的14个REST操作均有正常及异常场景，合计104个用例；另有3�
 | API-06/invalid_decimal | 科学计数法400，原状态不变 | 400 | PASS | PASS |
 | API-06/negative_price | 负价格422 INVALID_PRICE，原状态不变 | 422 | PASS | PASS |
 | API-06/missing_account | 缺少账户400 | 400 | PASS | PASS |
-| API-06/batch_limit | 1001条价格触发413，原版本不变 | 413 | PASS | PASS |
+| API-06/batch_limit | 1001条价格触发422，原版本不变 | 422 | PASS | PASS |
 | API-06/unknown_account | 不存在账户404 | 404 | PASS | PASS |
 | API-06/unauthorized | 缺少Bearer返回401且不泄露业务数据 | 401 | PASS | PASS |
 | API-06/post_query | POST禁止query账户与body账户冲突，且不写入 | 400 | PASS | PASS |
@@ -190,7 +192,7 @@ M1的14个REST操作均有正常及异常场景，合计104个用例；另有3�
 | API-14/missing_account | 缺少账户400 | 400 | PASS | PASS |
 | API-14/unknown_account | 不存在账户404 | 404 | PASS | PASS |
 | API-14/unauthorized | 缺少Bearer返回401且不泄露业务数据 | 401 | PASS | PASS |
-| API-15/unavailable | 通知属于M3，当前固定503 M3_REQUIRED | 503 | PASS | PASS |
+| API-15/unavailable | 通知属于M3，当前固定501 NOT_IMPLEMENTED | 501 | PASS | PASS |
 | API-15/unknown_query | 占位接口也拒绝未知query | 400 | PASS | PASS |
 | API-15/unauthorized | 缺少Bearer返回401且不泄露业务数据 | 401 | PASS | PASS |
 
