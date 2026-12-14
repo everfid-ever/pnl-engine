@@ -1,5 +1,7 @@
 package errno
 
+type Code string
+
 // 稳定的错误分类码。HTTP 状态和对外消息由 pkg/httpx 按这些码统一映射。
 const (
 	CodeInvalidRequest       = "INVALID_REQUEST"

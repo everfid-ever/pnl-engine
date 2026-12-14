@@ -44,7 +44,7 @@ func Recover() app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
 		defer func() {
 			if recover() != nil {
-				httpx.PostProcess(ctx, c, nil, nil, errorx.New(errno.CodeInternalError, "", "", ""))
+				httpx.PostProcess(ctx, c, nil, errorx.New(errno.CodeInternalError, "", "", ""))
 			}
 		}()
 		c.Next(ctx)
@@ -97,12 +97,12 @@ func Guard() app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
 		p := string(c.Request.URI().Path())
 		if path.Clean(p) != p || (p != "/" && strings.HasSuffix(p, "/")) {
-			httpx.PostProcess(ctx, c, nil, nil, errorx.New(errno.CodeRouteNotFound, errno.ReasonRoute, "", ""))
+			httpx.PostProcess(ctx, c, nil, errorx.New(errno.CodeRouteNotFound, errno.ReasonRoute, "", ""))
 			c.Abort()
 			return
 		}
 		if string(c.Request.Method()) == "HEAD" {
-			httpx.PostProcess(ctx, c, nil, nil, errorx.New(errno.CodeRouteNotFound, errno.ReasonRoute, "", ""))
+			httpx.PostProcess(ctx, c, nil, errorx.New(errno.CodeRouteNotFound, errno.ReasonRoute, "", ""))
 			c.Abort()
 			return
 		}

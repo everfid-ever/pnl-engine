@@ -15,10 +15,10 @@ import (
 func GetConfig(ctx context.Context, c *app.RequestContext) {
 	var req api.GetConfigReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
-		httpx.PostProcess(ctx, c, &req, nil, err)
+		httpx.PostProcess(ctx, c, nil, err)
 		return
 	}
 	p := provider.Get()
 	resp, err := p.ConfigService.GetConfig(ctx, &req)
-	httpx.PostProcess(ctx, c, &req, resp, err)
+	httpx.PostProcess(ctx, c, resp, err)
 }

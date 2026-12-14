@@ -12,7 +12,11 @@ import (
 	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
-const BodyBytes int64 = 2 << 20
+const (
+	// BodyBytes 是业务请求体上限；Hertz 层预留更宽空间，让业务统一返回错误信封。
+	BodyBytes           int64 = 2 << 20
+	MaxRequestBodyBytes int64 = BodyBytes * 4
+)
 
 func invalid(field string) error {
 	return errorx.New(errno.CodeInvalidRequest, errno.ReasonInvalidFormat, field, "")

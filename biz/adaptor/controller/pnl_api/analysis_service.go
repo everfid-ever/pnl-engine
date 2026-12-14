@@ -15,60 +15,60 @@ import (
 func GetPositions(ctx context.Context, c *app.RequestContext) {
 	var req api.GetPositionsReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
-		httpx.PostProcess(ctx, c, &req, nil, err)
+		httpx.PostProcess(ctx, c, nil, err)
 		return
 	}
 	p := provider.Get()
 	resp, err := p.AnalysisService.GetPositions(ctx, &req)
-	httpx.PostProcess(ctx, c, &req, resp, err)
+	httpx.PostProcess(ctx, c, resp, err)
 }
 func GetSummary(ctx context.Context, c *app.RequestContext) {
 	var req api.GetSummaryReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
-		httpx.PostProcess(ctx, c, &req, nil, err)
+		httpx.PostProcess(ctx, c, nil, err)
 		return
 	}
 	p := provider.Get()
 	resp, err := p.AnalysisService.GetSummary(ctx, &req)
-	httpx.PostProcess(ctx, c, &req, resp, err)
+	httpx.PostProcess(ctx, c, resp, err)
 }
 func GetDaily(ctx context.Context, c *app.RequestContext) {
 	var req api.GetDailyReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
-		httpx.PostProcess(ctx, c, &req, nil, err)
+		httpx.PostProcess(ctx, c, nil, err)
 		return
 	}
 	p := provider.Get()
 	resp, err := p.AnalysisService.GetDaily(ctx, &req)
-	httpx.PostProcess(ctx, c, &req, resp, err)
+	httpx.PostProcess(ctx, c, resp, err)
 }
 func GetTradePNL(ctx context.Context, c *app.RequestContext) {
 	var req api.GetTradePNLReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
-		httpx.PostProcess(ctx, c, &req, nil, err)
+		httpx.PostProcess(ctx, c, nil, err)
 		return
 	}
 	p := provider.Get()
 	resp, err := p.AnalysisService.GetTradePNL(ctx, &req)
-	httpx.PostProcess(ctx, c, &req, resp, err)
+	httpx.PostProcess(ctx, c, resp, err)
 }
 func GetAllocation(ctx context.Context, c *app.RequestContext) {
 	var req api.GetAllocationReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
-		httpx.PostProcess(ctx, c, &req, nil, err)
+		httpx.PostProcess(ctx, c, nil, err)
 		return
 	}
 	p := provider.Get()
 	resp, err := p.AnalysisService.GetAllocation(ctx, &req)
-	httpx.PostProcess(ctx, c, &req, resp, err)
+	httpx.PostProcess(ctx, c, resp, err)
 }
 func GetBTCBenchmark(ctx context.Context, c *app.RequestContext) {
 	var req api.GetBTCBenchmarkReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
-		httpx.PostProcess(ctx, c, &req, nil, err)
+		httpx.PostProcess(ctx, c, nil, err)
 		return
 	}
 	p := provider.Get()
 	resp, err := p.AnalysisService.GetBTCBenchmark(ctx, &req)
-	httpx.PostProcess(ctx, c, &req, resp, err)
+	httpx.PostProcess(ctx, c, resp, err)
 }

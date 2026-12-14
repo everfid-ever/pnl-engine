@@ -41,7 +41,7 @@ func classify(err error) error {
 	}
 	var core *pnl.Error
 	if errors.As(err, &core) {
-		code := errno.CodeValidationFailed
+		code := errno.Code(errno.CodeValidationFailed)
 		switch core.Reason {
 		case errno.ReasonInputConflict:
 			code = errno.CodeInputConflict
@@ -54,7 +54,7 @@ func classify(err error) error {
 		}
 		return errorx.Wrap(code, core.Reason, core.Field, core.EventID, err)
 	}
-	code, reason := errno.CodeInternalError, errno.ReasonStorageOrCalculationFailure
+	code, reason := errno.Code(errno.CodeInternalError), errno.Reason(errno.ReasonStorageOrCalculationFailure)
 	switch {
 	case errors.Is(err, ErrNotFound):
 		code, reason = errno.CodeNotFound, errno.ReasonAccount

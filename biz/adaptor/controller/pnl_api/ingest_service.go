@@ -15,30 +15,30 @@ import (
 func ImportEvents(ctx context.Context, c *app.RequestContext) {
 	var req api.ImportEventsReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
-		httpx.PostProcess(ctx, c, &req, nil, err)
+		httpx.PostProcess(ctx, c, nil, err)
 		return
 	}
 	p := provider.Get()
 	resp, err := p.IngestService.ImportEvents(ctx, &req)
-	httpx.PostProcess(ctx, c, &req, resp, err)
+	httpx.PostProcess(ctx, c, resp, err)
 }
 func GetEvents(ctx context.Context, c *app.RequestContext) {
 	var req api.GetEventsReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
-		httpx.PostProcess(ctx, c, &req, nil, err)
+		httpx.PostProcess(ctx, c, nil, err)
 		return
 	}
 	p := provider.Get()
 	resp, err := p.IngestService.GetEvents(ctx, &req)
-	httpx.PostProcess(ctx, c, &req, resp, err)
+	httpx.PostProcess(ctx, c, resp, err)
 }
 func ImportPrices(ctx context.Context, c *app.RequestContext) {
 	var req api.ImportPricesReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
-		httpx.PostProcess(ctx, c, &req, nil, err)
+		httpx.PostProcess(ctx, c, nil, err)
 		return
 	}
 	p := provider.Get()
 	resp, err := p.IngestService.ImportPrices(ctx, &req)
-	httpx.PostProcess(ctx, c, &req, resp, err)
+	httpx.PostProcess(ctx, c, resp, err)
 }

@@ -12,18 +12,22 @@ import (
 	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
+// nonInputCodes 表示不应被改写成具体输入行/事件身份的错误类别。
+var nonInputCodes = map[errno.Code]bool{
+	errno.CodeInternalError:        true,
+	errno.CodeUnavailable:          true,
+	errno.CodeNotFound:             true,
+	errno.CodeIntegrity:            true,
+	errno.CodeUnsupportedData:      true,
+	errno.CodeUnsupportedOperation: true,
+	errno.CodeNotImplemented:       true,
+}
+
 // inputFailure 把领域错误还原成请求中的具体行号/事件身份，
-// 便于客户端定位；INTERNAL/UNAVAILABLE/NOT_FOUND 保持原样，避免泄露内部细节。
+// 便于客户端定位；内部/不可用/不支持类错误保持原样，避免泄露内部细节。
 func inputFailure(err error, kind string, events []pnl.Event) error {
 	var e *errorx.Error
-	if !errors.As(err, &e) ||
-		e.Code == errno.CodeInternalError ||
-		e.Code == errno.CodeUnavailable ||
-		e.Code == errno.CodeNotFound ||
-		e.Code == errno.CodeIntegrity ||
-		e.Code == errno.CodeUnsupportedData ||
-		e.Code == errno.CodeUnsupportedOperation ||
-		e.Code == errno.CodeNotImplemented {
+	if !errors.As(err, &e) || nonInputCodes[e.Code] {
 		return err
 	}
 	field := "/" + kind

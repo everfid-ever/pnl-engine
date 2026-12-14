@@ -15,20 +15,20 @@ import (
 func CreateAccount(ctx context.Context, c *app.RequestContext) {
 	var req api.CreateAccountReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
-		httpx.PostProcess(ctx, c, &req, nil, err)
+		httpx.PostProcess(ctx, c, nil, err)
 		return
 	}
 	p := provider.Get()
 	resp, err := p.AccountService.CreateAccount(ctx, &req)
-	httpx.PostProcess(ctx, c, &req, resp, err)
+	httpx.PostProcess(ctx, c, resp, err)
 }
 func ListAccounts(ctx context.Context, c *app.RequestContext) {
 	var req api.ListAccountsReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
-		httpx.PostProcess(ctx, c, &req, nil, err)
+		httpx.PostProcess(ctx, c, nil, err)
 		return
 	}
 	p := provider.Get()
 	resp, err := p.AccountService.ListAccounts(ctx, &req)
-	httpx.PostProcess(ctx, c, &req, resp, err)
+	httpx.PostProcess(ctx, c, resp, err)
 }

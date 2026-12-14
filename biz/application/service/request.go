@@ -26,6 +26,7 @@ func requestValues(req requestSource) (url.Values, error) {
 			values.Set(name, *value)
 		}
 	}
+	// 新增查询接口时必须在这里登记字段映射；POST 正文由 body() 处理。
 	switch v := req.(type) {
 	case *api.CreateAccountReq, *api.ListAccountsReq, *api.GetConfigReq,
 		*api.ImportEventsReq, *api.ImportPricesReq:

@@ -27,7 +27,7 @@ func Readyz(ctx context.Context, c *app.RequestContext) {
 
 func health(ctx context.Context, c *app.RequestContext, ready bool) {
 	if string(c.Request.URI().QueryString()) != "" {
-		httpx.PostProcess(ctx, c, nil, nil, errorx.New(errno.CodeInvalidRequest, errno.ReasonInvalidFormat, "query", ""))
+		httpx.PostProcess(ctx, c, nil, errorx.New(errno.CodeInvalidRequest, errno.ReasonInvalidFormat, "query", ""))
 		return
 	}
 	status, value := 200, "ok"
@@ -45,23 +45,23 @@ func health(ctx context.Context, c *app.RequestContext, ready bool) {
 // NotificationStream 是 M3 交付前的占位入口：校验请求形状后明确返回未启用。
 func NotificationStream(ctx context.Context, c *app.RequestContext) {
 	if c.Request.Header.ContentLength() != 0 || len(c.Request.Header.Peek("Transfer-Encoding")) > 0 {
-		httpx.PostProcess(ctx, c, nil, nil, errorx.New(errno.CodeInvalidRequest, errno.ReasonInvalidFormat, "body", ""))
+		httpx.PostProcess(ctx, c, nil, errorx.New(errno.CodeInvalidRequest, errno.ReasonInvalidFormat, "body", ""))
 		return
 	}
 	if raw := string(c.Request.URI().QueryString()); raw != "" {
 		values, err := url.ParseQuery(raw)
 		if err != nil || len(values) > 1 || len(values["account_id"]) > 1 {
-			httpx.PostProcess(ctx, c, nil, nil, errorx.New(errno.CodeInvalidRequest, errno.ReasonInvalidFormat, "query", ""))
+			httpx.PostProcess(ctx, c, nil, errorx.New(errno.CodeInvalidRequest, errno.ReasonInvalidFormat, "query", ""))
 			return
 		}
 		for key := range values {
 			if key != "account_id" {
-				httpx.PostProcess(ctx, c, nil, nil, errorx.New(errno.CodeInvalidRequest, errno.ReasonInvalidFormat, "query", ""))
+				httpx.PostProcess(ctx, c, nil, errorx.New(errno.CodeInvalidRequest, errno.ReasonInvalidFormat, "query", ""))
 				return
 			}
 		}
 	}
-	httpx.PostProcess(ctx, c, nil, nil, errorx.New(errno.CodeNotImplemented, reasonM3Required, "", ""))
+	httpx.PostProcess(ctx, c, nil, errorx.New(errno.CodeNotImplemented, reasonM3Required, "", ""))
 }
 
 func writeStatus(c *app.RequestContext, status int, value string) {

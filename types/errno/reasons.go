@@ -1,5 +1,7 @@
 package errno
 
+type Reason string
+
 // 稳定的错误原因码。领域包只 re-export 兼容别名，实际值以本包为准。
 const (
 	ReasonInvalidFormat = "INVALID_FORMAT"

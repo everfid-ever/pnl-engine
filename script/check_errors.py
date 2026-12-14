@@ -23,11 +23,10 @@ def main() -> int:
         return fail("no error code constants found")
 
     meta_src = META_FILE.read_text()
-    marker = "var codeMeta = map[string]codeMetaInfo{"
-    start = meta_src.find(marker)
-    if start < 0:
+    match = re.search(r"var codeMeta = map\[[^\]]+\]codeMetaInfo\{", meta_src)
+    if not match:
         return fail("codeMeta map not found")
-    rest = meta_src[start + len(marker):]
+    rest = meta_src[match.end():]
     end = rest.find("\n}\n")
     if end < 0:
         return fail("codeMeta map closing brace not found")

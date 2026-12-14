@@ -61,10 +61,10 @@ func run(ctx context.Context, c conf.Config, logger *slog.Logger) error {
 		server.WithExitWaitTime(c.ShutdownTimeout),
 		// 请求体业务上限由 httpx.BindAndValidate 按统一错误信封拒绝；
 		// Hertz 层保留更宽的上限，避免先于业务校验返回非契约响应。
-		server.WithMaxRequestBodySize(int(httpx.BodyBytes)*4),
+		server.WithMaxRequestBodySize(int(httpx.MaxRequestBodyBytes)),
 	)
 	h.NoRoute(func(ctx context.Context, c *app.RequestContext) {
-		httpx.PostProcess(ctx, c, nil, nil, errorx.New(errno.CodeRouteNotFound, errno.ReasonRoute, "", ""))
+		httpx.PostProcess(ctx, c, nil, errorx.New(errno.CodeRouteNotFound, errno.ReasonRoute, "", ""))
 	})
 	// 中间件顺序：请求 ID → 超时 → 审计 → panic 恢复 → 认证 → 路径守卫。
 	// 审计位于外层，能够记录认证失败或 panic 之后的最终响应。
@@ -91,7 +91,7 @@ func run(ctx context.Context, c conf.Config, logger *slog.Logger) error {
 	case <-started:
 	case err := <-errCh:
 		if err != nil {
-			return fmt.Errorf("HTTP server failed")
+			return fmt.Errorf("HTTP server failed: %w", err)
 		}
 		return nil
 	}
@@ -99,7 +99,7 @@ func run(ctx context.Context, c conf.Config, logger *slog.Logger) error {
 	select {
 	case err := <-errCh:
 		if err != nil {
-			return fmt.Errorf("HTTP server failed")
+			return fmt.Errorf("HTTP server failed: %w", err)
 		}
 		return nil
 	case <-ctx.Done():
@@ -108,7 +108,7 @@ func run(ctx context.Context, c conf.Config, logger *slog.Logger) error {
 		if err := h.Shutdown(shutdownCtx); err != nil {
 			_ = h.Close()
 			<-errCh
-			return fmt.Errorf("HTTP shutdown deadline exceeded")
+			return fmt.Errorf("HTTP shutdown deadline exceeded: %w", err)
 		}
 		<-errCh
 		logger.Info("http server stopped")

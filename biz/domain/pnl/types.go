@@ -5,12 +5,17 @@ import (
 	"time"
 
 	"github.com/everfid-ever/pnl-engine/types/enum"
+	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
-type Error struct{ Reason, EventID, Field string }
+type Error struct {
+	Reason  errno.Reason
+	EventID string
+	Field   string
+}
 
-func (e *Error) Error() string               { return e.Reason + ": " + e.EventID + " " + e.Field }
-func invalid(reason, id, field string) error { return &Error{reason, id, field} }
+func (e *Error) Error() string                            { return string(e.Reason) + ": " + e.EventID + " " + e.Field }
+func invalid(reason errno.Reason, id, field string) error { return &Error{reason, id, field} }
 
 type Basis = enum.Basis
 

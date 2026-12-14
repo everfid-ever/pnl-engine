@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/http"
 
 	"github.com/cloudwego/hertz/pkg/app"
 
@@ -20,7 +19,7 @@ type codeMetaInfo struct {
 }
 
 // codeMeta 是错误码到 HTTP 语义的唯一映射；新增 code 必须同时补齐状态、消息和可重试性。
-var codeMeta = map[string]codeMetaInfo{
+var codeMeta = map[errno.Code]codeMetaInfo{
 	errno.CodeInvalidRequest:       {Status: 400, Message: "请求格式错误"},
 	errno.CodeUnauthorized:         {Status: 401, Message: "认证失败"},
 	errno.CodeRouteNotFound:        {Status: 404, Message: "请求路径不存在"},
@@ -43,7 +42,7 @@ var codeMeta = map[string]codeMetaInfo{
 
 // Retryable 表示该错误码是否通常属于可重试的临时故障。
 func Retryable(code string) bool {
-	return codeMeta[code].Retryable
+	return codeMeta[errno.Code(code)].Retryable
 }
 
 type errorDetails struct {
@@ -78,9 +77,9 @@ func ErrorResponse(err error, id string) (int, any, string, string) {
 	}
 	var details *errorDetails
 	if e.Code != errno.CodeInternalError && (e.Reason != "" || e.Field != "" || e.EventID != "") {
-		details = &errorDetails{e.Reason, e.Field, e.EventID}
+		details = &errorDetails{string(e.Reason), e.Field, e.EventID}
 	}
-	return meta.Status, errorEnvelope{errorContent{e.Code, meta.Message, details}, id}, e.Code, e.Reason
+	return meta.Status, errorEnvelope{errorContent{string(e.Code), meta.Message, details}, id}, string(e.Code), string(e.Reason)
 }
 func Marshal(status int, value any, id string) (int, []byte) {
 	b, err := json.Marshal(value)
@@ -90,19 +89,13 @@ func Marshal(status int, value any, id string) (int, []byte) {
 	}
 	return status, append(b, '\n')
 }
-func Write(w http.ResponseWriter, status int, value any) {
-	status, b := Marshal(status, value, w.Header().Get("X-Request-ID"))
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(status)
-	_, _ = w.Write(b)
-}
 
 type Response interface {
 	GetMeta() *base.Meta
 	GetHTTPStatus() int32
 }
 
-func PostProcess(ctx context.Context, c *app.RequestContext, req, resp any, err error) {
+func PostProcess(ctx context.Context, c *app.RequestContext, resp any, err error) {
 	id := string(c.Response.Header.Peek("X-Request-ID"))
 	status := 200
 	value := resp

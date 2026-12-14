@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
-	"strings"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
@@ -17,7 +16,7 @@ var ordinary = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?$`)
 var digits = regexp.MustCompile(`^[0-9]+$`)
 var eventSyntax = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$`)
 
-func business(reason, field string) error {
+func business(reason errno.Reason, field string) error {
 	return errorx.New(errno.CodeValidationFailed, reason, field, "")
 }
 
@@ -279,7 +278,11 @@ func batch(b []byte, name string, limit int) (string, []json.RawMessage, error) 
 		return "", nil, invalid("/" + name)
 	}
 	if len(rows) > limit {
-		return "", nil, errorx.New(errno.CodeBatchLimitExceeded, strings.ToUpper(name), "/"+name, "")
+		reason := errno.Reason(errno.ReasonEvents)
+		if name == "prices" {
+			reason = errno.ReasonPrices
+		}
+		return "", nil, errorx.New(errno.CodeBatchLimitExceeded, reason, "/"+name, "")
 	}
 	return id, rows, nil
 }
