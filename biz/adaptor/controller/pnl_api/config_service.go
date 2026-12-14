@@ -6,14 +6,13 @@ import (
 	"context"
 
 	"github.com/cloudwego/hertz/pkg/app"
-
-	config1 "github.com/everfid-ever/pnl-engine/biz/application/dto/config"
+	api "github.com/everfid-ever/pnl-engine/biz/application/dto/pnl_api"
 	"github.com/everfid-ever/pnl-engine/pkg/httpx"
 	"github.com/everfid-ever/pnl-engine/provider"
 )
 
 func GetConfig(ctx context.Context, c *app.RequestContext) {
-	var req config1.GetConfigReq
+	var req api.GetConfigReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
 		httpx.PostProcess(ctx, c, &req, nil, err)
 		return

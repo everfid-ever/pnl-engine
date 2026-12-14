@@ -6,14 +6,13 @@ import (
 	"context"
 
 	"github.com/cloudwego/hertz/pkg/app"
-
-	ingest1 "github.com/everfid-ever/pnl-engine/biz/application/dto/ingest"
+	api "github.com/everfid-ever/pnl-engine/biz/application/dto/pnl_api"
 	"github.com/everfid-ever/pnl-engine/pkg/httpx"
 	"github.com/everfid-ever/pnl-engine/provider"
 )
 
 func ImportEvents(ctx context.Context, c *app.RequestContext) {
-	var req ingest1.ImportEventsReq
+	var req api.ImportEventsReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
 		httpx.PostProcess(ctx, c, &req, nil, err)
 		return
@@ -23,7 +22,7 @@ func ImportEvents(ctx context.Context, c *app.RequestContext) {
 	httpx.PostProcess(ctx, c, &req, resp, err)
 }
 func GetEvents(ctx context.Context, c *app.RequestContext) {
-	var req ingest1.GetEventsReq
+	var req api.GetEventsReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
 		httpx.PostProcess(ctx, c, &req, nil, err)
 		return
@@ -33,7 +32,7 @@ func GetEvents(ctx context.Context, c *app.RequestContext) {
 	httpx.PostProcess(ctx, c, &req, resp, err)
 }
 func ImportPrices(ctx context.Context, c *app.RequestContext) {
-	var req ingest1.ImportPricesReq
+	var req api.ImportPricesReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
 		httpx.PostProcess(ctx, c, &req, nil, err)
 		return

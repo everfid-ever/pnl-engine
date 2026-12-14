@@ -14,10 +14,10 @@ import (
 	"github.com/cloudwego/hertz/pkg/app/server"
 
 	"github.com/everfid-ever/pnl-engine/biz/adaptor/middleware"
+	"github.com/everfid-ever/pnl-engine/biz/application"
 	"github.com/everfid-ever/pnl-engine/biz/conf"
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
 	"github.com/everfid-ever/pnl-engine/pkg/httpx"
-	"github.com/everfid-ever/pnl-engine/provider"
 )
 
 func main() {
@@ -41,14 +41,11 @@ func main() {
 
 // run 装配 Provider 与 Hertz 服务器，并在收到终止信号时优雅关闭。
 func run(ctx context.Context, c conf.Config, logger *slog.Logger) error {
-	connectCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	p, cleanup, err := provider.NewProvider(connectCtx, c)
-	cancel()
+	cleanup, err := application.Init(ctx, c)
 	if err != nil {
 		return err
 	}
 	defer cleanup()
-	provider.Init(p)
 
 	h := server.New(
 		server.WithHostPorts(c.Address),

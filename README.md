@@ -8,7 +8,7 @@ M0–M2本地后端已验：完整金融指标、MySQL原子发布、14 REST、C
 
 ## 接口代码生成
 
-根目录 `.hz` 保存 Hertz 生成目录配置。修改 `idl/<业务>/<业务>.thrift` 或 `<业务>_svc.thrift` 后执行 `make update`，主入口为 `idl/api.thrift`，Makefile 会在仓库中直接调用 `hz update`，再核对并实现 Controller/Service。用 `make check-generated` 检查生成结果是否一致，工具安装与完整流程见 [Agents](docs/Agents.md)。运行依赖版本见 [go.mod](go.mod)，生成工具版本见全局规范。
+根目录 `.hz` 保存 Hertz 生成目录配置。修改 `idl/<业务>/<业务>.thrift` 或 `idl/api.thrift` 后执行 `make update`，主入口为 `idl/api.thrift`，Makefile 会在仓库中直接调用 `hz update`，再核对并实现 Controller/Service。用 `make check-generated` 检查生成结果是否一致，工具安装与完整流程见 [Agents](docs/Agents.md)。运行依赖版本见 [go.mod](go.mod)，生成工具版本见全局规范。
 
 ## 快速启动（Compose）
 

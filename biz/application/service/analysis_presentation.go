@@ -1,7 +1,7 @@
 package service
 
 import (
-	api "github.com/everfid-ever/pnl-engine/biz/application/dto/analysis"
+	api "github.com/everfid-ever/pnl-engine/biz/application/dto/pnl_api"
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 )
 

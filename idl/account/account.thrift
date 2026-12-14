@@ -1,4 +1,4 @@
-namespace go account
+namespace go pnl_api
 
 include "../base.thrift"
 

@@ -1,6 +1,6 @@
 package errorx
 
-// 跨层共享的通用原因码。领域专属原因保持在各自领域包内。
-const (
-	ReasonInvalidFormat = "INVALID_FORMAT"
-)
+import "github.com/everfid-ever/pnl-engine/types/errno"
+
+// 兼容别名；原因码定义以 types/errno 为准。
+const ReasonInvalidFormat = errno.ReasonInvalidFormat

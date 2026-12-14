@@ -6,14 +6,13 @@ import (
 	"context"
 
 	"github.com/cloudwego/hertz/pkg/app"
-
-	analysis1 "github.com/everfid-ever/pnl-engine/biz/application/dto/analysis"
+	api "github.com/everfid-ever/pnl-engine/biz/application/dto/pnl_api"
 	"github.com/everfid-ever/pnl-engine/pkg/httpx"
 	"github.com/everfid-ever/pnl-engine/provider"
 )
 
 func GetPositions(ctx context.Context, c *app.RequestContext) {
-	var req analysis1.GetPositionsReq
+	var req api.GetPositionsReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
 		httpx.PostProcess(ctx, c, &req, nil, err)
 		return
@@ -23,7 +22,7 @@ func GetPositions(ctx context.Context, c *app.RequestContext) {
 	httpx.PostProcess(ctx, c, &req, resp, err)
 }
 func GetSummary(ctx context.Context, c *app.RequestContext) {
-	var req analysis1.GetSummaryReq
+	var req api.GetSummaryReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
 		httpx.PostProcess(ctx, c, &req, nil, err)
 		return
@@ -33,7 +32,7 @@ func GetSummary(ctx context.Context, c *app.RequestContext) {
 	httpx.PostProcess(ctx, c, &req, resp, err)
 }
 func GetDaily(ctx context.Context, c *app.RequestContext) {
-	var req analysis1.GetDailyReq
+	var req api.GetDailyReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
 		httpx.PostProcess(ctx, c, &req, nil, err)
 		return
@@ -43,7 +42,7 @@ func GetDaily(ctx context.Context, c *app.RequestContext) {
 	httpx.PostProcess(ctx, c, &req, resp, err)
 }
 func GetTradePNL(ctx context.Context, c *app.RequestContext) {
-	var req analysis1.GetTradePNLReq
+	var req api.GetTradePNLReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
 		httpx.PostProcess(ctx, c, &req, nil, err)
 		return
@@ -53,7 +52,7 @@ func GetTradePNL(ctx context.Context, c *app.RequestContext) {
 	httpx.PostProcess(ctx, c, &req, resp, err)
 }
 func GetAllocation(ctx context.Context, c *app.RequestContext) {
-	var req analysis1.GetAllocationReq
+	var req api.GetAllocationReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
 		httpx.PostProcess(ctx, c, &req, nil, err)
 		return
@@ -63,7 +62,7 @@ func GetAllocation(ctx context.Context, c *app.RequestContext) {
 	httpx.PostProcess(ctx, c, &req, resp, err)
 }
 func GetBTCBenchmark(ctx context.Context, c *app.RequestContext) {
-	var req analysis1.GetBTCBenchmarkReq
+	var req api.GetBTCBenchmarkReq
 	if err := httpx.BindAndValidate(c, &req); err != nil {
 		httpx.PostProcess(ctx, c, &req, nil, err)
 		return

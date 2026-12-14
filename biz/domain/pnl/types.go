@@ -3,6 +3,8 @@ package pnl
 
 import (
 	"time"
+
+	"github.com/everfid-ever/pnl-engine/types/enum"
 )
 
 type Error struct{ Reason, EventID, Field string }
@@ -10,21 +12,21 @@ type Error struct{ Reason, EventID, Field string }
 func (e *Error) Error() string               { return e.Reason + ": " + e.EventID + " " + e.Field }
 func invalid(reason, id, field string) error { return &Error{reason, id, field} }
 
-type Basis string
+type Basis = enum.Basis
 
 const (
-	Provided     Basis = "PROVIDED"
-	RebaseAtMark Basis = "REBASE_AT_MARK"
+	Provided     = enum.Provided
+	RebaseAtMark = enum.RebaseAtMark
 )
 
-type EventType string
+type EventType = enum.EventType
 
 const (
-	Opening     EventType = "OPENING"
-	TransferIn  EventType = "TRANSFER_IN"
-	TransferOut EventType = "TRANSFER_OUT"
-	TradeEvent  EventType = "TRADE"
-	Void        EventType = "VOID"
+	Opening     = enum.Opening
+	TransferIn  = enum.TransferIn
+	TransferOut = enum.TransferOut
+	TradeEvent  = enum.TradeEvent
+	Void        = enum.Void
 )
 
 type Holding struct {

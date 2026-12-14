@@ -1,8 +1,10 @@
 package httpx
 
-// HTTP 适配层自身的稳定原因码，与业务领域原因分开。
+import "github.com/everfid-ever/pnl-engine/types/errno"
+
+// 兼容别名；HTTP 原因码定义以 types/errno 为准。
 const (
-	ReasonRoute            = "ROUTE"
-	ReasonBodyBytes        = "BODY_BYTES"
-	ReasonRequestCancelled = "REQUEST_CANCELLED"
+	ReasonRoute            = errno.ReasonRoute
+	ReasonBodyBytes        = errno.ReasonBodyBytes
+	ReasonRequestCancelled = errno.ReasonRequestCancelled
 )

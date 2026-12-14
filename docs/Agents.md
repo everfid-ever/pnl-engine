@@ -92,44 +92,44 @@ Service 直接构造生成 DTO，不保留 `application/convert` 或镜像模型
 
 `provider/`保持独立，包含Provider及Wire入口。Provider直接持有Config、Mapper和各业务Service接口；不再同时持有聚合Services，ApplicationSet直接汇总各FeatureServiceSet。
 
-- HTTP启动顺序：`NewProvider(ctx, config)`生成装配图 → 检查error → `defer cleanup()` → `provider.Init(p)` → 创建HTTP适配器并监听。Init只在开始处理请求前调用；运行期间不替换Provider。
+- 启动顺序：`application.Init(ctx, config)`构造并发布Provider，返回cleanup → main检查error并`defer cleanup()` → 创建HTTP适配器并监听。`provider.Init(p)`只在该入口内调用，运行期间不替换Provider。
 - Controller与就绪检查只通过 `provider.Get()` 获取进程Provider，再访问具体Service字段。无Get(ctx)、WithContext、FromServices、NewWithProvider和第二套服务容器。
 - 维护命令直接调用 `NewProvider`，使用返回的 `p.MaintenanceService` 与cleanup；离线命令直接调用 `NewOfflineService`。两者不需要初始化HTTP单例。默认规则和规则校验直接使用pnl领域入口，不通过Provider转发。
 - `ApplicationSet`、`DomainSet`、`InfrastructureSet`汇总真实Wire Set；配置规则/限额/时钟函数是Wire实际消费的构造依赖，保留。修改字段、依赖或Set后必须运行make wire，禁止手工伪造wire_gen.go。
 - Wire返回的cleanup负责关闭Mapper，后续构造失败也必须清理。cmd负责退出、超时和调用cleanup，Provider不再复制Close/Maintenance生命周期包装。
-- 与模板一致采用进程单例；本项目保留原子发布和未初始化检查。Init接收已生成的Provider，使启动配置、连接超时和cleanup显式保留在cmd；这部分是本项目的生命周期约定。
+- 与模板一致采用进程单例；本项目保留原子发布和未初始化检查。`application.Init`负责构造和发布Provider，main保留配置加载、连接超时、退出和cleanup。
 
 ## 6. 按业务拆分 Thrift 与原生 Hertz 生成
 
-IDL 组织参照 inno-agent，按业务分文件，模型与服务定义分开：
+IDL 按业务拆分模型文件，模型统一使用 `pnl_api` namespace：
 
 ```text
 idl/
-  api.thrift                      # include 各业务 *_svc.thrift，并用 extends 聚合
+  api.thrift                      # include 四组业务模型，并直接定义四个 service 与 HTTP 路径
   base.thrift                     # Meta、WriteData 等跨业务共享协议
-  account/{account,account_svc}.thrift
-  config/{config,config_svc}.thrift
-  ingest/{ingest,ingest_svc}.thrift
-  analysis/{analysis,analysis_svc}.thrift
+  account/account.thrift
+  config/config.thrift
+  ingest/ingest.thrift
+  analysis/analysis.thrift
 ```
 
-- `<业务>.thrift` 定义该业务 Req/Resp 和输出模型；`<业务>_svc.thrift` 定义方法、HTTP 路径与动词；`api.thrift` 只聚合服务，不堆业务模型。
-- 业务模型使用各自 namespace（account/config/ingest/analysis），生成到 `biz/application/dto/<业务>/`；跨业务共享定义进入 base，不复制 DTO。Controller 仍统一在 `controller/pnl_api`，Service 直接接收/返回业务包生成 Req/Resp。
+- 业务文件定义该业务 Req/Resp 和输出模型；方法、HTTP 路径与动词集中在 `api.thrift`，不再维护独立 `*_svc.thrift`。
+- 业务模型统一 namespace `pnl_api`，生成到 `biz/application/dto/pnl_api/`；跨业务共享定义进入 `base`，生成到 `biz/application/dto/base/`。Controller 仍统一在 `controller/pnl_api`，Service 直接接收/返回 `pnl_api` 生成 Req/Resp。
 - 金额、收益率、sequence/data_version 继续为字符串；可空金融值用 `optional string`，不以 double 承载财务值。列表与可选字段的 JSON 行为以现行完整契约为准；`--unset_omitempty=true` 保留 null/空数组，确需省略的字段显式 `go.tag`。
 - Thrift 无 uint32；修订/分页等原 uint32 字段以 i64 承载完整范围，Service/Domain 继续执行原无符号范围限制，禁止通过 IDL 改变 API 边界。
 - 事件 payload 在 ingest 中定义为按 type 选择的可选字段结构。Service 校验 OPENING/TRANSFER/TRADE/VOID 的字段集合，生成模型本身不替代严格输入规则；历史输出只填对应 type 的字段。
 
 根目录 [.hz](../.hz) 保存 hz 生成目录配置。`Makefile` 的 `update` 直接执行 `hz update --idl .../idl/api.thrift --enable_extends=true`，读取 `.hz` 并更新 DTO、Router 和 Controller scaffold；`make generate`、`make update-macos` 为同一入口的别名。`make update` 不经过 Python 写回脚本，不执行 hz new。
 
-输出为 `biz/application/dto/{base,account,config,ingest,analysis,pnl_api}/*.go`、`biz/adaptor/router/register.go`、`biz/adaptor/router/pnl_api/api.go`、middleware，以及 `biz/adaptor/controller/pnl_api/*_service.go`。标记 DO NOT EDIT 的文件禁止手改；已有 Controller 由开发者维护。新增或删除接口后必须核对差异、完成 Service 调用、检查残留实现，不得提交空 scaffold。
+输出为 `biz/application/dto/{base,pnl_api}/*.go`、`biz/adaptor/router/register.go`、`biz/adaptor/router/pnl_api/api.go`、middleware，以及 `biz/adaptor/controller/pnl_api/*_service.go`。标记 DO NOT EDIT 的文件禁止手改；已有 Controller 由开发者维护。新增或删除接口后必须核对差异、完成 Service 调用、检查残留实现，不得提交空 scaffold。
 
 业务 RPC 由 `router.GeneratedRegister` 注册，路由定义以 Thrift 为准。健康检查、未启用的 stream 和兜底行为由 HTTP 适配层实现。契约路由清单由仓库外的自测副本维护。
 
-工具固定 hz v0.9.7、thriftgo v0.4.3、wire v0.7.0；Thrift 运行依赖 v0.13.0，与参考项目实际解析后的版本一致，详见 go.mod。先安装工具并加入 PATH：
+工具固定 hz v0.9.7、thriftgo v0.4.5、wire v0.7.0；Thrift 运行依赖 v0.13.0，与参考项目实际解析后的版本一致，详见 go.mod。先安装工具并加入 PATH：
 
 ```bash
 go install github.com/cloudwego/hertz/cmd/hz@v0.9.7
-go install github.com/cloudwego/thriftgo@v0.4.3
+go install github.com/cloudwego/thriftgo@v0.4.5
 go install github.com/google/wire/cmd/wire@v0.7.0
 make update
 make wire             # 修改 Provider/Set 后运行
@@ -147,7 +147,7 @@ HTTP 的 `BindAndValidate` 对生成请求做绑定，在 HTTP 边界用反射�
 
 ## 7. 错误、测试与全局维护
 
-- Service/Domain及HTTP适配直接使用共享pkg/errorx.Error（纯金融内核的pnl.Error由领域分类）。禁止再定义同字段requestError/apiError及Classification转接接口；固定状态码与错误信封集中在httpx，禁止按中文错误文本分类。错误码/HTTP 元数据由`script/check_errors.py`核验；目标分类与迁移见[错误分类](error-taxonomy.md)。
+- Service/Domain及HTTP适配直接使用共享pkg/errorx.Error（纯金融内核的pnl.Error由领域分类）。错误码/原因定义在`types/errno`，枚举定义在`types/enum`；`pkg/errorx`、`pnl`、`portfolio`、`pkg/httpx` 保留兼容别名。禁止再定义同字段requestError/apiError及Classification转接接口；固定状态码与错误信封集中在httpx，禁止按中文错误文本分类。错误码/HTTP 元数据由`script/check_errors.py`核验；目标分类与迁移见[错误分类](error-taxonomy.md)。
 - Go 测试、测试辅助代码和固定样例在仓库外的自测副本维护。对照独立预期核验金融结果、API、并发和故障回滚，测试数据不作为生产运行的依赖。M1 与 M2 的验收范围见已有正式报告。
 - 工作树使用 `make check` 做静态检查和构建，IDL 变更时运行 `make check-generated`。竞态、真实 MySQL、性能及 Compose 在本地隔离环境执行，记录实际执行范围。
 - 按业务组拆文件，不堆 utils/common，不新增提前占位的 M3 空包。新增接口同步更新 API/技术方案/验收说明；活动规范只以本文为准；变更时同步正式文档，不新增阶段流水账。

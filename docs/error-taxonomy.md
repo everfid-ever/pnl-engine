@@ -10,7 +10,7 @@
 2. code 是封闭集合。禁止把领域 reason 直接赋给 code，也禁止新增 code 时不补 HTTP 元数据。
 3. 传输错误、临时基础设施故障、永久不支持/数据完整性问题、业务语义错误分开表达。
 4. 只有能明确判断为临时故障的 code 才标记可重试；`UNAVAILABLE` 已收窄为临时故障并标记为可重试。
-5. reason 留在产生它的领域包：pnl、portfolio、httpx 各自维护，不建立全局 god package。
+5. 错误码/原因源定义在 `types/errno`，枚举源定义在 `types/enum`；领域包保留兼容别名，调用方可以逐步迁移到 `types/` 常量。
 
 ## 2. 目标 code 表
 

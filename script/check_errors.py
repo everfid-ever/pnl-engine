@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CODE_FILE = ROOT / "pkg/errorx/code.go"
+CODE_FILE = ROOT / "types/errno/code.go"
 META_FILE = ROOT / "pkg/httpx/response.go"
 
 

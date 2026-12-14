@@ -7,7 +7,7 @@ import (
 	"github.com/google/wire"
 
 	"github.com/everfid-ever/pnl-engine/biz/application/dto/base"
-	api "github.com/everfid-ever/pnl-engine/biz/application/dto/config"
+	api "github.com/everfid-ever/pnl-engine/biz/application/dto/pnl_api"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"

@@ -3,13 +3,10 @@ package service
 import (
 	"encoding/json"
 	"net/url"
-	"strconv"
 
-	"github.com/everfid-ever/pnl-engine/biz/application/dto/account"
-	"github.com/everfid-ever/pnl-engine/biz/application/dto/analysis"
-	"github.com/everfid-ever/pnl-engine/biz/application/dto/config"
-	"github.com/everfid-ever/pnl-engine/biz/application/dto/ingest"
+	api "github.com/everfid-ever/pnl-engine/biz/application/dto/pnl_api"
 	"github.com/everfid-ever/pnl-engine/pkg/jsonstrict"
+	"strconv"
 )
 
 type requestSource interface {
@@ -30,23 +27,23 @@ func requestValues(req requestSource) (url.Values, error) {
 		}
 	}
 	switch v := req.(type) {
-	case *account.CreateAccountReq, *account.ListAccountsReq, *config.GetConfigReq,
-		*ingest.ImportEventsReq, *ingest.ImportPricesReq:
+	case *api.CreateAccountReq, *api.ListAccountsReq, *api.GetConfigReq,
+		*api.ImportEventsReq, *api.ImportPricesReq:
 		// POST 正文字段不能从查询参数中补取。
-	case *analysis.GetPositionsReq:
+	case *api.GetPositionsReq:
 		if v == nil {
 			break
 		}
 		values.Set("account_id", v.AccountID)
 		set("at", v.At)
-	case *analysis.GetSummaryReq:
+	case *api.GetSummaryReq:
 		if v == nil {
 			break
 		}
 		values.Set("account_id", v.AccountID)
 		set("from_date", v.FromDate)
 		set("to_date", v.ToDate)
-	case *analysis.GetDailyReq:
+	case *api.GetDailyReq:
 		if v == nil {
 			break
 		}
@@ -54,7 +51,7 @@ func requestValues(req requestSource) (url.Values, error) {
 		set("from_date", v.FromDate)
 		set("to_date", v.ToDate)
 		set("asset", v.Asset)
-	case *analysis.GetTradePNLReq:
+	case *api.GetTradePNLReq:
 		if v == nil {
 			break
 		}
@@ -64,20 +61,20 @@ func requestValues(req requestSource) (url.Values, error) {
 		set("asset", v.Asset)
 		set("symbol", v.Symbol)
 		set("mode", v.Mode)
-	case *analysis.GetAllocationReq:
+	case *api.GetAllocationReq:
 		if v == nil {
 			break
 		}
 		values.Set("account_id", v.AccountID)
 		set("at", v.At)
-	case *analysis.GetBTCBenchmarkReq:
+	case *api.GetBTCBenchmarkReq:
 		if v == nil {
 			break
 		}
 		values.Set("account_id", v.AccountID)
 		set("from_date", v.FromDate)
 		set("to_date", v.ToDate)
-	case *ingest.GetEventsReq:
+	case *api.GetEventsReq:
 		if v == nil {
 			break
 		}

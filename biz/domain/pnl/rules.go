@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"regexp"
 	"time"
+
+	"github.com/everfid-ever/pnl-engine/types/enum"
 )
 
 type AssetRules struct {
@@ -16,7 +18,7 @@ type SymbolRules struct {
 	SettlementScale uint32 `json:"settlement_scale"`
 }
 
-const FixedWeightV1 = "FIXED_WEIGHT_V1"
+const FixedWeightV1 = enum.FixedWeightV1
 
 // TradeAllocation 是带版本的统计归因策略，不改变真实资产余额。
 type TradeAllocation struct {

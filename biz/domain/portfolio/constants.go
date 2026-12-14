@@ -1,8 +1,10 @@
 package portfolio
 
-// TradeResult.Scope 的取值，表示交易统计返回的聚合维度。
+import "github.com/everfid-ever/pnl-engine/types/enum"
+
+// 兼容别名；Scope 定义以 types/enum 为准。
 const (
-	ScopeAll    = "all"
-	ScopeAsset  = "asset"
-	ScopeSymbol = "symbol"
+	ScopeAll    = enum.ScopeAll
+	ScopeAsset  = enum.ScopeAsset
+	ScopeSymbol = enum.ScopeSymbol
 )

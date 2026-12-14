@@ -1,40 +1,41 @@
 package portfolio
 
-// portfolio 领域及持久化发布使用的稳定原因码。
-// pnl 自身的原因码在 pnl/reasons.go；这里只放账户、修订和发布相关语义。
+import "github.com/everfid-ever/pnl-engine/types/errno"
+
+// 兼容别名；portfolio 原因码定义以 types/errno 为准。
 const (
-	ReasonInvalidAccountID            = "INVALID_ACCOUNT_ID"
-	ReasonInvalidAccountName          = "INVALID_ACCOUNT_NAME"
-	ReasonInvalidClock                = "INVALID_CLOCK"
-	ReasonRulesOrProjectionNotReady   = "RULES_OR_PROJECTION_NOT_READY"
-	ReasonInvalidSnapshot             = "INVALID_SNAPSHOT"
-	ReasonInvalidPagination           = "INVALID_PAGINATION"
-	ReasonSnapshotVersion             = "SNAPSHOT_VERSION"
-	ReasonDuplicateBatchID            = "DUPLICATE_BATCH_ID"
-	ReasonEmptyBatch                  = "EMPTY_BATCH"
-	ReasonContentChanged              = "CONTENT_CHANGED"
-	ReasonNonContiguousRevision       = "NON_CONTIGUOUS_REVISION"
-	ReasonVoidWithoutHistory          = "VOID_WITHOUT_HISTORY"
-	ReasonEventRecords                = "EVENT_RECORDS"
-	ReasonPriceRecords                = "PRICE_RECORDS"
-	ReasonDataVersion                 = "DATA_VERSION"
-	ReasonEvents                      = "EVENTS"
-	ReasonPrices                      = "PRICES"
-	ReasonUnsupportedStateSchema      = "UNSUPPORTED_STATE_SCHEMA"
-	ReasonUnsupportedCheckpointSchema = "UNSUPPORTED_CHECKPOINT_SCHEMA"
-	ReasonCheckpointChecksum          = "CHECKPOINT_CHECKSUM"
-	ReasonUnsafeTailEvent             = "UNSAFE_TAIL_EVENT"
-	ReasonUnsafeTailPrice             = "UNSAFE_TAIL_PRICE"
-	ReasonRulesVersionReused          = "RULES_VERSION_REUSED"
-	ReasonRecoveryUnsupported         = "RECOVERY_UNSUPPORTED"
-	ReasonRebuildUnsupported          = "REBUILD_UNSUPPORTED"
-	ReasonReadinessUnsupported        = "READINESS_UNSUPPORTED"
-	ReasonMigrationUnsupported        = "MIGRATION_UNSUPPORTED"
-	ReasonMutuallyExclusiveFilters    = "MUTUALLY_EXCLUSIVE_FILTERS"
-	ReasonNoCompleteDays              = "NO_COMPLETE_DAYS"
-	ReasonStorage                     = "STORAGE"
-	ReasonAccount                     = "ACCOUNT"
-	ReasonNameMismatch                = "NAME_MISMATCH"
-	ReasonAccounts                    = "ACCOUNTS"
-	ReasonStorageOrCalculationFailure = "STORAGE_OR_CALCULATION_FAILURE"
+	ReasonInvalidAccountID            = errno.ReasonInvalidAccountID
+	ReasonInvalidAccountName          = errno.ReasonInvalidAccountName
+	ReasonInvalidClock                = errno.ReasonInvalidClock
+	ReasonRulesOrProjectionNotReady   = errno.ReasonRulesOrProjectionNotReady
+	ReasonInvalidSnapshot             = errno.ReasonInvalidSnapshot
+	ReasonInvalidPagination           = errno.ReasonInvalidPagination
+	ReasonSnapshotVersion             = errno.ReasonSnapshotVersion
+	ReasonDuplicateBatchID            = errno.ReasonDuplicateBatchID
+	ReasonEmptyBatch                  = errno.ReasonEmptyBatch
+	ReasonContentChanged              = errno.ReasonContentChanged
+	ReasonNonContiguousRevision       = errno.ReasonNonContiguousRevision
+	ReasonVoidWithoutHistory          = errno.ReasonVoidWithoutHistory
+	ReasonEventRecords                = errno.ReasonEventRecords
+	ReasonPriceRecords                = errno.ReasonPriceRecords
+	ReasonDataVersion                 = errno.ReasonDataVersion
+	ReasonEvents                      = errno.ReasonEvents
+	ReasonPrices                      = errno.ReasonPrices
+	ReasonUnsupportedStateSchema      = errno.ReasonUnsupportedStateSchema
+	ReasonUnsupportedCheckpointSchema = errno.ReasonUnsupportedCheckpointSchema
+	ReasonCheckpointChecksum          = errno.ReasonCheckpointChecksum
+	ReasonUnsafeTailEvent             = errno.ReasonUnsafeTailEvent
+	ReasonUnsafeTailPrice             = errno.ReasonUnsafeTailPrice
+	ReasonRulesVersionReused          = errno.ReasonRulesVersionReused
+	ReasonRecoveryUnsupported         = errno.ReasonRecoveryUnsupported
+	ReasonRebuildUnsupported          = errno.ReasonRebuildUnsupported
+	ReasonReadinessUnsupported        = errno.ReasonReadinessUnsupported
+	ReasonMigrationUnsupported        = errno.ReasonMigrationUnsupported
+	ReasonMutuallyExclusiveFilters    = errno.ReasonMutuallyExclusiveFilters
+	ReasonNoCompleteDays              = errno.ReasonNoCompleteDays
+	ReasonStorage                     = errno.ReasonStorage
+	ReasonAccount                     = errno.ReasonAccount
+	ReasonNameMismatch                = errno.ReasonNameMismatch
+	ReasonAccounts                    = errno.ReasonAccounts
+	ReasonStorageOrCalculationFailure = errno.ReasonStorageOrCalculationFailure
 )

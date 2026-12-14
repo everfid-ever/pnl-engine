@@ -1,4 +1,4 @@
-namespace go analysis
+namespace go pnl_api
 
 include "../base.thrift"
 

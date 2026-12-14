@@ -5,14 +5,15 @@ import (
 
 	"github.com/google/wire"
 
-	api "github.com/everfid-ever/pnl-engine/biz/application/dto/analysis"
+	api "github.com/everfid-ever/pnl-engine/biz/application/dto/pnl_api"
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
+	"github.com/everfid-ever/pnl-engine/types/enum"
 )
 
 const (
-	modePeriod     = "period"
-	modeCumulative = "cumulative"
+	modePeriod     = enum.ModePeriod
+	modeCumulative = enum.ModeCumulative
 )
 
 type IAnalysisService interface {

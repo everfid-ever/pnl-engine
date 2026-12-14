@@ -1,26 +1,21 @@
 package pnl
 
-// 交易方向、费用分类、估值状态和指标口径的稳定取值。
-// 这些字符串同时出现在持久化状态和 API 字段中，集中定义避免各层漂移。
-const (
-	SideBuy  = "BUY"
-	SideSell = "SELL"
-)
+import "github.com/everfid-ever/pnl-engine/types/enum"
 
+// 兼容别名；枚举定义以 types/enum 为准。
 const (
-	FeeStandard = "STANDARD"
-	FeePT       = "PT"
-)
+	SideBuy  = enum.SideBuy
+	SideSell = enum.SideSell
 
-const (
-	StatusComplete     = "COMPLETE"
-	StatusMissingPrice = "MISSING_PRICE"
-	StatusStalePrice   = "STALE_PRICE"
-)
+	FeeStandard = enum.FeeStandard
+	FeePT       = enum.FeePT
 
-const (
-	RateMethodDailyLinked      = "ZENG_DAILY_LINKED"
-	MetricBasisAssetChange     = "ZENG_ASSET_CHANGE"
-	MetricBasisPeriodAggregate = "ZENG_PERIOD_AGGREGATE"
-	ValueBasisQuoteConverted   = "QUOTE_CONVERTED"
+	StatusComplete     = enum.StatusComplete
+	StatusMissingPrice = enum.StatusMissingPrice
+	StatusStalePrice   = enum.StatusStalePrice
+
+	RateMethodDailyLinked      = enum.RateMethodDailyLinked
+	MetricBasisAssetChange     = enum.MetricBasisAssetChange
+	MetricBasisPeriodAggregate = enum.MetricBasisPeriodAggregate
+	ValueBasisQuoteConverted   = enum.ValueBasisQuoteConverted
 )
