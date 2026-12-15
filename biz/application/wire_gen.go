@@ -4,11 +4,10 @@
 //go:build !wireinject
 // +build !wireinject
 
-package provider
+package application
 
 import (
 	"context"
-
 	"github.com/everfid-ever/pnl-engine/biz/application/service"
 	"github.com/everfid-ever/pnl-engine/biz/conf"
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"

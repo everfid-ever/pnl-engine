@@ -3,7 +3,7 @@
 修改前阅读[全局工程规范](docs/Agents.md)、[技术方案](docs/technical-design.md)及[Zeng对齐决策](docs/zeng-alignment.md)；正式文档目录见[docs/README](docs/README.md)。
 
 - 分层/装配以psych-core-api为主模板；IDL按业务拆分模型文件、统一pnl_api namespace，服务集中在api.thrift；根目录.hz，make update直接执行hz update。
-- IDL → 生成DTO/Router → 薄Controller → Service → 按需Domain → Mapper。Service使用生成Req/Resp，Controller统一provider.Get()和httpx.PostProcess；生产Provider/Wire装配，不引入镜像DTO或空转发层。
+- IDL → 生成DTO/Router → 薄Controller → Service → 按需Domain → Mapper。Service使用生成Req/Resp，Controller统一application.Get()和httpx.PostProcess；生产Provider/Wire装配，不引入镜像DTO或空转发层。
 - DTO在所属用例/列表循环直接组装，保留共用显示处理；错误类型统一errorx，错误码/原因定义在types/errno，去除同字段错误包装。原始参数优先，严格输入校验不由框架强制转换替代。
 - 金融v0.3、canonical-v1及001–004校验和保持；单币业务结果保持，多quote使用固定权重/schema2，规则变更须新版本和显式重建。完整精度状态与18位显示分开。
 - 范围追加、历史尾部、可信恢复和稀疏查询按技术方案复用现有Engine/Domain/Mapper。查询仍全量内容校验，来源/完整金融差分由显式verify-recovery完成。

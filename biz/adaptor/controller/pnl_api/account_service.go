@@ -7,9 +7,9 @@ import (
 
 	"github.com/cloudwego/hertz/pkg/app"
 
+	"github.com/everfid-ever/pnl-engine/biz/application"
 	api "github.com/everfid-ever/pnl-engine/biz/application/dto/pnl_api"
 	"github.com/everfid-ever/pnl-engine/pkg/httpx"
-	"github.com/everfid-ever/pnl-engine/provider"
 )
 
 func CreateAccount(ctx context.Context, c *app.RequestContext) {
@@ -18,7 +18,7 @@ func CreateAccount(ctx context.Context, c *app.RequestContext) {
 		httpx.PostProcess(ctx, c, nil, err)
 		return
 	}
-	p := provider.Get()
+	p := application.Get()
 	resp, err := p.AccountService.CreateAccount(ctx, &req)
 	httpx.PostProcess(ctx, c, resp, err)
 }
@@ -28,7 +28,7 @@ func ListAccounts(ctx context.Context, c *app.RequestContext) {
 		httpx.PostProcess(ctx, c, nil, err)
 		return
 	}
-	p := provider.Get()
+	p := application.Get()
 	resp, err := p.AccountService.ListAccounts(ctx, &req)
 	httpx.PostProcess(ctx, c, resp, err)
 }

@@ -1,6 +1,6 @@
 //go:build wireinject
 
-package provider
+package application
 
 import (
 	"context"

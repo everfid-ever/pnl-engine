@@ -7,9 +7,9 @@ import (
 
 	"github.com/cloudwego/hertz/pkg/app"
 
+	"github.com/everfid-ever/pnl-engine/biz/application"
 	api "github.com/everfid-ever/pnl-engine/biz/application/dto/pnl_api"
 	"github.com/everfid-ever/pnl-engine/pkg/httpx"
-	"github.com/everfid-ever/pnl-engine/provider"
 )
 
 func ImportEvents(ctx context.Context, c *app.RequestContext) {
@@ -18,7 +18,7 @@ func ImportEvents(ctx context.Context, c *app.RequestContext) {
 		httpx.PostProcess(ctx, c, nil, err)
 		return
 	}
-	p := provider.Get()
+	p := application.Get()
 	resp, err := p.IngestService.ImportEvents(ctx, &req)
 	httpx.PostProcess(ctx, c, resp, err)
 }
@@ -28,7 +28,7 @@ func GetEvents(ctx context.Context, c *app.RequestContext) {
 		httpx.PostProcess(ctx, c, nil, err)
 		return
 	}
-	p := provider.Get()
+	p := application.Get()
 	resp, err := p.IngestService.GetEvents(ctx, &req)
 	httpx.PostProcess(ctx, c, resp, err)
 }
@@ -38,7 +38,7 @@ func ImportPrices(ctx context.Context, c *app.RequestContext) {
 		httpx.PostProcess(ctx, c, nil, err)
 		return
 	}
-	p := provider.Get()
+	p := application.Get()
 	resp, err := p.IngestService.ImportPrices(ctx, &req)
 	httpx.PostProcess(ctx, c, resp, err)
 }

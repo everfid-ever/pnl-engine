@@ -38,7 +38,9 @@ biz/
     middleware/                   # 认证、request_id、日志、超时与恢复
     router/pnl_api/                # Hertz 生成 Router 与 middleware scaffold
   application/
-    app.go                        # 进程级依赖初始化与 Provider 发布
+    app.go                        # 进程级初始化：Init/Publish/Get
+    provider.go                   # Provider、Wire Set、Mapper/Rules/Limits/Clock 装配
+    wire.go / wire_gen.go         # NewProvider / NewOfflineService 的 Wire 入口与生成代码
     dto/{base,pnl_api}/           # 真实 Thrift 生成代码：共享 base + 统一 API 模型/服务
     service/                      # 单一 package service：account/analysis/config/ingest/maintenance/offline
   domain/
@@ -51,7 +53,6 @@ biz/
     internal/migration/           # 版本化 SQL、迁移校验与执行
   conf/                           # 配置读取与规则验证
 etc/rules.json                    # 运行规则文件
-provider/                         # Provider / wire.go / wire_gen.go
 types/{errno,enum}/               # 错误码/原因和领域枚举源定义
 pkg/{errorx,jsonstrict,authn,httpx}/ # errorx 错误类型与构造器
 script/check_generated.py        # 只读核验：复制后执行相同的 make update
@@ -61,7 +62,7 @@ Makefile                          # 直接 hz update / wire / check-generated / 
 
 IDL通过原生hz生成业务DTO/Router，Controller仅绑定请求和调用Service；Service直接组装生成DTO，复用现有PortfolioDomain。Domain负责账户、修订、余额及发布不变量；Mapper持有SQL、连接、迁移和事务。纯 pnl.Engine 跨在线、离线及维护入口复用。精确数值与规则分别在同包的 decimal.go 和 rules.go，规则指纹在 rules_identity.go。显示 DTO 不作为金融状态。
 
-Provider/Wire在启动时装配并发布一次；`biz/application.Init` 统一构造并发布Provider，main保留配置加载、HTTP生命周期和cleanup。Controller统一provider.Get()，Service/Domain不反查Provider。维护入口使用生成构造函数和cleanup；测试装配在仓库外的自测副本维护。DTO不建立单项/列表转发链，错误类型统一errorx.Error，错误码/原因定义在types/errno，严格请求适配和显示精度规则见Agents；错误分类目标与迁移映射见[错误分类](error-taxonomy.md)。
+Provider/Wire在启动时装配并发布一次；`biz/application.Init` 统一构造并发布Provider，main保留配置加载、HTTP生命周期和cleanup。Controller统一`application.Get()`，Service/Domain不反查Provider。维护入口使用生成构造函数和cleanup；测试装配在仓库外的自测副本维护。DTO不建立单项/列表转发链，错误类型统一errorx.Error，错误码/原因定义在types/errno，严格请求适配和显示精度规则见Agents；错误分类目标与迁移映射见[错误分类](error-taxonomy.md)。
 
 ## 3. 计算模型
 

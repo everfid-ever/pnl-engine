@@ -13,10 +13,10 @@ import (
 	"reflect"
 	"syscall"
 
+	"github.com/everfid-ever/pnl-engine/biz/application"
 	"github.com/everfid-ever/pnl-engine/biz/conf"
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/pkg/jsonstrict"
-	"github.com/everfid-ever/pnl-engine/provider"
 )
 
 func main() {
@@ -81,7 +81,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 			return fmt.Errorf("invalid rules JSON or calculation rules")
 		}
 	}
-	engine, err := provider.NewOfflineService(rules)
+	engine, err := application.NewOfflineService(rules)
 	if err != nil {
 		return err
 	}

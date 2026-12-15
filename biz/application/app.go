@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/everfid-ever/pnl-engine/biz/conf"
-	"github.com/everfid-ever/pnl-engine/provider"
 )
 
 // Init 构造并发布进程 Provider；返回的 cleanup 必须在进程退出前调用。
@@ -14,10 +13,10 @@ import (
 func Init(ctx context.Context, c conf.Config) (func(), error) {
 	connectCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	p, cleanup, err := provider.NewProvider(connectCtx, c)
+	p, cleanup, err := NewProvider(connectCtx, c)
 	if err != nil {
 		return nil, err
 	}
-	provider.Init(p)
+	Publish(p)
 	return cleanup, nil
 }

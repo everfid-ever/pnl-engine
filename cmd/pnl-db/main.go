@@ -13,9 +13,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/everfid-ever/pnl-engine/biz/application"
 	"github.com/everfid-ever/pnl-engine/biz/conf"
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
-	"github.com/everfid-ever/pnl-engine/provider"
 )
 
 func main() {
@@ -75,7 +75,7 @@ func run(ctx context.Context, args []string, out, stderr io.Writer, getenv func(
 	if args[0] == "migrate" {
 		rules = pnl.DefaultRules()
 	}
-	p, cleanup, err := provider.NewProvider(ctx, conf.Config{DSN: dsn, Rules: rules})
+	p, cleanup, err := application.NewProvider(ctx, conf.Config{DSN: dsn, Rules: rules})
 	if err != nil {
 		return err
 	}

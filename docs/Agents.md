@@ -28,18 +28,18 @@ M1金融算例、输入身份和独立数值预期继续回归；旧响应字段
 ```go
 var req analysis.GetSummaryReq
 if err := httpx.BindAndValidate(c, &req); err != nil {
-    httpx.PostProcess(ctx, c, &req, nil, err)
+    httpx.PostProcess(ctx, c, nil, err)
     return
 }
-p := provider.Get()
+p := application.Get()
 resp, err := p.AnalysisService.GetSummary(ctx, &req)
-httpx.PostProcess(ctx, c, &req, resp, err)
+httpx.PostProcess(ctx, c, resp, err)
 ```
 
 - Controller 从 Provider 取得已注入 Service；不创建 Service/数据库/HTTP 客户端，不查询数据、实现金融规则或组装业务 DTO。
 - 认证、request_id、日志、健康特例与请求校验在 `biz/adaptor/middleware`、`biz/adaptor/controller` 和根 `router.go`；服务器直接使用 Hertz 引擎和生成的 Router，不保留 net/http 兼容层或第二套业务 handler。
 - 常规接口统一使用 `httpx.PostProcess`。固定响应协议遵守现行API契约的 HTTP 状态、错误信封、字段名、字符串金额、null 和空数组；专用兼容适配放 `pkg/httpx`，不得分散到 Controller。
-- Controller与就绪检查统一使用 `provider.Get().<Feature>Service`。HTTP入口在启动时初始化进程Provider；请求上下文只传取消、超时等请求信息，不承载Provider。Service/Domain禁止反查。
+- Controller与就绪检查统一使用 `application.Get().<Feature>Service`。HTTP入口在启动时初始化进程Provider；请求上下文只传取消、超时等请求信息，不承载Provider。Service/Domain禁止反查。
 - 真正流式接口只在 Controller 保留响应头、writer/hijack 等 HTTP 细节，业务编排仍进入 Service；当前 stream 仅返回原 M3 未启用声明。
 
 ### 路径命名与账户参数
@@ -90,10 +90,10 @@ Service 直接构造生成 DTO，不保留 `application/convert` 或镜像模型
 
 - MySQL 按事务职责组织。`Store` 持有连接池、锁和提交权，快照、范围读取、检查点与发布 SQL 共享同一事务。输入修订读写在 `mysql/internal/ledger`，共用的行编码在 `rowcodec`，迁移在 `migration`，稀疏投影压缩由 `mysql/projection_compact.go` 负责。事务入口与发布清单由 `mysql` 管理。包边界与验收条件见[MySQL 事务与拆包边界](technical-design.md#mysql-事务与拆包边界)。
 
-`provider/`保持独立，包含Provider及Wire入口。Provider直接持有Config、Mapper和各业务Service接口；不再同时持有聚合Services，ApplicationSet直接汇总各FeatureServiceSet。
+`biz/application` 作为应用组合根，包含 Provider、Wire 入口和生命周期函数。Provider直接持有Config、Mapper和各业务Service接口；不再同时持有聚合Services，ApplicationSet直接汇总各FeatureServiceSet。
 
-- 启动顺序：`application.Init(ctx, config)`构造并发布Provider，返回cleanup → main检查error并`defer cleanup()` → 创建HTTP适配器并监听。`provider.Init(p)`只在该入口内调用，运行期间不替换Provider。
-- Controller与就绪检查只通过 `provider.Get()` 获取进程Provider，再访问具体Service字段。无Get(ctx)、WithContext、FromServices、NewWithProvider和第二套服务容器。
+- 启动顺序：`application.Init(ctx, config)`构造并发布Provider，返回cleanup → main检查error并`defer cleanup()` → 创建HTTP适配器并监听。`application.Publish(p)`只在该入口内调用，运行期间不替换Provider。
+- Controller与就绪检查只通过 `application.Get()` 获取进程Provider，再访问具体Service字段。无Get(ctx)、WithContext、FromServices、NewWithProvider和第二套服务容器。
 - 维护命令直接调用 `NewProvider`，使用返回的 `p.MaintenanceService` 与cleanup；离线命令直接调用 `NewOfflineService`。两者不需要初始化HTTP单例。默认规则和规则校验直接使用pnl领域入口，不通过Provider转发。
 - `ApplicationSet`、`DomainSet`、`InfrastructureSet`汇总真实Wire Set；配置规则/限额/时钟函数是Wire实际消费的构造依赖，保留。修改字段、依赖或Set后必须运行make wire，禁止手工伪造wire_gen.go。
 - Wire返回的cleanup负责关闭Mapper，后续构造失败也必须清理。cmd负责退出、超时和调用cleanup，Provider不再复制Close/Maintenance生命周期包装。

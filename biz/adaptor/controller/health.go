@@ -7,9 +7,9 @@ import (
 
 	"github.com/cloudwego/hertz/pkg/app"
 
+	"github.com/everfid-ever/pnl-engine/biz/application"
 	"github.com/everfid-ever/pnl-engine/pkg/errorx"
 	"github.com/everfid-ever/pnl-engine/pkg/httpx"
-	"github.com/everfid-ever/pnl-engine/provider"
 	"github.com/everfid-ever/pnl-engine/types/errno"
 )
 
@@ -35,7 +35,7 @@ func health(ctx context.Context, c *app.RequestContext, ready bool) {
 		value = "ready"
 		readyCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
-		if provider.Get().ConfigService.Ready(readyCtx) != nil {
+		if application.Get().ConfigService.Ready(readyCtx) != nil {
 			status, value = 503, "not_ready"
 		}
 	}

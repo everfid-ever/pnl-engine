@@ -1,4 +1,4 @@
-package provider
+package application
 
 import (
 	"context"
@@ -27,8 +27,8 @@ type Provider struct {
 
 var active atomic.Pointer[Provider]
 
-// Init 发布启动时构建的依赖图，只在开始处理请求前调用一次。
-func Init(p *Provider) {
+// Publish 发布启动时构建的依赖图，只在开始处理请求前调用一次。
+func Publish(p *Provider) {
 	if p == nil {
 		panic("provider is required")
 	}
