@@ -38,7 +38,7 @@ httpx.PostProcess(ctx, c, resp, err)
 
 - Controller 从 Provider 取得已注入 Service；不创建 Service/数据库/HTTP 客户端，不查询数据、实现金融规则或组装业务 DTO。
 - 认证、request_id、日志、健康特例与请求校验在 `biz/adaptor/middleware`、`biz/adaptor/controller` 和根 `router.go`；服务器直接使用 Hertz 引擎和生成的 Router，不保留 net/http 兼容层或第二套业务 handler。
-- 常规接口统一使用 `httpx.PostProcess`。固定响应协议遵守现行API契约的 HTTP 状态、错误信封、字段名、字符串金额、null 和空数组；专用兼容适配放 `pkg/httpx`，不得分散到 Controller。
+- 常规接口统一使用 `httpx.PostProcess`。固定响应协议遵守现行API契约的 HTTP 状态、错误信封、字段名、字符串金额、null 和空数组；专用兼容适配放 `pkg/httpx`，不得分散到 Controller。`pkg/httpx` 通过响应接口读取生成的 `base.Meta` 以注入 request_id 和版本上下文，是共享 `pkg` 对业务生成 DTO 的唯一允许依赖，由 `script/check_layers.py` 显式放行；其余 `pkg` 不依赖 `biz`。
 - Controller与就绪检查统一使用 `application.Get().<Feature>Service`。HTTP入口在启动时初始化进程Provider；请求上下文只传取消、超时等请求信息，不承载Provider。Service/Domain禁止反查。
 - 真正流式接口只在 Controller 保留响应头、writer/hijack 等 HTTP 细节，业务编排仍进入 Service；当前 stream 仅返回原 M3 未启用声明。
 
@@ -90,7 +90,7 @@ Service 直接构造生成 DTO，不保留 `application/convert` 或镜像模型
 
 - MySQL 按事务职责组织。`Store` 持有连接池、锁和提交权，快照、范围读取、检查点与发布 SQL 共享同一事务。输入修订读写在 `mysql/internal/ledger`，共用的行编码在 `rowcodec`，迁移在 `migration`，稀疏投影压缩由 `mysql/projection_compact.go` 负责。事务入口与发布清单由 `mysql` 管理。包边界与验收条件见[MySQL 事务与拆包边界](technical-design.md#mysql-事务与拆包边界)。
 
-`biz/application` 作为应用组合根，包含 Provider、Wire 入口和生命周期函数。Provider直接持有Config、Mapper和各业务Service接口；不再同时持有聚合Services，ApplicationSet直接汇总各FeatureServiceSet。
+`biz/application` 作为应用组合根，包含 Provider、Wire 入口和生命周期函数。Provider直接持有Config和各业务Service接口，不暴露Mapper等基础设施实现；不再同时持有聚合Services，ApplicationSet直接汇总各FeatureServiceSet。
 
 - 启动顺序：`application.Init(ctx, config)`构造并发布Provider，返回cleanup → main检查error并`defer cleanup()` → 创建HTTP适配器并监听。`application.Publish(p)`只在该入口内调用，运行期间不替换Provider。
 - Controller与就绪检查只通过 `application.Get()` 获取进程Provider，再访问具体Service字段。无Get(ctx)、WithContext、FromServices、NewWithProvider和第二套服务容器。
@@ -134,12 +134,13 @@ go install github.com/google/wire/cmd/wire@v0.7.0
 make update
 make wire             # 修改 Provider/Set 后运行
 make check-generated
+make check-wire
 make check
 ```
 
 可通过 `HZ=/path/hz`、`WIRE=/path/wire` 覆盖工具位置；thriftgo 由 PATH 查找。本项目接口生成不需要 protoc、Proto include 或注解源码副本。
 
-`make check-generated` 只做核验：复制当前 `.hz`、IDL、Controller/Router/DTO 到临时目录，再执行完全相同的 make update，比较集合与字节；不写回工作树。生成说明只在本节维护，idl 中不再放 README。
+`make check-generated` 只做核验：复制当前 `.hz`、IDL、Controller/Router/DTO 到临时目录，再执行完全相同的 make update，比较集合与字节；不写回工作树。`make check-wire` 复制模块源码到临时目录执行 wire，核对 `wire_gen.go` 是否与当前 Provider/Wire Set 一致，不修改工作树。生成说明只在本节维护，idl 中不再放 README。
 
 HTTP 的 `BindAndValidate` 对生成请求做绑定，在 HTTP 边界用反射填写 RawQuery/RawBody 两个运输元字段；AccountID按Thrift query/body注解绑定，但实际用例以严格解析的原始query/body为准；反射不进入 Domain 或金融结果转换。Service 的原始 query/body 严格校验继续负责未知/重复字段、字符串/数字类型及错误 reason/field。直接 Service 查询通过显式类型分支读取生成字段，保留optional字段的nil/空值/false/0差异，不再做DTO→JSON→map→query往返。POST直接序列化生成请求一次（运输字段json:"-"），再进入同一严格正文校验；原始query/body存在时优先使用，不混合两套来源。去除ProtoReflect/protojson/Struct适配。
 
@@ -149,7 +150,7 @@ HTTP 的 `BindAndValidate` 对生成请求做绑定，在 HTTP 边界用反射�
 
 - Service/Domain及HTTP适配直接使用共享pkg/errorx.Error（纯金融内核的pnl.Error由领域分类）。错误码/原因定义在`types/errno`，枚举定义在`types/enum`，调用方直接使用这些常量；`pnl`仅保留`Basis`/`EventType`类型别名。禁止再定义同字段requestError/apiError及Classification转接接口；固定状态码与错误信封集中在httpx，禁止按中文错误文本分类。错误码/HTTP 元数据由`script/check_errors.py`核验；目标分类与迁移见[错误分类](error-taxonomy.md)。
 - Go 测试、测试辅助代码和固定样例在仓库外的自测副本维护。对照独立预期核验金融结果、API、并发和故障回滚，测试数据不作为生产运行的依赖。M1 与 M2 的验收范围见已有正式报告。
-- 工作树使用 `make check` 做静态检查、分层依赖边界检查和构建（`script/check_layers.py` 核验 Domain/Service/Mapper/Controller/入口的依赖方向），IDL 变更时运行 `make check-generated`。竞态、真实 MySQL、性能及 Compose 在本地隔离环境执行，记录实际执行范围。
+- 工作树使用 `make check` 做静态检查、分层依赖边界检查和构建（`script/check_layers.py` 核验 Domain/Service/Mapper/Controller/入口/pkg 的依赖方向），IDL 变更时运行 `make check-generated`，修改 Provider/Wire Set 后运行 `make check-wire`。竞态、真实 MySQL、性能及 Compose 在本地隔离环境执行，记录实际执行范围。
 - 按业务组拆文件，不堆 utils/common，不新增提前占位的 M3 空包。新增接口同步更新 API/技术方案/验收说明；活动规范只以本文为准；变更时同步正式文档，不新增阶段流水账。
 - 文档只维护需求、设计、规范和验收总结。测试样例和独立预期在仓库外维护。日志、响应副本、摘要清单及性能JSON放Git忽略的artifacts/，不在docs中建立evidence/examples目录，也不为每次验证新增报告文件。本地检查方式见[验证与复现](verification.md)。
 - 保留用户未提交工作，不自动 commit。前端由用户单独实现，本仓库仅 API、CSV、离线/维护命令与 Compose。

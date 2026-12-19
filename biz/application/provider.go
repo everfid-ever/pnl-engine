@@ -17,7 +17,6 @@ import (
 
 type Provider struct {
 	Config             conf.Config
-	Mapper             *mysql.Store
 	AccountService     service.IAccountService
 	ConfigService      service.IConfigService
 	IngestService      service.IIngestService

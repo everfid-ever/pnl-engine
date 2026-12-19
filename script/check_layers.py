@@ -76,6 +76,11 @@ RULES = (
         (),
     ),
     (
+        "pkg/",
+        ("biz",),
+        ("biz/application/dto/base",),
+    ),
+    (
         "cmd/",
         (
             "biz/adaptor",

@@ -9,9 +9,10 @@
 ```bash
 make check
 make check-generated
+make check-wire
 ```
 
-`make check` 执行错误码一致性、分层依赖边界检查、`go vet` 与命令行程序构建。`make check-generated` 核对 Thrift 生成结果，工具版本见[工程规范](Agents.md)。修改依赖注入时执行 `make wire`。
+`make check` 执行错误码一致性、分层依赖边界检查、`go vet` 与命令行程序构建。`make check-generated` 核对 Thrift 生成结果，`make check-wire` 核对 Wire 生成结果，工具版本见[工程规范](Agents.md)。修改依赖注入时执行 `make wire`。
 
 ## 本地自测
 
