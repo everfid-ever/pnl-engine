@@ -56,6 +56,7 @@ httpx.PostProcess(ctx, c, resp, err)
 - 依赖必须字段注入；业务路径不得 new 其他 Service/创建客户端，不导入 Controller/Hertz/request/writer，不反查 Provider。
 - 简单 CRUD 可以直接编排已注入 Mapper/Client。已有领域规则必须扩展其 Domain；不能因“层次完整”增加空 Domain，也不能重复已有规则。
 - PNL 的账户隔离、修订/幂等、完整候选校验、版本和原子发布已归 PortfolioDomain，多个接口共用，应继续扩展现有 Domain。
+- Kafka 入口位于 `biz/adaptor/kafka`，由 `cmd/pnl-consumer` 使用 Wire 生成的 `NewProvider` 启动。消费进程只调用已装配的 `IIngestService`，传递原始 JSON 正文，沿用既有批次校验和账户事务。Kafka 头、错误隔离及位点确认只在适配层处理。独立进程使用 `conf.LoadRules` 共享规则文件校验。
 - Maintenance/Offline 是非 HTTP 用例，使用现有业务值对象，不强造 HTTP Req/Resp；同样定义接口和 Wire Set。生产入口直接使用Wire生成的 `NewProvider` 或 `NewOfflineService`，不新增同名转发包装或聚合Services。测试装配在仓库外的自测副本维护。
 
 ### DTO组装与函数拆分
@@ -79,7 +80,7 @@ Service 直接构造生成 DTO，不保留 `application/convert` 或镜像模型
 - Domain 暴露 `I<Feature>Domain` 和 `<Feature>DomainSet`，Service 消费接口；`portfolio.DomainSet` 负责现有 PortfolioDomain。纯计算器 `pnl.ICalculator` 供离线与领域复用。
 - `pnl.Decimal` 封装精确数值、舍入、业务输入和持久化状态解析。`pnl.Rules` 定义计算规则，其校验、规范化和指纹与引擎放在同一领域包内。回放、估值、投影和恢复共用该包的内部状态。
 - Domain 不依赖 Hertz、Controller、HTTP 状态/writer 或 Provider，不临时创建 SQL/Redis/HTTP 客户端；允许注入 Mapper/Client 接口。
-- 与模板一致，HTTP 业务域必要时可以直接使用生成 DTO 作为数据载体，禁止为“DTO 不能进 Domain”镜像重构。
+- Domain 不依赖生成的 DTO 或 `biz/application` 包，由 `script/check_layers.py` 强制；跨层使用领域值对象，由 Service 在组装响应时转换为生成 DTO，不为绕过边界在 Domain 镜像传输结构。
 - 只有真实跨非 HTTP 入口复用、传输结构不适配或独立不变量时才保留领域输入/输出。PNL 的 Decimal、事件、精确状态和 Report 确实供离线 replay、SQL 状态及后续消息入口复用，继续保留；不把显示 DTO 用作金融状态。
 
 进入 Domain 的判断顺序：①已有 Domain 则扩展；②两个以上用例共享规则；③独立不变量/聚合；④多阶段业务工作流；⑤均不满足时由 Service 完成一次性编排。不要只因调用多个 Mapper 就机械新增 Domain。
@@ -90,7 +91,7 @@ Service 直接构造生成 DTO，不保留 `application/convert` 或镜像模型
 
 - MySQL 按事务职责组织。`Store` 持有连接池、锁和提交权，快照、范围读取、检查点与发布 SQL 共享同一事务。输入修订读写在 `mysql/internal/ledger`，共用的行编码在 `rowcodec`，迁移在 `migration`，稀疏投影压缩由 `mysql/projection_compact.go` 负责。事务入口与发布清单由 `mysql` 管理。包边界与验收条件见[MySQL 事务与拆包边界](technical-design.md#mysql-事务与拆包边界)。
 
-`biz/application` 作为应用组合根，包含 Provider、Wire 入口和生命周期函数。Provider直接持有Config和各业务Service接口，不暴露Mapper等基础设施实现；不再同时持有聚合Services，ApplicationSet直接汇总各FeatureServiceSet。
+`biz/application` 作为应用组合根，包含 Provider、Wire 入口和生命周期函数。Provider直接持有各业务Service接口，不暴露Config、Mapper等配置或基础设施实现；不再同时持有聚合Services，ApplicationSet直接汇总各FeatureServiceSet。
 
 - 启动顺序：`application.Init(ctx, config)`构造并发布Provider，返回cleanup → main检查error并`defer cleanup()` → 创建HTTP适配器并监听。`application.Publish(p)`只在该入口内调用，运行期间不替换Provider。
 - Controller与就绪检查只通过 `application.Get()` 获取进程Provider，再访问具体Service字段。无Get(ctx)、WithContext、FromServices、NewWithProvider和第二套服务容器。
@@ -180,7 +181,7 @@ IDL 的业务注释从源文件修改并重新生成 DTO。工具指令（如go:
 
 规则内容变更须新版本并显式验证/重建；普通重复导入不能修复投影。缺价返回null及issues，不能变0。API输出必须保留实际UTC区间/at、metric_basis、data_version/rules_version。CSV、HTTP、CLI遵守同一业务/身份基线。原限额、501阶段能力、健康/认证、退出和日志保密保持。
 
-本仓库仅后端API、CSV、Compose，无内置前端/静态资源。M3才增加Kafka/WS/缓存/数仓实际适配，M4才签收多实例和最终负载；架构迁移不能冒充新增业务阶段完成。
+本仓库交付后端 API、CSV、Kafka 消费进程及 Compose。前端独立实现。Kafka 实时导入已接入，WebSocket、缓存和数仓适配仍待实现。M4 验收多实例和最终负载。
 
 ## 10. 持久化、恢复与演进约束
 

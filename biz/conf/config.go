@@ -54,27 +54,33 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	// 规则文件限制 1MiB，并同时通过严格 JSON 契约校验和 pnl.New 的规范化校验；
 	// 两处都通过才说明该规则可作为本进程的运行身份。
-	file := getenv("PNL_RULES_FILE")
+	rules, err := LoadRules(getenv("PNL_RULES_FILE"))
+	c.Rules = rules
+	return c, err
+}
+
+// LoadRules 供 HTTP 和 Kafka 入口共用同一规则文件及校验边界。
+func LoadRules(file string) (pnl.Rules, error) {
 	if file == "" {
 		file = "etc/rules.json"
 	}
 	f, err := os.Open(file)
 	if err != nil {
-		return c, fmt.Errorf("cannot read PNL_RULES_FILE")
+		return pnl.Rules{}, fmt.Errorf("cannot read PNL_RULES_FILE")
 	}
 	defer f.Close()
 	b, err := io.ReadAll(io.LimitReader(f, (1<<20)+1))
 	if err != nil || len(b) > 1<<20 {
-		return c, fmt.Errorf("rules file exceeds 1 MiB or cannot be read")
+		return pnl.Rules{}, fmt.Errorf("rules file exceeds 1 MiB or cannot be read")
 	}
-	c.Rules, err = ParseRules(b)
+	rules, err := ParseRules(b)
 	if err != nil {
-		return c, fmt.Errorf("invalid rules JSON or calculation rules")
+		return pnl.Rules{}, fmt.Errorf("invalid rules JSON or calculation rules")
 	}
-	if _, err := pnl.New(c.Rules); err != nil {
-		return c, fmt.Errorf("invalid calculation rules")
+	if _, err := pnl.New(rules); err != nil {
+		return pnl.Rules{}, fmt.Errorf("invalid calculation rules")
 	}
-	return c, nil
+	return rules, nil
 }
 
 // ParseRules 只校验规则契约，不启动计算器或执行外部读写。

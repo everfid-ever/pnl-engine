@@ -29,7 +29,7 @@ RULES = (
             "net/http",
             "database/sql",
         ),
-        ("biz/application/dto",),
+        (),
     ),
     (
         "biz/application/service",
@@ -89,7 +89,7 @@ RULES = (
             "biz/infra/mapper",
             "database/sql",
         ),
-        (),
+        (("cmd/pnl-consumer", "biz/adaptor/kafka"),),
     ),
 )
 

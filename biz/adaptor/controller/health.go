@@ -44,7 +44,7 @@ func health(ctx context.Context, c *app.RequestContext, ready bool) {
 
 // NotificationStream 是 M3 交付前的占位入口：校验请求形状后明确返回未启用。
 func NotificationStream(ctx context.Context, c *app.RequestContext) {
-	if c.Request.Header.ContentLength() != 0 || len(c.Request.Header.Peek("Transfer-Encoding")) > 0 {
+	if len(c.Request.Body()) != 0 || len(c.Request.Header.Peek("Transfer-Encoding")) > 0 {
 		httpx.PostProcess(ctx, c, nil, errorx.New(errno.CodeInvalidRequest, errno.ReasonInvalidFormat, "body", ""))
 		return
 	}

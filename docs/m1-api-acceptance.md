@@ -1,6 +1,6 @@
 # M1接口验收报告
 
-> v0.7 错误分类已落地：API-04/06 的批次条数改为 422 `BATCH_LIMIT_EXCEEDED`，API-15 改为 501 `NOT_IMPLEMENTED`。以下 107/107 为 v0.6 历史记录，需在仓库外测试副本按新预期重跑。
+> v0.7 错误分类已落地：API-04/06 的批次条数改为 422 `BATCH_LIMIT_EXCEEDED`，API-15 改为 501 `NOT_IMPLEMENTED`。以下为历史记录。v0.7 的 107 个场景已在真实 MySQL 和 Hertz TCP 环境重跑，见[验证与复现](verification.md)。
 
 更新：2026-12-14 · HTTP契约v0.7 · 金融v0.3 / 默认zeng-pnl-v3 · 固定时钟：2026-12-09T12:00:00Z
 

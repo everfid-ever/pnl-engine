@@ -2,7 +2,7 @@
 
 用Go实现现货资产与交易PNL分析后端，最终业务口径和工程能力与Zeng文档对齐。前端由用户在独立项目实现，本仓库不提供页面或静态资源服务。
 
-M0–M2本地后端已验：完整金融指标、MySQL原子发布、14 REST、CSV、多计价币/费用、检查点、范围增量、历史更正及稀疏查询。前端、Kafka/WS/数仓链路及M4最终运行目标仍待交付，范围见[M2验收](docs/m2-acceptance.md)。
+M0–M2本地后端已验：完整金融指标、MySQL原子发布、14 REST、CSV、多计价币/费用、检查点、范围增量、历史更正及稀疏查询。Kafka 实时导入已接入。前端、WebSocket、数仓链路及M4最终运行目标仍待交付，范围见[M2验收](docs/m2-acceptance.md)。
 
 工程规范见[Agents](docs/Agents.md)，完整设计与验收目录见[正式文档](docs/README.md)。文档随代码版本管理。测试源码与预期数据在仓库外本地维护，运行产物写入忽略的 `artifacts/`。
 
@@ -20,6 +20,21 @@ docker compose up --build --detach --wait
 服务地址为http://127.0.0.1:8080，可用curl访问/healthz、/readyz及带Bearer认证的业务接口；根路径不提供页面。生成脚本以0600创建随机凭据，不覆盖已有.env或打印值。Compose依次等待MySQL健康、显式迁移成功和HTTP就绪，以非root运行，数据保存在项目卷中；MySQL不暴露宿主端口。PNL_HTTP_PORT可修改默认8080。
 
 停止用docker compose stop；docker compose down保留数据卷。使用不同project-name可从空卷独立复现；不要把已有数据目录当成新环境演示。原生Go运行仍使用自备MySQL及环境DSN，程序不自动读.env或执行迁移。
+
+## Kafka 实时导入
+
+先完成数据库迁移和账户创建。使用独立 Kafka 集群，确保 broker 广播地址对消费者可达。预建两个主题，以下命令适用于单节点开发环境。
+
+```bash
+export PNL_KAFKA_BROKERS=127.0.0.1:9092
+kafka-topics.sh --bootstrap-server "$PNL_KAFKA_BROKERS" --create --topic pnl.ingest.v1 --partitions 3 --replication-factor 1 --config max.message.bytes=3145728
+kafka-topics.sh --bootstrap-server "$PNL_KAFKA_BROKERS" --create --topic pnl.ingest.v1.failed --partitions 3 --replication-factor 1 --config max.message.bytes=4194304
+go run ./cmd/pnl-consumer
+```
+
+原生运行需要 `PNL_MYSQL_DSN`，可通过 `PNL_RULES_FILE` 指定与 HTTP 服务一致的规则。Compose 使用 `docker compose --profile kafka up -d --build consumer`，此时 `PNL_KAFKA_BROKERS` 应指向容器可达的地址。默认启动只运行原有服务。当前消费者使用明文 Kafka 连接，部署在受信任的隔离网络中。
+
+生产者按账户 ID 设置消息键，正文直接采用导入接口的 JSON，另附四个协议头。错误消息处理、人工重放及位点语义见[实时导入契约](docs/technical-design.md#101-kafka-实时导入)。
 
 ## CSV 导入
 

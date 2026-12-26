@@ -1,10 +1,10 @@
 # pnl-engine 技术方案
 
-版本：v0.4 · 日期：2026-12-13 · 状态：正式技术基线；M0–M2本地后端已验，M3/M4待交付。
+版本 v0.5 · M0–M2 本地后端及 Kafka 实时导入已验，M3 其余链路和 M4 待交付。
 
 ## 1. 目标与范围
 
-以[需求](requirements.md)和[Zeng对齐决策](zeng-alignment.md)为业务基线。提供现货资产与交易PNL、MySQL结果、HTTP/CSV、精确状态恢复、范围增量及历史更正。前端独立实现；Kafka/WS、Redis/ClickHouse、历史调度、多来源、多实例和最终运行目标仍属交付范围，当前不得标记完成。
+以[需求](requirements.md)和[Zeng对齐决策](zeng-alignment.md)为业务基线。提供现货资产与交易PNL、MySQL结果、HTTP/CSV、精确状态恢复、范围增量及历史更正。前端独立实现。Kafka 实时导入已接入，WebSocket 通知、Redis/ClickHouse、历史调度、多来源、多实例和最终运行目标待交付。
 
 ### 1.1 统一实现
 
@@ -30,9 +30,10 @@ M1/M2是里程碑，规则版本、协议修订、state/checkpoint/publication�
 .hz                               # hz 生成的目录配置
 main.go / router.go / router_gen.go # Hertz 入口与自定义路由
 idl/                              # api.thrift 服务聚合 + base.thrift + 四组业务模型/*.thrift（统一 pnl_api namespace）
-cmd/                              # pnl-cli / pnl-db
+cmd/                              # pnl-cli / pnl-db / pnl-consumer
 biz/
   adaptor/
+    kafka/                        # Kafka 消息校验、导入、隔离及位点提交
     controller/pnl_api/            # *_service.go：account/config/ingest/analysis 薄 Controller
     controller/                    # 健康检查与通知流自定义 handler
     middleware/                   # 认证、request_id、日志、超时与恢复
@@ -216,15 +217,41 @@ CSV在infra/csvimport有界读取、保留物理行号，再经同一REST/Servic
 
 前端由独立仓库实现，不提供web包、静态资源或SPA fallback；capabilities.web=false。开发代理/部署网关转发业务路径，当前没有跨源CORS。Compose使用数据库卷、健康依赖、一次性迁移和非root Go服务，凭据以0600生成且不覆盖已有.env，不进入镜像。
 
-## 10. 实时、数仓与批处理（M3待交付）
+## 10. 实时、数仓与批处理
 
-M3输入主题按account_id分区，至少覆盖事件/资金流水、成交和价格三种来源；每个消息转换为同一Service命令。事务成功后再确认Kafka消费，重复投递不重复生效。修订乱序的消息明确重试/隔离，不通过随机改revision解决。
+### 10.1 Kafka 实时导入
+
+独立进程 `pnl-consumer` 使用同一套 Wire 依赖和 MySQL 事务。输入主题 `pnl.ingest.v1` 按 `account_id` 分区，资金流水、成交和估值价格共用一个主题，避免跨主题乱序。消费者组为 `pnl-engine-ingest-v1`。同一账户的生产者须使用一致的按键分区算法，运行中扩分区前须先排空旧消息。
+
+| Kafka 字段 | 约束 |
+|---|---|
+| Key | UTF-8 账户 ID，必须与正文 `account_id` 完全一致 |
+| Header `pnl-version` | 固定字符串 `1` |
+| Header `pnl-source` | 来源标识，1–64 个 ASCII 字符 |
+| Header `pnl-message-id` | 来源内的稳定消息 ID，1–96 个 ASCII 字符，重试沿用原值 |
+| Header `pnl-kind` | `events` 对应资金流水、成交和撤销，`prices` 对应行情及修订 |
+| Value | UTF-8 JSON，直接使用 [导入接口](api.md) 的完整请求正文，最多 2 MiB。每条消息只含一个账户的一种批次 |
+
+四个协议头各出现一次，大小写精确。来源和消息 ID 均以字母或数字开头，后续允许字母、数字、点、下划线、冒号和连字符。额外追踪头允许透传，`pnl-` 前缀保留给协议。例如 `demo` 账户的一条行情消息，键为 `demo`，四个头依次为 `pnl-version=1`、`pnl-source=market`、`pnl-message-id=btc-001`、`pnl-kind=prices`，正文为 `{"account_id":"demo","prices":[{"asset":"BTC","observed_at":"2026-12-08T23:59:00Z","revision":1,"price_usdt":"110"}]}`。
+
+消息身份用于诊断，业务去重使用现有账户、事件 ID 或价格资产与观测时点、修订号及 canonical-v1 内容摘要。同内容重投不会推进版本，同修订异内容按冲突处理。跨来源必须先统一业务身份。
+
+消费流程如下。新消费组从最早保留的位点开始，已提交位点越界时停止并等待人工核对。单条处理期限为 30 秒，消费者会话超时为 12 秒。
+
+1. 每次取一条已提交的 Kafka 记录，关闭自动提交。校验消息头和账户键后，把原始正文交给 `IngestService.ImportEvents` 或 `ImportPrices`。原有严格校验、批次限额、修订检查及金融计算全部复用。
+2. 导入成功后同步确认该分区的下一位点。提交前退出由 MySQL 回滚，提交后确认前退出由同一消费组重投，依靠已有幂等规则识别重复。
+3. 格式错误、业务校验失败、账户不存在、超限或修订冲突进入 `pnl.ingest.v1.failed`。保留原始键、正文和消息头，追加原主题、分区、位点、错误码、原因和字段。隔离写入收到全部同步副本确认后才确认原位点。修订跳号须先补齐前序，再按原身份重投。重放时移除隔离诊断头。隔离记录按原主题、分区和位点去重。
+4. 临时存储故障在处理期限内最多尝试三次。内部错误、数据完整性错误、隔离写入失败或位点提交失败时停止消费，重启后从已确认位点继续。日志只记录定位信息和分类，禁止记录正文及凭据。
+
+部署前创建两个主题，按业务规模设置分区及副本。输入主题允许 3 MiB 消息，隔离主题允许 4 MiB，预留诊断头空间。两个主题使用按时间保留策略，禁止按账户键压缩。保留期须覆盖最长恢复窗口。只消费已提交的记录，隔离主题不参与自动消费。
+
+### 10.2 通知、读模型与历史批处理（待交付）
 
 MySQL为发布依据；Redis缓存和ClickHouse镜像携带account/data_version/rules_version/as_of。读模型未追上时回退权威MySQL或明确不可用，不混合版本。事务后失败的通知/镜像通过已提交版本扫描与消费者恢复补送，不能只依赖一次进程内回调。
 
 WebSocket推送提交后版本/受影响范围，客户端重新查询；不承诺消息只送一次。重连先取当前版本再刷新，允许重复、禁止用未提交事件展示成功结果。
 
-历史批处理由Airflow调度Spark作业或经记录验证的等价批处理适配；Go参考计算器是验算基线。Spark实现同一口径时必须通过独立fixture与批实时差分，不能长期维护无对照的两套公式。Kafka、Redis、ClickHouse、WebSocket在M3是明确交付项，不再无限期延期。
+历史批处理由Airflow调度Spark作业或经记录验证的等价批处理适配；Go参考计算器是验算基线。Spark实现同一口径时必须通过独立fixture与批实时差分，不能长期维护无对照的两套公式。Redis、ClickHouse、WebSocket 和历史批处理仍为 M3 的交付项。
 
 ## 11. 多实例与运行目标（M4待验收）
 

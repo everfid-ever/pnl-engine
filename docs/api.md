@@ -219,7 +219,9 @@ at规则同positions，data={at,equity_usdt,items,issues}，items为asset/market
 
 ### API-15 GET /notification/stream
 
-M3启用WebSocket，query.account_id必填，URL中不得包含Token。非浏览器客户端可使用Authorization；浏览器客户端升级后5秒内发送authenticate消息提供Token，仅留内存，不写静态页面、URL或日志。通过认证前不订阅、不下发业务消息；检查允许的Origin，认证失败关闭连接。该协议是本项目补充，不引入用户注册系统。
+当前仅提供占位响应。无正文的合法请求返回 501 `NOT_IMPLEMENTED`，原因是 `M3_REQUIRED`。未知查询参数或带正文返回 400，未认证返回 401。
+
+WebSocket 启用后，query.account_id必填，URL中不得包含Token。非浏览器客户端可使用Authorization；浏览器客户端升级后5秒内发送authenticate消息提供Token，仅留内存，不写静态页面、URL或日志。通过认证前不订阅、不下发业务消息；检查允许的Origin，认证失败关闭连接。该协议是本项目补充，不引入用户注册系统。
 
 认证成功先发送当前account/data_version/rules_version，随后推送`{type:"pnl_changed",account_id,data_version,rules_version,affected_from}`。只推送已提交版本；通知可重复，客户端按版本刷新。重连不得假设补齐每条历史通知，先查当前快照再刷新。
 
