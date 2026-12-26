@@ -228,4 +228,4 @@ M1测1000/10000事件下导入、查询、完整计算和内存，包含买卖/�
 
 ## 当前签收状态
 
-M1后端及M2本地后端通过，逐项范围见[M1接口验收](m1-api-acceptance.md)与[M2统一验收](m2-acceptance.md)。Kafka 实时导入 Z32 的本地验证见[验证与复现](verification.md)。独立前端Z27、M3的Z33–Z35、M4的Z36–Z38/Z40及跨阶段最终子目标仍待验。查询全量内容校验是明确保留的兼容边界，不冒充SQL范围查询或完整来源/金融审计。执行方法见[验证与复现](verification.md)。
+M1后端及M2本地后端通过，逐项范围见[M1接口验收](m1-api-acceptance.md)与[M2统一验收](m2-acceptance.md)。Kafka 实时导入 Z32 和 WebSocket 通知 Z33 的本地验证见[验证与复现](verification.md)。独立前端Z27、M3的Z34–Z35、M4的Z36–Z38/Z40及跨阶段最终子目标仍待验。查询全量内容校验是明确保留的兼容边界，不冒充SQL范围查询或完整来源/金融审计。执行方法见[验证与复现](verification.md)。

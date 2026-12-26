@@ -32,7 +32,7 @@
 | `INTERNAL_ERROR` | 500 | 否 | 内部 | 未预期内部错误或内部不变量失败 |
 | `INTEGRITY` | 500 | 否 | 内部 | 检查点校验和、稀疏状态或追加安全性等数据完整性失败 |
 | `UNSUPPORTED_OPERATION` | 501 | 否 | 永久 | 当前入口不支持迁移/恢复/重建/就绪检查等能力 |
-| `NOT_IMPLEMENTED` | 501 | 否 | 产品 | 明确声明尚未启用的功能，例如 M3 通知流 |
+| `NOT_IMPLEMENTED` | 501 | 否 | 产品 | 明确声明尚未启用的功能，例如通知路径的普通 GET |
 | `UNAVAILABLE` | 503 | 是 | 临时 | 存储、当前规则发布或请求取消等临时不可用 |
 
 `UNAVAILABLE` 只保留真正临时/客户端侧中止的场景。`REQUEST_CANCELLED` 仍作为其 reason，但不再与 schema 不支持、数据损坏等永久问题共用 code。

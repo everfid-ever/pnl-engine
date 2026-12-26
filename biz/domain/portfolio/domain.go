@@ -13,6 +13,7 @@ import (
 type IPortfolioDomain interface {
 	CreateAccount(context.Context, string, string) (Account, bool, error)
 	ListAccounts(context.Context) ([]Account, error)
+	Publication(context.Context, string, *uint64) (Publication, error)
 	Configuration() (pnl.Rules, Limits)
 	RulesDigest() string
 	Limits() Limits

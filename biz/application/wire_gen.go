@@ -41,16 +41,20 @@ func NewProvider(ctx context.Context, c conf.Config) (*Provider, func(), error) 
 	analysisService := &service.AnalysisService{
 		PortfolioDomain: portfolioDomain,
 	}
+	notificationService := &service.NotificationService{
+		PortfolioDomain: portfolioDomain,
+	}
 	maintenanceService := &service.MaintenanceService{
 		Domain:   portfolioDomain,
 		Database: store,
 	}
 	provider := &Provider{
-		AccountService:     accountService,
-		ConfigService:      configService,
-		IngestService:      ingestService,
-		AnalysisService:    analysisService,
-		MaintenanceService: maintenanceService,
+		AccountService:      accountService,
+		ConfigService:       configService,
+		IngestService:       ingestService,
+		AnalysisService:     analysisService,
+		NotificationService: notificationService,
+		MaintenanceService:  maintenanceService,
 	}
 	return provider, func() {
 		cleanup()

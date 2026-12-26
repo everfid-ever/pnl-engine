@@ -2,7 +2,7 @@
 
 用Go实现现货资产与交易PNL分析后端，最终业务口径和工程能力与Zeng文档对齐。前端由用户在独立项目实现，本仓库不提供页面或静态资源服务。
 
-M0–M2本地后端已验：完整金融指标、MySQL原子发布、14 REST、CSV、多计价币/费用、检查点、范围增量、历史更正及稀疏查询。Kafka 实时导入已接入。前端、WebSocket、数仓链路及M4最终运行目标仍待交付，范围见[M2验收](docs/m2-acceptance.md)。
+M0–M2本地后端已验：完整金融指标、MySQL原子发布、14 REST、CSV、多计价币/费用、检查点、范围增量、历史更正及稀疏查询。Kafka 实时导入和 WebSocket 通知已接入。前端、数仓链路及M4最终运行目标仍待交付，范围见[M2验收](docs/m2-acceptance.md)。
 
 工程规范见[Agents](docs/Agents.md)，完整设计与验收目录见[正式文档](docs/README.md)。文档随代码版本管理。测试源码与预期数据在仓库外本地维护，运行产物写入忽略的 `artifacts/`。
 
@@ -20,6 +20,10 @@ docker compose up --build --detach --wait
 服务地址为http://127.0.0.1:8080，可用curl访问/healthz、/readyz及带Bearer认证的业务接口；根路径不提供页面。生成脚本以0600创建随机凭据，不覆盖已有.env或打印值。Compose依次等待MySQL健康、显式迁移成功和HTTP就绪，以非root运行，数据保存在项目卷中；MySQL不暴露宿主端口。PNL_HTTP_PORT可修改默认8080。
 
 停止用docker compose stop；docker compose down保留数据卷。使用不同project-name可从空卷独立复现；不要把已有数据目录当成新环境演示。原生Go运行仍使用自备MySQL及环境DSN，程序不自动读.env或执行迁移。
+
+## WebSocket 提交通知
+
+通过 `ws://127.0.0.1:8080/notification/stream?account_id=demo` 订阅已创建的账户。非浏览器客户端使用 Bearer，浏览器在升级后 5 秒内发送认证帧。若前端使用不同的 Host，可将 `PNL_WS_ORIGINS` 设为精确来源列表。版本消息、重连和刷新规则见[通知接口](docs/api.md#api-15-get-notificationstream)。
 
 ## Kafka 实时导入
 

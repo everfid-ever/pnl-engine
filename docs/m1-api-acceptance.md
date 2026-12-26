@@ -43,7 +43,7 @@ M1的14个REST操作均有正常及异常场景，合计104个用例；另有3�
 | API-13 | `GET /analysis/asset_allocation` | 2 / 4 | 200/400/401/404 | PASS / PASS |
 | API-14 | `GET /analysis/btc_benchmark` | 2 / 5 | 200/400/401/404/422 | PASS / PASS |
 
-通知占位 API-15 的验收状态为501 NOT_IMPLEMENTED、401未认证、400未知query均PASS；未进行WebSocket升级或通知推送验收。
+普通 GET 的 API-15 场景为 501 NOT_IMPLEMENTED、401 未认证和 400 未知 query。WebSocket 升级和通知推送的独立验收见[验证与复现](verification.md)。
 
 ## 4. 独立预期核对
 
@@ -192,7 +192,7 @@ M1的14个REST操作均有正常及异常场景，合计104个用例；另有3�
 | API-14/missing_account | 缺少账户400 | 400 | PASS | PASS |
 | API-14/unknown_account | 不存在账户404 | 404 | PASS | PASS |
 | API-14/unauthorized | 缺少Bearer返回401且不泄露业务数据 | 401 | PASS | PASS |
-| API-15/unavailable | 通知属于M3，当前固定501 NOT_IMPLEMENTED | 501 | PASS | PASS |
+| API-15/unavailable | 通知路径的普通 GET 返回 501 NOT_IMPLEMENTED | 501 | PASS | PASS |
 | API-15/unknown_query | 占位接口也拒绝未知query | 400 | PASS | PASS |
 | API-15/unauthorized | 缺少Bearer返回401且不泄露业务数据 | 401 | PASS | PASS |
 

@@ -42,9 +42,14 @@ func nullString(v sql.NullString) *string {
 	return &s
 }
 
-// verifyProjection 逐行解码并校验已存投影：格式与边界、行版本/规则身份、
-// 状态元数据、行摘要，以及发布头摘要和行数。普通查询不能跳过全量校验。
-func verifyProjection(ctx context.Context, tx *sql.Tx, snap *portfolio.Snapshot, m *manifest) error {
+// verifyPublicationHeader 只验证发布头，供通知读取和完整查询共享。
+func verifyPublicationHeader(account portfolio.Account, m manifest) error {
+	if account.ProjectedVersion != account.DataVersion {
+		return rowcodec.Corrupt("projection version")
+	}
+	if !bytes.Equal(publicationHash(account, m), m.hash) {
+		return rowcodec.Corrupt("projection checksum/counts")
+	}
 	if m.format != 3 {
 		return rowcodec.Corrupt("unsupported projection format; explicit rebuild required")
 	}
@@ -56,6 +61,15 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap *portfolio.Snapshot,
 	}
 	if m.from.Valid && m.assets == 0 {
 		return rowcodec.Corrupt("missing projection")
+	}
+	return nil
+}
+
+// verifyProjection 逐行解码并校验已存投影：格式与边界、行版本/规则身份、
+// 状态元数据、行摘要，以及发布头摘要和行数。普通查询不能跳过全量校验。
+func verifyProjection(ctx context.Context, tx *sql.Tx, snap *portfolio.Snapshot, m *manifest) error {
+	if err := verifyPublicationHeader(snap.Account, *m); err != nil {
+		return err
 	}
 	assets, trades := 0, 0
 	rows, err := tx.QueryContext(ctx, `SELECT asset,as_of,asset_amount,asset_value,daily_pnl,state,data_version,rules_version,state_hash FROM asset_pnl WHERE account_id=? ORDER BY asset,as_of`, snap.Account.ID)
@@ -124,8 +138,8 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap *portfolio.Snapshot,
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	// 行内容各自通过摘要校验后，还必须与发布头声明的数量和整体摘要一致。
-	if assets != m.assets || trades != m.trades || !bytes.Equal(publicationHash(snap.Account, *m), m.hash) {
+	// 逐行校验后核对实际数量与已验证的发布头。
+	if assets != m.assets || trades != m.trades {
 		return rowcodec.Corrupt("projection checksum/counts")
 	}
 	return nil

@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
@@ -18,6 +20,7 @@ import (
 type Config struct {
 	Address, DSN, Token             string
 	Rules                           pnl.Rules
+	WSOrigins                       []string
 	RequestTimeout, ShutdownTimeout time.Duration
 }
 
@@ -50,6 +53,16 @@ func Load(getenv func(string) string) (Config, error) {
 				return c, fmt.Errorf("invalid %s (0 < duration <= 5m)", name)
 			}
 			*target = d
+		}
+	}
+	if raw := getenv("PNL_WS_ORIGINS"); raw != "" {
+		for _, entry := range strings.Split(raw, ",") {
+			origin := strings.TrimSpace(entry)
+			u, err := url.Parse(origin)
+			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || origin != u.Scheme+"://"+u.Host {
+				return c, fmt.Errorf("PNL_WS_ORIGINS requires exact HTTP or HTTPS origins")
+			}
+			c.WSOrigins = append(c.WSOrigins, origin)
 		}
 	}
 	// 规则文件限制 1MiB，并同时通过严格 JSON 契约校验和 pnl.New 的规范化校验；

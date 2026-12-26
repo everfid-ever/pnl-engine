@@ -40,7 +40,7 @@ httpx.PostProcess(ctx, c, resp, err)
 - 认证、request_id、日志、健康特例与请求校验在 `biz/adaptor/middleware`、`biz/adaptor/controller` 和根 `router.go`；服务器直接使用 Hertz 引擎和生成的 Router，不保留 net/http 兼容层或第二套业务 handler。
 - 常规接口统一使用 `httpx.PostProcess`。固定响应协议遵守现行API契约的 HTTP 状态、错误信封、字段名、字符串金额、null 和空数组；专用兼容适配放 `pkg/httpx`，不得分散到 Controller。`pkg/httpx` 通过响应接口读取生成的 `base.Meta` 以注入 request_id 和版本上下文，是共享 `pkg` 对业务生成 DTO 的唯一允许依赖，由 `script/check_layers.py` 显式放行；其余 `pkg` 不依赖 `biz`。
 - Controller与就绪检查统一使用 `application.Get().<Feature>Service`。HTTP入口在启动时初始化进程Provider；请求上下文只传取消、超时等请求信息，不承载Provider。Service/Domain禁止反查。
-- 真正流式接口只在 Controller 保留响应头、writer/hijack 等 HTTP 细节，业务编排仍进入 Service；当前 stream 仅返回原 M3 未启用声明。
+- WebSocket 由 Controller 处理握手、认证帧、心跳和连接生命周期。NotificationService 负责版本同步和刷新提示。Hertz hijack 回调只捕获独立值，禁止访问已回收的 RequestContext。
 
 ### 路径命名与账户参数
 
@@ -48,7 +48,7 @@ httpx.PostProcess(ctx, c, resp, err)
 
 ## 3. Application Service：用例编排与 DTO 组装
 
-`biz/application/service/` 为单一 `package service`，按 `account`、`analysis`、`config`、`ingest`、`maintenance`、`offline` 分文件组织。每个业务定义 `I<Feature>Service`、`<Feature>Service`、`<Feature>ServiceSet` 和接口实现断言。通过 `wire.Struct`、`wire.Bind` 注入字段，由 Provider 汇总各业务的 Wire Set。
+`biz/application/service/` 为单一 `package service`，按 `account`、`analysis`、`config`、`ingest`、`maintenance`、`notification`、`offline` 分文件组织。每个业务定义 `I<Feature>Service`、`<Feature>Service`、`<Feature>ServiceSet` 和接口实现断言。通过 `wire.Struct`、`wire.Bind` 注入字段，由 Provider 汇总各业务的 Wire Set。
 
 - 各业务共享同一 `service` 包。跨用例的严格请求解析、金额显示、UTC 和读取元数据作为同包非导出辅助函数（`request*.go`、`response.go`）；分析查询参数和诊断映射归 analysis 文件，导入正文与历史记录归 ingest 文件。
 - HTTP 方法统一接收/返回生成的 `*<业务包>.<Method>Req/Resp`。不得再为同一 HTTP 接口创建字段镜像 Application DTO 或强制每个方法一个空接口/目录。
@@ -106,12 +106,13 @@ IDL 按业务拆分模型文件，模型统一使用 `pnl_api` namespace：
 
 ```text
 idl/
-  api.thrift                      # include 四组业务模型，并直接定义四个 service 与 HTTP 路径
+  api.thrift                      # include 四组业务模型及通知帧，定义四个 service 与 HTTP 路径
   base.thrift                     # Meta、WriteData 等跨业务共享协议
   account/account.thrift
   config/config.thrift
   ingest/ingest.thrift
   analysis/analysis.thrift
+  notification/notification.thrift   # WebSocket 消息模型，升级路径在 router.go 注册
 ```
 
 - 业务文件定义该业务 Req/Resp 和输出模型；方法、HTTP 路径与动词集中在 `api.thrift`，不再维护独立 `*_svc.thrift`。
@@ -124,7 +125,7 @@ idl/
 
 输出为 `biz/application/dto/{base,pnl_api}/*.go`、`biz/adaptor/router/register.go`、`biz/adaptor/router/pnl_api/api.go`、middleware，以及 `biz/adaptor/controller/pnl_api/*_service.go`。标记 DO NOT EDIT 的文件禁止手改；已有 Controller 由开发者维护。新增或删除接口后必须核对差异、完成 Service 调用、检查残留实现，不得提交空 scaffold。
 
-业务 RPC 由 `router.GeneratedRegister` 注册，路由定义以 Thrift 为准。健康检查、未启用的 stream 和兜底行为由 HTTP 适配层实现。契约路由清单由仓库外的自测副本维护。
+业务 RPC 由 `router.GeneratedRegister` 注册，路由定义以 Thrift 为准。健康检查、WebSocket 升级和兜底行为由 HTTP 适配层实现。契约路由清单由仓库外的自测副本维护。
 
 工具固定 hz v0.9.7、thriftgo v0.4.5、wire v0.7.0；Thrift 运行依赖 v0.13.0，与参考项目实际解析后的版本一致，详见 go.mod。先安装工具并加入 PATH：
 
@@ -179,9 +180,9 @@ IDL 的业务注释从源文件修改并重新生成 DTO。工具指令（如go:
 
 输入只追加修订；有效选择、幂等、规范化与候选校验由领域完成。Mapper拥有账户锁和事务，在锁内执行领域提供的纯内存回调；输入、投影与data_version/rules_version同事务发布，重复不增版本。RR快照一次取得一致状态；SQL事务、连接和框架Context不可穿过端口。
 
-规则内容变更须新版本并显式验证/重建；普通重复导入不能修复投影。缺价返回null及issues，不能变0。API输出必须保留实际UTC区间/at、metric_basis、data_version/rules_version。CSV、HTTP、CLI遵守同一业务/身份基线。原限额、501阶段能力、健康/认证、退出和日志保密保持。
+规则内容变更须新版本并显式验证/重建；普通重复导入不能修复投影。缺价返回null及issues，不能变0。API输出必须保留实际UTC区间/at、metric_basis、data_version/rules_version。CSV、HTTP、CLI遵守同一业务/身份基线。原限额、普通 GET 的 501 响应、健康/认证、退出和日志保密保持。
 
-本仓库交付后端 API、CSV、Kafka 消费进程及 Compose。前端独立实现。Kafka 实时导入已接入，WebSocket、缓存和数仓适配仍待实现。M4 验收多实例和最终负载。
+本仓库交付后端 API、CSV、Kafka 消费进程及 Compose。前端独立实现。Kafka 实时导入和 WebSocket 通知已接入，缓存和数仓适配仍待实现。M4 验收多实例和最终负载。
 
 ## 10. 持久化、恢复与演进约束
 

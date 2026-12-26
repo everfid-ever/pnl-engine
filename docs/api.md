@@ -1,6 +1,6 @@
 # pnl-engine 接口文档
 
-版本：v0.7 · 日期：2026-12-14 · 状态：单/多币统一现行契约；错误分类已拆分，M1独立金融预期保持，独立前端及M3通知另验。
+版本：v0.7 · 日期：2026-12-14 · 状态：单/多币统一现行契约；错误分类已拆分，M1独立金融预期保持，独立前端另验。API-15 已支持 WebSocket 升级。
 
 业务定义见[需求](requirements.md)，规则/状态见[数据契约](rules.md)，来源解释见[决策](zeng-alignment.md)。本文件定义HTTP协议；启动与CLI见[README](../README.md)，已验收范围见[M1验收](m1-api-acceptance.md)和[M2验收](m2-acceptance.md)。
 
@@ -44,7 +44,7 @@
 - `GET /event/list` 和六个 `/analysis/` 查询必须在 query 提供且仅提供一个非空 `account_id`；GET 不接受非空正文。
 - `POST /account/create`、`POST /event/import`、`POST /valuation_price/import` 的 `account_id` 必须是 JSON body 的顶层字符串。POST 不接受查询参数，不从 URL、GET body、请求头或其他位置补齐账户。
 - `GET /account/list`、`GET /config/get` 是全局查询，不接受 `account_id` 或其他未定义参数。
-- `GET /notification/stream` 仍是 M3 占位；账户范围放 query，当前未启用时返回501 NOT_IMPLEMENTED。
+- `GET /notification/stream` 支持 WebSocket 升级，账户范围放在 query。普通 GET 保留既有 501 响应。
 - 缺失、空、重复、非字符串账户字段以及重复/未知 query 均为400。账户语法与不存在账户的处理仍遵守后文规则。
 
 例：`GET /analysis/asset_summary?account_id=demo&from_date=2026-12-08&to_date=2026-12-09`；事件导入正文为 `{"account_id":"demo","events":[...]}`，估值价导入正文为 `{"account_id":"demo","prices":[...]}`。
@@ -219,11 +219,23 @@ at规则同positions，data={at,equity_usdt,items,issues}，items为asset/market
 
 ### API-15 GET /notification/stream
 
-当前仅提供占位响应。无正文的合法请求返回 501 `NOT_IMPLEMENTED`，原因是 `M3_REQUIRED`。未知查询参数或带正文返回 400，未认证返回 401。
+升级路径为 `/notification/stream?account_id=demo`。每条连接只订阅一个账户。升级请求必须包含一个非空 `account_id`，禁止正文、重复参数、其他查询字段和 URL 中的令牌。普通 GET 保留原有响应，合法请求返回 501 `NOT_IMPLEMENTED`，原因是 `M3_REQUIRED`。非法查询或正文返回 400，未认证返回 401。
 
-WebSocket 启用后，query.account_id必填，URL中不得包含Token。非浏览器客户端可使用Authorization；浏览器客户端升级后5秒内发送authenticate消息提供Token，仅留内存，不写静态页面、URL或日志。通过认证前不订阅、不下发业务消息；检查允许的Origin，认证失败关闭连接。该协议是本项目补充，不引入用户注册系统。
+- 非浏览器客户端使用 `Authorization: Bearer <token>`。如果提供了 Authorization，必须在握手时通过验证。错误或重复的认证头返回 401。
+- 浏览器必须提供受信任的 `Origin`。默认允许与请求 Host 一致的 HTTP 或 HTTPS 来源。设置 `PNL_WS_ORIGINS` 后只接受逗号分隔的精确来源，例如 `https://pnl.example.com,http://localhost:5173`。拒绝空来源、`null`、重复 Origin 和未授权来源。无 Origin 的客户端必须使用 Bearer。
+- 浏览器在升级后 5 秒内发送一个 UTF-8 文本帧 `{"type":"authenticate","token":"<operator-token>"}`，最大 1024 字节。未认证时不读取账户或推送业务帧。令牌只保留在内存中，不写入日志或 URL。错误认证或业务帧使用关闭码 1008，超时直接断开，超限使用 1009。
+- 服务端每 20 秒发送 Ping，客户端应回复 Pong。读超时为 45 秒。认证后不接受客户端业务帧。账户不存在或 ID 无效时关闭码为 1008，存储故障或发布头校验失败时为 1011。
 
-认证成功先发送当前account/data_version/rules_version，随后推送`{type:"pnl_changed",account_id,data_version,rules_version,affected_from}`。只推送已提交版本；通知可重复，客户端按版本刷新。重连不得假设补齐每条历史通知，先查当前快照再刷新。
+认证成功后的第一条业务帧是当前已提交版本，包含空账户的版本 `"0"`。后续版本推进时发送变更提示。
+
+```json
+{"type":"pnl_snapshot","account_id":"demo","data_version":"2","rules_version":"zeng-pnl-v3"}
+{"type":"pnl_changed","account_id":"demo","data_version":"4","rules_version":"zeng-pnl-v3","affected_from":"2026-12-08T11:00:00Z"}
+```
+
+`data_version` 为十进制字符串。客户端按账户、规则版本和数值版本处理通知。对于同一规则，忽略已处理的重复或更旧版本。版本跳跃时重新查询整组数据。规则变化时清空旧结果并重新同步。每次重连重新认证并先接收 `pnl_snapshot`，再刷新查询。
+
+`affected_from` 为上一次成功发送版本之后，所有新增或修订输入中最早的影响时点，采用 UTC RFC3339。事件改时同时考虑旧时点和新时点，撤销使用被撤销记录的时点。无法确定时省略该字段，客户端应刷新全部结果。通知只给出版本和刷新范围，金额与状态仍取自原有查询接口。
 
 ## 9. 固定演示预期
 

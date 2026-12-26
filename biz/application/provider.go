@@ -16,11 +16,12 @@ import (
 )
 
 type Provider struct {
-	AccountService     service.IAccountService
-	ConfigService      service.IConfigService
-	IngestService      service.IIngestService
-	AnalysisService    service.IAnalysisService
-	MaintenanceService service.IMaintenanceService
+	AccountService      service.IAccountService
+	ConfigService       service.IConfigService
+	IngestService       service.IIngestService
+	AnalysisService     service.IAnalysisService
+	NotificationService service.INotificationService
+	MaintenanceService  service.IMaintenanceService
 }
 
 var active atomic.Pointer[Provider]
@@ -52,7 +53,7 @@ func Rules(c conf.Config) pnl.Rules { return c.Rules }
 func Limits() portfolio.Limits      { return portfolio.DefaultLimits() }
 func Clock() func() time.Time       { return time.Now }
 
-var ApplicationSet = wire.NewSet(service.AccountServiceSet, service.ConfigServiceSet, service.IngestServiceSet, service.AnalysisServiceSet, service.MaintenanceServiceSet)
+var ApplicationSet = wire.NewSet(service.AccountServiceSet, service.ConfigServiceSet, service.IngestServiceSet, service.AnalysisServiceSet, service.NotificationServiceSet, service.MaintenanceServiceSet)
 var DomainSet = portfolio.DomainSet
 var InfrastructureSet = wire.NewSet(OpenMapper, Rules, Limits, Clock, wire.Bind(new(portfolio.IPortfolioRepository), new(*mysql.Store)), wire.Bind(new(service.IMaintenanceMapper), new(*mysql.Store)))
 var AllProvider = wire.NewSet(ApplicationSet, DomainSet, InfrastructureSet, wire.Struct(new(Provider), "*"))

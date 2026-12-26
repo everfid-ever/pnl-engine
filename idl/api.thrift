@@ -2,6 +2,7 @@ include "./account/account.thrift"
 include "./config/config.thrift"
 include "./ingest/ingest.thrift"
 include "./analysis/analysis.thrift"
+include "./notification/notification.thrift"
 
 namespace go pnl_api
 

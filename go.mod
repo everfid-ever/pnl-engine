@@ -8,6 +8,7 @@ require (
 	github.com/cockroachdb/apd/v3 v3.2.3
 	github.com/go-sql-driver/mysql v1.10.1
 	github.com/google/wire v0.7.0
+	github.com/hertz-contrib/websocket v0.2.0
 	github.com/twmb/franz-go v1.20.4
 )
 

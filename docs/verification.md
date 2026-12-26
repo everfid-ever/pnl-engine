@@ -42,3 +42,27 @@ go build -o /tmp/pnl-consumer ./cmd/pnl-consumer
 export PNL_TEST_CONSUMER_BIN=/tmp/pnl-consumer
 go test -tags=integration -count=1 -timeout 200s ./tests/integration
 ```
+
+## WebSocket 提交后通知
+
+基线为 `800f763`。在独立 MySQL 8.4.13 和 Kafka 4.1.1 环境运行真实 Hertz 服务、独立消费进程和 WebSocket 客户端。服务端使用 hertz-contrib/websocket v0.2.0，外部自测客户端使用 gorilla/websocket v1.5.3。配置普通 HTTP 请求超时为 1 秒，确认订阅使用独立生命周期。
+
+| 核验项 | 结果 |
+|---|---|
+| 握手与认证 | Bearer、同源浏览器及显式来源列表通过。拒绝未知来源、查询令牌、重复参数、无效或重复认证字段和超长帧。认证前无业务消息，5 秒超时断开，日志未出现令牌和 DSN |
+| 提交边界 | 延迟提交跨越轮询周期时没有提前推送。回滚及重复导入没有新帧。HTTP 与独立 Kafka 进程写入后均收到对应版本，其他账户未收到变更 |
+| 影响范围 | 事件改时取新旧时点的较早值，撤销取原时点，行情修订取观测时间。两次提交合并推送最新版本和整个区间的最早时点 |
+| 恢复 | 提交后立即终止服务，重启并重新认证后先收到最新版本快照。断线期间写入同样可恢复。发布头摘要损坏时连接关闭，未发送成功帧 |
+| 连接生命周期 | Ping/Pong 后继续推送，服务退出时连接释放。Go 竞态检测通过 |
+| 兼容性 | 107 个 HTTP 场景的响应比对结果与 Kafka 接入后的基线逐字节一致。普通 GET 仍返回 501。独立算例的最终 PNL 为 19 USDT |
+
+Z33 本地验收通过。独立前端联调、多实例部署及高并发连接容量仍待验收。消息格式见[接口](api.md#api-15-get-notificationstream)。
+
+在仓库外自测副本中配置专用 MySQL 和 Kafka，沿用上节的 `PNL_TEST_MYSQL_DSN`、`PNL_TEST_KAFKA_BROKER` 和 `PNL_TEST_CONSUMER_BIN`，用以下命令复测。WebSocket 客户端的测试依赖只安装在自测副本中。
+
+```bash
+go get github.com/gorilla/websocket@v1.5.3
+go build -race -o /tmp/pnl-engine-ws .
+export PNL_TEST_HTTP_BIN=/tmp/pnl-engine-ws
+go test -race -tags=integration -count=1 -timeout 120s -run '^TestWS' ./tests/integration
+```

@@ -4,7 +4,7 @@
 
 ## 1. 交付边界与目标
 
-前端由用户在独立仓库开发和部署，仓库名暂用pnl-admin，不在pnl-engine重新增加web/、静态页面或Node构建。pnl-engine继续提供Go计算、Service/MySQL、REST、CSV、Compose，以及后续M3的WebSocket通知。现有后端Compose只启动MySQL、迁移和Go服务，不增加前端容器。
+前端由用户在独立仓库开发和部署，仓库名暂用pnl-admin，不在pnl-engine重新增加web/、静态页面或Node构建。pnl-engine继续提供Go计算、Service/MySQL、REST、CSV、Compose，以及 WebSocket 通知。现有后端Compose只启动MySQL、迁移和Go服务，不增加前端容器。
 
 本设计参考本地psych-admin当前工作树，HEAD为ab5b523。参考的是实际代码结构和开发方式，未改动psych-admin，也不复制其用户/组织/角色业务。API字段、空值、错误、金融口径以[接口文档](api.md)和[需求](requirements.md)为权威；本文定义客户端如何使用它们。整体交付边界见[决策D10](zeng-alignment.md)。
 
@@ -197,7 +197,7 @@ Recharts仅允许将已知且有限的值转Number绘图，保留rawValue供tool
 
 生产网关把上述业务前缀和健康路径优先转发到Go；API 的401/404/501/503原样返回，其余前端页面才允许SPA fallback。前端静态资源与后端分别发布，部署后检查深链接与业务404，后端不读前端dist。
 
-当前Go未提供跨源CORS。优先采用同域反向代理；若将来确定必须跨源部署，再单独设计允许Origin、Authorization预检及凭据策略并补齐后端测试后启用。M3启用后，网关再支持/notification/stream升级和已定义认证消息；web=false与websocket能力是独立字段，不因此删除WS计划。
+当前Go未提供跨源CORS。优先采用同域反向代理；若将来确定必须跨源部署，再单独设计允许Origin、Authorization预检及凭据策略并补齐后端测试后启用。网关应转发 /notification/stream 的升级请求并保留 Origin。若代理改写 Host，后端通过 PNL_WS_ORIGINS 配置前端来源。
 
 前端环境变量只放公开的应用标题和API路径；Token运行时输入，不在构建环境注入。首版不新增BFF、账户体系或全局服务容器。前端仓库自行提供pnpm dev/build/type-check/check/test等命令及独立部署说明，后端README和Compose保持Go交付流程。
 
@@ -216,4 +216,4 @@ Recharts仅允许将已知且有限的值转Number绘图，保留rawValue供tool
 
 浏览器联调使用本地准备的合成 CSV、稳定事件身份和明确 UTC 区间，经真实CSV→HTTP→MySQL后查询；修订前后版本、重复导入不推进均需核对。测试数据为合成样例，不冒称交易所实盘。前端截图/脚本放独立前端仓库，本后端仅引用其最终联调记录，不继续携带旧Web资源。
 
-当前不连接尚未启用的stream；后续M3通知只触发整组失效/重取，收到重复通知不重复入账，重连先同步当前版本。D05及后端multi_quote能力已实现，前端按config的资产/币对与规范化权重适配；不读取已移除的config.stage。当前本文件是设计产物，F01–F06、独立前端及Z27页面部分均未实施，不能记PASS。
+前端可按[通知接口](api.md#api-15-get-notificationstream)订阅账户。收到通知后整组失效并重新查询，按版本忽略重复或过期消息。重连先同步当前版本。D05及后端multi_quote能力已实现，前端按config的资产/币对与规范化权重适配；不读取已移除的config.stage。当前本文件是设计产物，F01–F06、独立前端及Z27页面部分均未实施，不能记PASS。

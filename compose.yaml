@@ -34,6 +34,7 @@ services:
     environment:
       PNL_MYSQL_DSN: pnl:${MYSQL_PASSWORD:?Generate .env first}@tcp(mysql:3306)/pnl_engine
       PNL_OPERATOR_TOKEN: ${PNL_OPERATOR_TOKEN:?Generate .env first}
+      PNL_WS_ORIGINS: ${PNL_WS_ORIGINS:-}
       PNL_REQUEST_TIMEOUT: ${PNL_REQUEST_TIMEOUT:-30s}
       PNL_SHUTDOWN_TIMEOUT: ${PNL_SHUTDOWN_TIMEOUT:-10s}
     ports:

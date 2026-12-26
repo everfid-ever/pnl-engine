@@ -73,7 +73,7 @@ func run(ctx context.Context, c conf.Config, logger *slog.Logger) error {
 		middleware.Timeout(c.RequestTimeout),
 		middleware.AccessLog(logger),
 		middleware.Recover(),
-		middleware.Auth(sha256.Sum256([]byte(c.Token))),
+		middleware.Auth(sha256.Sum256([]byte(c.Token)), c.WSOrigins, ctx),
 		middleware.Guard(),
 	)
 	register(h)

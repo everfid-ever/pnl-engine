@@ -1,10 +1,10 @@
 # pnl-engine 技术方案
 
-版本 v0.5 · M0–M2 本地后端及 Kafka 实时导入已验，M3 其余链路和 M4 待交付。
+版本 v0.6 · M0–M2 本地后端、Kafka 实时导入和 WebSocket 通知已验，M3 其余链路和 M4 待交付。
 
 ## 1. 目标与范围
 
-以[需求](requirements.md)和[Zeng对齐决策](zeng-alignment.md)为业务基线。提供现货资产与交易PNL、MySQL结果、HTTP/CSV、精确状态恢复、范围增量及历史更正。前端独立实现。Kafka 实时导入已接入，WebSocket 通知、Redis/ClickHouse、历史调度、多来源、多实例和最终运行目标待交付。
+以[需求](requirements.md)和[Zeng对齐决策](zeng-alignment.md)为业务基线。提供现货资产与交易PNL、MySQL结果、HTTP/CSV、精确状态恢复、范围增量及历史更正。前端独立实现。Kafka 实时导入和 WebSocket 通知已接入，Redis/ClickHouse、历史调度、多来源、多实例和最终运行目标待交付。
 
 ### 1.1 统一实现
 
@@ -29,7 +29,7 @@ M1/M2是里程碑，规则版本、协议修订、state/checkpoint/publication�
 ```text
 .hz                               # hz 生成的目录配置
 main.go / router.go / router_gen.go # Hertz 入口与自定义路由
-idl/                              # api.thrift 服务聚合 + base.thrift + 四组业务模型/*.thrift（统一 pnl_api namespace）
+idl/                              # api.thrift 服务聚合 + base.thrift + 四组HTTP模型和通知模型/*.thrift（统一 pnl_api namespace）
 cmd/                              # pnl-cli / pnl-db / pnl-consumer
 biz/
   adaptor/
@@ -43,7 +43,7 @@ biz/
     provider.go                   # Provider、Wire Set、Mapper/Rules/Limits/Clock 装配
     wire.go / wire_gen.go         # NewProvider / NewOfflineService 的 Wire 入口与生成代码
     dto/{base,pnl_api}/           # 真实 Thrift 生成代码：共享 base + 统一 API 模型/服务
-    service/                      # 单一 package service：account/analysis/config/ingest/maintenance/offline
+    service/                      # 单一 package service：account/analysis/config/ingest/maintenance/notification/offline
   domain/
     portfolio/                    # IPortfolioDomain / DomainSet / 输入修订与发布
     pnl/                          # 跨离线与 HTTP 复用的纯金融内核
@@ -245,13 +245,19 @@ CSV在infra/csvimport有界读取、保留物理行号，再经同一REST/Servic
 
 部署前创建两个主题，按业务规模设置分区及副本。输入主题允许 3 MiB 消息，隔离主题允许 4 MiB，预留诊断头空间。两个主题使用按时间保留策略，禁止按账户键压缩。保留期须覆盖最长恢复窗口。只消费已提交的记录，隔离主题不参与自动消费。
 
-### 10.2 通知、读模型与历史批处理（待交付）
+### 10.2 WebSocket 提交后通知
+
+`GET /notification/stream` 通过 Hertz 升级连接。认证与帧边界见[接口契约](api.md#api-15-get-notificationstream)。握手结束后连接使用服务生命周期，独立于普通 HTTP 请求超时。断线、服务退出或推送失败时取消订阅并释放连接。
+
+`NotificationService` 每条连接维护一个已发送版本，认证后立即读取当前发布头，随后每秒检查一次。MySQL 在只读 RR 事务中校验账户发布头、投影版本及摘要，领域层复核规则身份。仅当版本前进时读取相应事件和价格的影响范围。当前实现每个连接独立轮询，空闲时只读取账户头，无需全历史回放。分析查询仍执行全量内容校验。
+
+HTTP、CSV 和 Kafka 共用 MySQL 事务。回滚和纯重复写入均不会推进版本。进程在提交后退出时，在线订阅能从数据库发现已提交版本。一次轮询跨过多个版本时，合并为一条通知，取整个区间最早的影响时点。断线重连直接同步最新版本，客户端按版本重新取数。
+
+### 10.3 读模型与历史批处理（待交付）
 
 MySQL为发布依据；Redis缓存和ClickHouse镜像携带account/data_version/rules_version/as_of。读模型未追上时回退权威MySQL或明确不可用，不混合版本。事务后失败的通知/镜像通过已提交版本扫描与消费者恢复补送，不能只依赖一次进程内回调。
 
-WebSocket推送提交后版本/受影响范围，客户端重新查询；不承诺消息只送一次。重连先取当前版本再刷新，允许重复、禁止用未提交事件展示成功结果。
-
-历史批处理由Airflow调度Spark作业或经记录验证的等价批处理适配；Go参考计算器是验算基线。Spark实现同一口径时必须通过独立fixture与批实时差分，不能长期维护无对照的两套公式。Redis、ClickHouse、WebSocket 和历史批处理仍为 M3 的交付项。
+历史批处理由Airflow调度Spark作业或经记录验证的等价批处理适配；Go参考计算器是验算基线。Spark实现同一口径时必须通过独立fixture与批实时差分，不能长期维护无对照的两套公式。Redis、ClickHouse 和历史批处理仍为 M3 的交付项。
 
 ## 11. 多实例与运行目标（M4待验收）
 

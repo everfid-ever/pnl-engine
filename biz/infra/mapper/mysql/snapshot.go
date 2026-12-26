@@ -61,9 +61,6 @@ func loadSnapshot(ctx context.Context, tx *sql.Tx, id string, lock, verify bool)
 	// 普通查询必须校验全历史输入和已存结果内容，不能因窗口较短而跳过窗口外损坏。
 	// 显式维护可绕过坏派生行，但前面的权威输入哈希与数量校验仍执行。
 	if verify {
-		if snap.Account.ProjectedVersion != snap.Account.DataVersion {
-			return snap, rowcodec.Corrupt("projection version")
-		}
 		if err := verifyProjection(ctx, tx, &snap, &m); err != nil {
 			return snap, err
 		}
