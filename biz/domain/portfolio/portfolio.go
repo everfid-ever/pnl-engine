@@ -85,15 +85,19 @@ func New(storage IPortfolioRepository, rules pnl.Rules, limits Limits, now func(
 	if limits.Accounts <= 0 || limits.EventsPerBatch <= 0 || limits.PricesPerBatch <= 0 || limits.EventRecordsPerAccount <= 0 || limits.PriceRecordsPerAccount <= 0 || limits.ProjectionRowsPerAccount <= 0 {
 		return nil, fmt.Errorf("limits must be positive")
 	}
-	engine, err := pnl.New(rules)
+	normalized, err := pnl.NormalizedRules(rules)
 	if err != nil {
 		return nil, err
 	}
-	digest, err := pnl.RulesDigest(rules)
+	engine, err := pnl.New(normalized)
 	if err != nil {
 		return nil, err
 	}
-	return &PortfolioDomain{storage: storage, engine: engine, limits: limits, rulesVersion: rules.Version, rulesDigest: digest, rules: pnl.CloneRules(rules), now: now}, nil
+	digest, err := pnl.RulesDigest(normalized)
+	if err != nil {
+		return nil, err
+	}
+	return &PortfolioDomain{storage: storage, engine: engine, limits: limits, rulesVersion: normalized.Version, rulesDigest: digest, rules: normalized, now: now}, nil
 }
 
 var accountSyntax = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)

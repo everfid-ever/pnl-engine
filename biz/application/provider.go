@@ -16,7 +16,6 @@ import (
 )
 
 type Provider struct {
-	Config             conf.Config
 	AccountService     service.IAccountService
 	ConfigService      service.IConfigService
 	IngestService      service.IIngestService

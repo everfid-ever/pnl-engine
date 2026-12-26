@@ -78,7 +78,8 @@ RULES = (
     (
         "pkg/",
         ("biz",),
-        ("biz/application/dto/base",),
+        # 仅 pkg/httpx 可依赖生成的 base.Meta，其余 pkg 不得依赖 biz。
+        (("pkg/httpx", "biz/application/dto/base"),),
     ),
     (
         "cmd/",
@@ -95,6 +96,14 @@ RULES = (
 
 def matches(import_path: str, pattern: str) -> bool:
     return import_path == pattern or import_path.startswith(pattern + "/")
+
+
+def allows(rule, pkg: str, dep: str) -> bool:
+    # allowed 项可以是导入前缀，也可以是 (所属包前缀, 导入前缀) 仅对该包放行。
+    if isinstance(rule, tuple):
+        owner, dep_prefix = rule
+        return matches(pkg, owner) and matches(dep, dep_prefix)
+    return matches(dep, rule)
 
 
 def load_imports(module: str) -> list[tuple[str, list[str]]]:
@@ -134,7 +143,7 @@ def main() -> int:
             if not pkg.startswith(prefix):
                 continue
             for dep in imports:
-                if any(matches(dep, allow) for allow in allowed):
+                if any(allows(allow, pkg, dep) for allow in allowed):
                     continue
                 for rule in forbidden:
                     if matches(dep, rule):

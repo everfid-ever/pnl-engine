@@ -8,7 +8,6 @@ import (
 
 	"github.com/everfid-ever/pnl-engine/biz/application/dto/base"
 	api "github.com/everfid-ever/pnl-engine/biz/application/dto/pnl_api"
-	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 	"github.com/everfid-ever/pnl-engine/types/enum"
 )
@@ -60,18 +59,11 @@ func (s *ConfigService) GetConfig(ctx context.Context, req *api.GetConfigReq) (*
 		Meta: &base.Meta{},
 	}
 
-	// 摘要基于规范化后的规则计算；客户端可用 digest 固定本次计算身份，
+	// 摘要基于初始化时已规范化的规则计算；客户端可用 digest 固定本次计算身份，
 	// 避免同版本号但内容不同的规则被误认为等价。
-	normalized, err := pnl.NormalizedRules(rules)
-	if err != nil {
-		return nil, err
-	}
-	digest, err := pnl.RulesDigest(normalized)
-	if err != nil {
-		return nil, err
-	}
+	digest := s.PortfolioDomain.RulesDigest()
 	resp.Data.RulesDigest = &digest
-	resp.Data.TradeAllocation = &api.TradeAllocation{Policy: normalized.TradeAllocation.Policy, WeightsByBase: normalized.TradeAllocation.WeightsByBase}
+	resp.Data.TradeAllocation = &api.TradeAllocation{Policy: rules.TradeAllocation.Policy, WeightsByBase: rules.TradeAllocation.WeightsByBase}
 
 	return resp, nil
 }

@@ -37,7 +37,7 @@ func (s *IngestService) ImportEvents(ctx context.Context, req *api.ImportEventsR
 	}
 	// 先按配置的批次上限取出账户和原始记录，再逐条做严格业务解析；
 	// 任一条失败都整批拒绝，不会先写一半。
-	_, limits := s.PortfolioDomain.Configuration()
+	limits := s.PortfolioDomain.Limits()
 	accountID, raw, err := batch(b, "events", limits.EventsPerBatch)
 	if err != nil {
 		return nil, err
@@ -180,7 +180,7 @@ func (s *IngestService) ImportPrices(ctx context.Context, req *api.ImportPricesR
 	}
 	// 价格批次与事件批次同样整批解析；批内同一 asset/observed_at
 	// 只能出现一次，修订连续性由领域层校验。
-	_, limits := s.PortfolioDomain.Configuration()
+	limits := s.PortfolioDomain.Limits()
 	accountID, raw, err := batch(b, "prices", limits.PricesPerBatch)
 	if err != nil {
 		return nil, err

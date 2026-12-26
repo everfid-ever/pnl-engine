@@ -46,7 +46,6 @@ func NewProvider(ctx context.Context, c conf.Config) (*Provider, func(), error) 
 		Database: store,
 	}
 	provider := &Provider{
-		Config:             c,
 		AccountService:     accountService,
 		ConfigService:      configService,
 		IngestService:      ingestService,

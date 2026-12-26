@@ -14,6 +14,8 @@ type IPortfolioDomain interface {
 	CreateAccount(context.Context, string, string) (Account, bool, error)
 	ListAccounts(context.Context) ([]Account, error)
 	Configuration() (pnl.Rules, Limits)
+	RulesDigest() string
+	Limits() Limits
 	SupportsIncremental() bool
 	Ready(context.Context) error
 	ImportEvents(context.Context, string, []pnl.Event) (WriteResult, error)
