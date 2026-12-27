@@ -78,7 +78,7 @@ func (s *Store) RecoverySnapshot(ctx context.Context, id string) (_ portfolio.Ch
 		return portfolio.CheckpointSnapshot{}, err
 	}
 	defer tx.Rollback()
-	snap, err := loadSnapshot(ctx, tx, id, false, false)
+	snap, err := loadSnapshot(ctx, tx, id, false, false, nil)
 	if err != nil {
 		return portfolio.CheckpointSnapshot{}, err
 	}

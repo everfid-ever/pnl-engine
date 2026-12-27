@@ -14,11 +14,15 @@ import (
 	"github.com/go-sql-driver/mysql"
 
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
+	"github.com/everfid-ever/pnl-engine/biz/infra/readmodel"
 )
 
 type Store struct {
 	db       *sql.DB
 	database string
+	models   *readmodel.Models
+	stopSync context.CancelFunc
+	syncDone chan struct{}
 }
 
 var _ portfolio.IPortfolioRepository = (*Store)(nil)
@@ -68,7 +72,14 @@ func Open(ctx context.Context, dsn string) (*Store, error) {
 	}
 	return &Store{db: db, database: cfg.DBName}, nil
 }
-func (s *Store) Close() error { return s.db.Close() }
+func (s *Store) Close() error {
+	if s.stopSync != nil {
+		s.stopSync()
+		<-s.syncDone
+		s.models.Close()
+	}
+	return s.db.Close()
+}
 
 // MySQL 命名锁归属物理连接，因此持锁期间必须固定同一连接。
 // 释放失败时丢弃连接，防止把仍持锁的会话放回连接池。

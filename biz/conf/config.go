@@ -15,19 +15,27 @@ import (
 	"github.com/everfid-ever/pnl-engine/pkg/jsonstrict"
 )
 
-// Config 是进程启动所需的完整配置：监听地址、MySQL、操作员令牌、
-// 金融规则以及请求/关闭超时。
+// Config 包含 HTTP 服务、MySQL、可选读模型、认证、金融规则和超时配置。
 type Config struct {
-	Address, DSN, Token             string
-	Rules                           pnl.Rules
-	WSOrigins                       []string
-	RequestTimeout, ShutdownTimeout time.Duration
+	Address, DSN, Token                string
+	RedisURL, ClickHouseURL            string
+	ClickHouseUser, ClickHousePassword string
+	Rules                              pnl.Rules
+	WSOrigins                          []string
+	RequestTimeout, ShutdownTimeout    time.Duration
 }
 
 // Load 从环境变量组装并校验启动配置。所有限制在启动时一次性检查，
 // 运行期不再接受未经验证的默认值；规则文件必须能被当前引擎接受。
 func Load(getenv func(string) string) (Config, error) {
 	c := Config{Address: getenv("PNL_ADDR"), DSN: getenv("PNL_MYSQL_DSN"), Token: getenv("PNL_OPERATOR_TOKEN"), RequestTimeout: 30 * time.Second, ShutdownTimeout: 10 * time.Second}
+	c.RedisURL = getenv("PNL_REDIS_URL")
+	c.ClickHouseURL = getenv("PNL_CLICKHOUSE_URL")
+	c.ClickHouseUser = getenv("PNL_CLICKHOUSE_USER")
+	c.ClickHousePassword = getenv("PNL_CLICKHOUSE_PASSWORD")
+	if c.ClickHouseUser == "" {
+		c.ClickHouseUser = "pnl"
+	}
 	// 默认只监听回环地址，避免未配置时意外暴露到公网；端口必须可解析。
 	if c.Address == "" {
 		c.Address = "127.0.0.1:8080"

@@ -1,10 +1,10 @@
 # pnl-engine 技术方案
 
-版本 v0.6 · M0–M2 本地后端、Kafka 实时导入和 WebSocket 通知已验，M3 其余链路和 M4 待交付。
+版本 v0.7 · M0–M2 本地后端、Kafka 实时导入、WebSocket 通知和读模型已验，历史批处理和 M4 待交付。
 
 ## 1. 目标与范围
 
-以[需求](requirements.md)和[Zeng对齐决策](zeng-alignment.md)为业务基线。提供现货资产与交易PNL、MySQL结果、HTTP/CSV、精确状态恢复、范围增量及历史更正。前端独立实现。Kafka 实时导入和 WebSocket 通知已接入，Redis/ClickHouse、历史调度、多来源、多实例和最终运行目标待交付。
+以[需求](requirements.md)和[Zeng对齐决策](zeng-alignment.md)为业务基线。提供现货资产与交易PNL、MySQL结果、HTTP/CSV、精确状态恢复、范围增量及历史更正。前端独立实现。Kafka 实时导入、WebSocket 通知和 Redis/ClickHouse 已接入，历史调度、多来源、多实例和最终运行目标待交付。
 
 ### 1.1 统一实现
 
@@ -48,7 +48,8 @@ biz/
     portfolio/                    # IPortfolioDomain / DomainSet / 输入修订与发布
     pnl/                          # 跨离线与 HTTP 复用的纯金融内核
   infra/csvimport/                # 有界 CSV → HTTP
-  infra/mapper/mysql/             # SQL、连接、锁与事务
+  infra/readmodel/                # Redis 缓存、ClickHouse 镜像及建表脚本
+  infra/mapper/mysql/             # SQL、连接、锁、事务与已提交版本扫描
     internal/ledger/              # 事件与价格修订读写
     internal/rowcodec/            # 持久化行与事件载荷编码
     internal/migration/           # 版本化 SQL、迁移校验与执行
@@ -191,6 +192,8 @@ Engine取T=min(from,UTC日(at),published_through)，按资产恢复<=T最近精�
 
 正常查询在一个RR视图读取该账户全部物理事件/价格及已存资产/交易行，核对canonical内容、数量、合法版本范围、规则/schema、逐行与发布摘要；金融回放从最近状态接续。可选检查点不是查询依赖，坏检查点不阻断正常分析。Ready逐账户执行内容校验，重复输入也完整校验但不发布。
 
+启用读模型时，先完成上述校验并提交只读事务，再尝试读取同一发布的稀疏状态。详见[读模型](#103-redis-与-clickhouse-读模型)。
+
 因此查询仍有O(账户历史输入+存储结果)成本，不能称为原始输入SQL范围读或完整金融复算。canonical不含created_at/发布data_version；合法范围的版本改动不由内容哈希覆盖。INPUT_CHAIN_V1重建、逐点可信恢复和完整金融差分由verify-recovery显式维护承担。范围写即时验证所读范围和可信头，不保证即时发现未读历史的外部损坏。
 
 incremental是IAppendRepository支持范围写策略的声明，不是算法开关或所有账户就绪承诺。SQL单/多币均true，完整回放后端false；实际请求按边界选择append、tail_replay、full_replay或duplicate。缺迁移/规则或派生格式未重建的503仍有效。
@@ -253,11 +256,24 @@ CSV在infra/csvimport有界读取、保留物理行号，再经同一REST/Servic
 
 HTTP、CSV 和 Kafka 共用 MySQL 事务。回滚和纯重复写入均不会推进版本。进程在提交后退出时，在线订阅能从数据库发现已提交版本。一次轮询跨过多个版本时，合并为一条通知，取整个区间最早的影响时点。断线重连直接同步最新版本，客户端按版本重新取数。
 
-### 10.3 读模型与历史批处理（待交付）
+### 10.3 Redis 与 ClickHouse 读模型
 
-MySQL为发布依据；Redis缓存和ClickHouse镜像携带account/data_version/rules_version/as_of。读模型未追上时回退权威MySQL或明确不可用，不混合版本。事务后失败的通知/镜像通过已提交版本扫描与消费者恢复补送，不能只依赖一次进程内回调。
+**发布身份。** MySQL 的只读 RR 事务校验发布头、历史输入、投影行摘要和行数。按资产、交易两组依次取行，各组按标识和 `as_of` 排序。发布头含 `account_id`、`data_version`、`rules_version`、`rules_digest`、`publication_hash` 和 `through`。每行保留类别、标识、UTC 时点、物理行版本和精确状态。稀疏追加保留的旧行以 `row_version` 标识，可早于本次发布。状态沿用 MySQL 的十进制字符串和空值。
 
-历史批处理由Airflow调度Spark作业或经记录验证的等价批处理适配；Go参考计算器是验算基线。Spark实现同一口径时必须通过独立fixture与批实时差分，不能长期维护无对照的两套公式。Redis、ClickHouse 和历史批处理仍为 M3 的交付项。
+**存储。** 发布头和完整有序行的 JSON 计算 SHA-256，得到 `snapshot_id`。相同版本下的规则重建和不同账户使用独立标识。空投影直接从 MySQL 返回。
+
+- Redis 使用 `pnl:projection:v1:<snapshot_id>` 保存整份 JSON，TTL 为 10 分钟。命中时逐字节核对内容。
+- ClickHouse 使用 [pnl.projection_rows](../biz/infra/readmodel/clickhouse.sql) 保存资产和交易明细。每行携带发布头，`ReplacingMergeTree` 按 `(snapshot_id, ordinal)` 合并重复写入，读取用 `FINAL` 并按序号排序。逐行核对完整内容及行数，UInt64 以字符串传输。镜像行按写入时间设置 7 天 TTL。
+
+**查询。** MySQL 事务提交后依次尝试 Redis 和 ClickHouse，每个读取最多 150 毫秒。整份命中后取资产稀疏状态供现有计算器使用，交易状态参与一致性校验。任何缺行、额外行、内容差异或超时都会放弃该来源。两端均未命中时使用同一次 MySQL 快照。MySQL 校验出错时沿用原错误响应。查询仍承担全历史校验成本。
+
+**恢复。** HTTP 进程启用任一读模型后立即扫描已提交账户头，每 2 秒检查新版本及规则指纹变化，成功后每分钟复核同版本。补送从已校验快照重新构造内容，提交只读事务后独立尝试两端。Redis 和 ClickHouse 单次同步分别限时 2 秒和 5 秒。任一端失败时后续扫描重试，已匹配的一端跳过写入。重启从 MySQL 重新发现当前发布，停机期间的多次提交可合并为最新快照。关闭时停止扫描并等待任务退出。HTTP、CSV 和 Kafka 的提交结果只由原事务决定。
+
+启用方式见[部署说明](../README.md#redis-与-clickhouse-读模型)，故障验证见[验证记录](verification.md#redis-与-clickhouse-读模型)。
+
+### 10.4 历史批处理（待交付）
+
+历史批处理由Airflow调度Spark作业或经记录验证的等价批处理适配；Go参考计算器是验算基线。Spark实现同一口径时必须通过独立fixture与批实时差分，不能长期维护无对照的两套公式。历史调度与批实时核对按 Z35 验收。
 
 ## 11. 多实例与运行目标（M4待验收）
 

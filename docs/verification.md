@@ -66,3 +66,27 @@ go build -race -o /tmp/pnl-engine-ws .
 export PNL_TEST_HTTP_BIN=/tmp/pnl-engine-ws
 go test -race -tags=integration -count=1 -timeout 120s -run '^TestWS' ./tests/integration
 ```
+
+## Redis 与 ClickHouse 读模型
+
+基线为 `5199b70`。使用独立 MySQL 8.4.13、Redis 7.4.11、ClickHouse 25.8.33.6 和 Go 1.25.5。Compose 的 `readmodel` 配置在空卷上成功建立镜像表。以下测试使用真实 Redis 和 ClickHouse，故障注入仅作用于专用环境。
+
+| 核验项 | 结果 |
+|---|---|
+| 发布身份 | 两端分别命中同一批 8 行资产及交易状态，与 MySQL 逐行核对。跨账户同版本、旧版本迟到、同版本换规则重建均隔离。UInt64 最大值与高精度十进制字符串往返一致 |
+| 一致性 | 缓存中的错误版本、账户、规则、时间或内容均被拒绝。镜像缺行或规则指纹错误时整体回退，补送后 `FINAL` 行数与 MySQL 一致。MySQL 行摘要损坏时查询仍失败 |
+| 写入失败 | Redis 内存限制拒绝写入时 ClickHouse 正常发布，解除限制后缓存补齐。ClickHouse 写入返回 503 时 Redis 仍可读取。两端同时拒绝写入且镜像读取超时时，HTTP 返回已提交的版本 4 和 29 USDT |
+| 恢复 | 恢复后两端收齐版本 4。停止补送期间由独立连接提交版本 5，重启扫描后两端收齐，PNL 为 39 USDT |
+| 稀疏追加 | 多计价币 CSV 导入后，发布版本 5 同时保留版本 2 的历史行和版本 5 的新行。Redis 命中与删除缓存后的 ClickHouse 命中均返回 313 USDT，与完整回放一致 |
+| 回归 | 4 组读模型测试和 17 组 HTTP、CSV、MySQL、WebSocket 集成测试通过 Go 竞态检测。107 组 HTTP 响应比对结果与 WebSocket 接入后的基线逐字节一致 |
+
+Z34 本地验收通过。此次回归未启动 Kafka，Z32 与 WebSocket 的 Kafka 联动沿用前两节记录。多实例和持续负载属于 M4 验收。
+
+复测时在仓库外自测副本配置专用 `PNL_TEST_MYSQL_DSN`、`PNL_REDIS_URL`、`PNL_CLICKHOUSE_URL`、`PNL_CLICKHOUSE_USER` 和 `PNL_CLICKHOUSE_PASSWORD`。预先执行 [ClickHouse 建表脚本](../biz/infra/readmodel/clickhouse.sql)。故障注入会清空测试 Redis 库和镜像表、调整 Redis 内存上限和修改镜像行，使用独立实例。
+
+```bash
+go build -race -o /tmp/pnl-engine-readmodel .
+export PNL_TEST_HTTP_BIN=/tmp/pnl-engine-readmodel
+go test -race -tags=integration -count=1 -timeout 95s -run '^TestReadModels' ./tests/integration
+PNL_TEST_MODELS=1 go test -race -tags=integration -count=1 -timeout 200s -skip '^TestKafka|^TestWSKafka|^TestReadModels' ./tests/integration
+```

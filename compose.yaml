@@ -34,6 +34,10 @@ services:
     environment:
       PNL_MYSQL_DSN: pnl:${MYSQL_PASSWORD:?Generate .env first}@tcp(mysql:3306)/pnl_engine
       PNL_OPERATOR_TOKEN: ${PNL_OPERATOR_TOKEN:?Generate .env first}
+      PNL_REDIS_URL: ${PNL_REDIS_URL:-}
+      PNL_CLICKHOUSE_URL: ${PNL_CLICKHOUSE_URL:-}
+      PNL_CLICKHOUSE_USER: ${PNL_CLICKHOUSE_USER:-pnl}
+      PNL_CLICKHOUSE_PASSWORD: ${PNL_CLICKHOUSE_PASSWORD:-}
       PNL_WS_ORIGINS: ${PNL_WS_ORIGINS:-}
       PNL_REQUEST_TIMEOUT: ${PNL_REQUEST_TIMEOUT:-30s}
       PNL_SHUTDOWN_TIMEOUT: ${PNL_SHUTDOWN_TIMEOUT:-10s}
@@ -49,6 +53,21 @@ services:
       retries: 12
     stop_grace_period: 15s
     restart: unless-stopped
+  redis:
+    profiles: [readmodel]
+    image: redis:7-alpine
+    restart: unless-stopped
+  clickhouse:
+    profiles: [readmodel]
+    image: clickhouse/clickhouse-server:25.8
+    environment:
+      CLICKHOUSE_DB: pnl
+      CLICKHOUSE_USER: ${PNL_CLICKHOUSE_USER:-pnl}
+      CLICKHOUSE_PASSWORD: ${PNL_CLICKHOUSE_PASSWORD:-}
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./biz/infra/readmodel/clickhouse.sql:/docker-entrypoint-initdb.d/01-projection.sql:ro
+    restart: unless-stopped
   consumer:
     profiles: [kafka]
     build: .
@@ -62,3 +81,4 @@ services:
     restart: on-failure
 volumes:
   mysql-data:
+  clickhouse-data:

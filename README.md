@@ -2,7 +2,7 @@
 
 用Go实现现货资产与交易PNL分析后端，最终业务口径和工程能力与Zeng文档对齐。前端由用户在独立项目实现，本仓库不提供页面或静态资源服务。
 
-M0–M2本地后端已验：完整金融指标、MySQL原子发布、14 REST、CSV、多计价币/费用、检查点、范围增量、历史更正及稀疏查询。Kafka 实时导入和 WebSocket 通知已接入。前端、数仓链路及M4最终运行目标仍待交付，范围见[M2验收](docs/m2-acceptance.md)。
+M0–M2本地后端已验：完整金融指标、MySQL原子发布、14 REST、CSV、多计价币/费用、检查点、范围增量、历史更正及稀疏查询。Kafka 实时导入、WebSocket 通知、Redis 缓存和 ClickHouse 镜像已通过本地验证。独立前端、历史批处理及 M4 运行目标待交付。详见[验证记录](docs/verification.md)。
 
 工程规范见[Agents](docs/Agents.md)，完整设计与验收目录见[正式文档](docs/README.md)。文档随代码版本管理。测试源码与预期数据在仓库外本地维护，运行产物写入忽略的 `artifacts/`。
 
@@ -39,6 +39,20 @@ go run ./cmd/pnl-consumer
 原生运行需要 `PNL_MYSQL_DSN`，可通过 `PNL_RULES_FILE` 指定与 HTTP 服务一致的规则。Compose 使用 `docker compose --profile kafka up -d --build consumer`，此时 `PNL_KAFKA_BROKERS` 应指向容器可达的地址。默认启动只运行原有服务。当前消费者使用明文 Kafka 连接，部署在受信任的隔离网络中。
 
 生产者按账户 ID 设置消息键，正文直接采用导入接口的 JSON，另附四个协议头。错误消息处理、人工重放及位点语义见[实时导入契约](docs/technical-design.md#101-kafka-实时导入)。
+
+## Redis 与 ClickHouse 读模型
+
+默认只用 MySQL。启用两个读模型时，在已有 `.env` 中配置 `PNL_CLICKHOUSE_PASSWORD`。新环境由 `script/init_env.py` 生成该值。
+
+```bash
+export PNL_REDIS_URL=redis://redis:6379/0
+export PNL_CLICKHOUSE_URL=http://clickhouse:8123
+docker compose --profile readmodel up --build --detach --wait
+```
+
+两个 URL 可分别配置，空值关闭对应后端。Compose 首次初始化 ClickHouse 数据卷时建表。外部部署先创建 `pnl` 数据库，再执行 [ClickHouse 建表脚本](biz/infra/readmodel/clickhouse.sql)。HTTP 用户默认 `pnl`，可用 `PNL_CLICKHOUSE_USER` 设置，需要对镜像表有 SELECT 和 INSERT 权限。
+
+HTTP 进程启动后扫描已提交版本，自动补送缺失数据。查询保留 MySQL 全历史校验，读模型落后或故障时使用本次已校验快照。读写边界和恢复策略见[技术方案](docs/technical-design.md#103-redis-与-clickhouse-读模型)。
 
 ## CSV 导入
 

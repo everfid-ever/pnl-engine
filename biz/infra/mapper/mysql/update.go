@@ -24,7 +24,7 @@ func (s *Store) Update(ctx context.Context, id string, fn func(portfolio.Snapsho
 	}
 	defer tx.Rollback()
 	// 账户锁与读取在同一事务内；回调只依赖传入快照，可安全重试。
-	snap, err := loadSnapshot(ctx, tx, id, true, true)
+	snap, err := loadSnapshot(ctx, tx, id, true, true, nil)
 	if err != nil {
 		return portfolio.WriteResult{}, err
 	}
@@ -95,7 +95,7 @@ func (s *Store) RebuildProjection(ctx context.Context, id, rules string, fn func
 	}
 	defer tx.Rollback()
 	// 重建仍读取并校验不可变输入，但允许绕过已损坏的派生结果。
-	snap, err := loadSnapshot(ctx, tx, id, true, false)
+	snap, err := loadSnapshot(ctx, tx, id, true, false, nil)
 	if err != nil {
 		return portfolio.WriteResult{}, err
 	}

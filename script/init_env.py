@@ -9,6 +9,7 @@ parser.add_argument("--output", type=Path, default=Path(__file__).resolve().pare
 args = parser.parse_args()
 password, root_password, token = (secrets.token_hex(32) for _ in range(3))
 content = (f"MYSQL_ROOT_PASSWORD={root_password}\nMYSQL_PASSWORD={password}\n"
+           f"PNL_CLICKHOUSE_PASSWORD={secrets.token_hex(32)}\n"
            f"PNL_OPERATOR_TOKEN={token}\nPNL_HTTP_PORT=8080\n"
            f"PNL_MYSQL_DSN='pnl:{password}@tcp(127.0.0.1:3306)/pnl_engine'\n"
            "PNL_ADDR=127.0.0.1:8080\nPNL_RULES_FILE=etc/rules.json\n"

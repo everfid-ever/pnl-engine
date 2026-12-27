@@ -11,6 +11,7 @@ import (
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 	"github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql/internal/rowcodec"
+	"github.com/everfid-ever/pnl-engine/biz/infra/readmodel"
 )
 
 // 先把 MySQL JSON 解码为类型化行，再验证规范内容摘要。
@@ -67,7 +68,7 @@ func verifyPublicationHeader(account portfolio.Account, m manifest) error {
 
 // verifyProjection 逐行解码并校验已存投影：格式与边界、行版本/规则身份、
 // 状态元数据、行摘要，以及发布头摘要和行数。普通查询不能跳过全量校验。
-func verifyProjection(ctx context.Context, tx *sql.Tx, snap *portfolio.Snapshot, m *manifest) error {
+func verifyProjection(ctx context.Context, tx *sql.Tx, snap *portfolio.Snapshot, m *manifest, image *readmodel.Image) error {
 	if err := verifyPublicationHeader(snap.Account, *m); err != nil {
 		return err
 	}
@@ -101,6 +102,15 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap *portfolio.Snapshot,
 			return rowcodec.Corrupt("asset row checksum")
 		}
 		snap.AssetStates = append(snap.AssetStates, pnl.CheckpointAsset{Asset: r.Asset, State: r.State})
+		// 使用已校验的存储行，保留状态中的精确字符串和缺价空值。
+		if image != nil {
+			payload, err := json.Marshal(r)
+			if err != nil {
+				rows.Close()
+				return err
+			}
+			image.Rows = append(image.Rows, readmodel.Row{Kind: "asset", Entity: r.Asset, AsOf: r.At.UTC().Format(time.RFC3339Nano), RowVersion: version, Payload: string(payload)})
+		}
 		assets++
 	}
 	err = rows.Err()
@@ -132,6 +142,13 @@ func verifyProjection(ctx context.Context, tx *sql.Tx, snap *portfolio.Snapshot,
 		}
 		if !bytes.Equal(rowHash, resultHash(snap.Account.ID, version, rules, "trade-v2", r)) {
 			return rowcodec.Corrupt("trade row checksum")
+		}
+		if image != nil {
+			payload, err := json.Marshal(r)
+			if err != nil {
+				return err
+			}
+			image.Rows = append(image.Rows, readmodel.Row{Kind: "trade", Entity: r.Symbol, AsOf: r.At.UTC().Format(time.RFC3339Nano), RowVersion: version, Payload: string(payload)})
 		}
 		trades++
 	}

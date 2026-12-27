@@ -75,7 +75,7 @@ func (s *Store) UpdateAppend(ctx context.Context, id string, events []portfolio.
 	// 可信条件不足时，在原事务和账户锁内完整读取并回放；不拼接另一快照的历史。
 	if c.FallbackReason != "" {
 		stats.Mode, stats.FallbackReason = "full_replay", c.FallbackReason
-		snap, err = loadSnapshot(ctx, tx, id, false, true)
+		snap, err = loadSnapshot(ctx, tx, id, false, true, nil)
 		if err != nil {
 			return portfolio.WriteResult{}, err
 		}
@@ -97,7 +97,7 @@ func (s *Store) UpdateAppend(ctx context.Context, id string, events []portfolio.
 		}
 		// 纯重复也校验已存内容，但不写结果、不修复坏状态、不推进发布版本。
 		if stats.Mode == "append" {
-			audit, err := loadSnapshot(ctx, tx, id, false, true)
+			audit, err := loadSnapshot(ctx, tx, id, false, true, nil)
 			if err != nil {
 				return portfolio.WriteResult{}, err
 			}

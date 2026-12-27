@@ -13,6 +13,7 @@ import (
 	"github.com/everfid-ever/pnl-engine/biz/domain/pnl"
 	"github.com/everfid-ever/pnl-engine/biz/domain/portfolio"
 	"github.com/everfid-ever/pnl-engine/biz/infra/mapper/mysql"
+	"github.com/everfid-ever/pnl-engine/biz/infra/readmodel"
 )
 
 type Provider struct {
@@ -46,6 +47,14 @@ func OpenMapper(ctx context.Context, c conf.Config) (*mysql.Store, func(), error
 	s, err := mysql.Open(ctx, c.DSN)
 	if err != nil {
 		return nil, nil, fmt.Errorf("cannot connect MySQL; check PNL_MYSQL_DSN and database availability")
+	}
+	models, err := readmodel.New(c.RedisURL, c.ClickHouseURL, c.ClickHouseUser, c.ClickHousePassword)
+	if err != nil {
+		_ = s.Close()
+		return nil, nil, err
+	}
+	if models != nil {
+		s.StartReadModels(models)
 	}
 	return s, func() { _ = s.Close() }, nil
 }
