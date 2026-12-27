@@ -2,7 +2,7 @@
 
 用Go实现现货资产与交易PNL分析后端，最终业务口径和工程能力与Zeng文档对齐。前端由用户在独立项目实现，本仓库不提供页面或静态资源服务。
 
-M0–M2本地后端已验：完整金融指标、MySQL原子发布、14 REST、CSV、多计价币/费用、检查点、范围增量、历史更正及稀疏查询。Kafka 实时导入、WebSocket 通知、Redis 缓存、ClickHouse 镜像和历史批处理已通过本地验证。独立前端及 M4 运行目标待交付。详见[验证记录](docs/verification.md)。
+M0–M2本地后端已验：完整金融指标、MySQL原子发布、14 REST、CSV、多计价币/费用、检查点、范围增量、历史更正及稀疏查询。Kafka 实时导入、WebSocket 通知、Redis 缓存、ClickHouse 镜像和历史批处理已通过本地验证。独立前端及 M4 运行目标待交付。详见[M3统一验收](docs/m3-acceptance.md)和[M4实现计划](docs/implementation-plan.md#4-m4-实现计划)。
 
 工程规范见[Agents](docs/Agents.md)，完整设计与验收目录见[正式文档](docs/README.md)。文档随代码版本管理。测试源码与预期数据在仓库外本地维护，运行产物写入忽略的 `artifacts/`。
 

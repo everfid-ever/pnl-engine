@@ -126,14 +126,23 @@ func (m *Models) Sync(ctx context.Context, image Image) bool {
 		writeCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		raw, err := m.redis.Get(writeCtx, key).Bytes()
 		if err != nil || !bytes.Equal(raw, data) {
+			// 写入确认后仍须检查实际内容，避免将已淘汰或被覆盖的值记为成功。
 			redisOK = m.redis.Set(writeCtx, key, data, 10*time.Minute).Err() == nil
+			if redisOK {
+				raw, err = m.redis.Get(writeCtx, key).Bytes()
+				redisOK = err == nil && bytes.Equal(raw, data)
+			}
 		}
 		cancel()
 	}
 	if m.clickhouse != nil {
 		writeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
-		mirrorOK = m.mirror(writeCtx, id, image) != nil || m.insert(writeCtx, id, image)
+		mirrorOK = m.mirror(writeCtx, id, image) != nil
+		if !mirrorOK && m.insert(writeCtx, id, image) {
+			// INSERT 成功不保证整个版本可读，补送后按查询路径复核行数和内容。
+			mirrorOK = m.mirror(writeCtx, id, image) != nil
+		}
 	}
 	return redisOK && mirrorOK
 }

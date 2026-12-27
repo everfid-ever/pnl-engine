@@ -33,6 +33,11 @@ func (s *Store) Check(ctx context.Context) error {
 	return nil
 }
 
+// ReadinessSnapshot 保留全部权威校验，避免可选读模型的逐账户超时耗尽就绪探针预算。
+func (s *Store) ReadinessSnapshot(ctx context.Context, id string) (portfolio.Snapshot, error) {
+	return s.readSnapshot(ctx, id, nil)
+}
+
 // Migrate 在同一物理连接持锁并执行 DDL。
 func (s *Store) Migrate(ctx context.Context) error {
 	return s.withLock(ctx, "migrations", func(conn *sql.Conn) error {

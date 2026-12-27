@@ -20,6 +20,8 @@ make check-wire
 
 部署自测使用空卷启动 Compose，再按照[README](../README.md)用本地 CSV 验证账户创建、导入与查询。规则切换、重建和恢复检查见[技术方案](technical-design.md)。测试日志和响应副本留在本地。
 
+各链路的分项记录如下。当前联合回归、审计修复和复测命令见[M3统一验收](m3-acceptance.md)。
+
 ## Kafka 实时导入与 HTTP 回归
 
 基线为 `edfb07b` 及工作区的分层检查和工程规范改动。自测使用 Go 1.25.5、Hertz 0.10.2、MySQL 8.4.13、Apache Kafka 4.1.1 和 franz-go 1.20.4。测试使用独立数据库、单 broker、三个输入分区、三个隔离分区和固定金融时钟。业务规则采用默认 `zeng-pnl-v3`，多计价币回归使用 `zeng-pnl-v2`。

@@ -1,10 +1,10 @@
 # pnl-engine 技术方案
 
-版本 v0.8 · M0–M3 本地后端已验，独立前端和 M4 待交付。
+版本 v0.9 · M0–M3 本地后端已验，独立前端和 M4 待交付。
 
 ## 1. 目标与范围
 
-以[需求](requirements.md)和[Zeng对齐决策](zeng-alignment.md)为业务基线。提供现货资产与交易PNL、MySQL结果、HTTP/CSV、精确状态恢复、范围增量及历史更正。前端独立实现。Kafka 实时导入、WebSocket 通知和 Redis/ClickHouse 和历史调度已接入，多来源、多实例和最终运行目标待交付。
+以[需求](requirements.md)和[Zeng对齐决策](zeng-alignment.md)为业务基线。提供现货资产与交易PNL、MySQL结果、HTTP/CSV、精确状态恢复、范围增量及历史更正。前端独立实现。Kafka 实时导入、WebSocket 通知、Redis/ClickHouse 和历史调度已接入，多来源、多实例和最终运行目标待交付。
 
 ### 1.1 统一实现
 
@@ -201,7 +201,7 @@ incremental是IAppendRepository支持范围写策略的声明，不是算法开�
 
 ## 9. 部署、维护与客户端
 
-服务读取PNL_MYSQL_DSN、PNL_OPERATOR_TOKEN、PNL_RULES_FILE、PNL_ADDR与超时配置，不自动读.env或迁移。默认127.0.0.1:8080，Token为32–256个Bearer字符。healthz不访问数据库；readyz用3秒上下文核对迁移/checksum/dirty、六张业务/派生表及账户发布规则。缺价不导致全局不就绪。
+服务读取PNL_MYSQL_DSN、PNL_OPERATOR_TOKEN、PNL_RULES_FILE、PNL_ADDR与超时配置，不自动读.env或迁移。默认127.0.0.1:8080，Token为32–256个Bearer字符。healthz不访问数据库；readyz用3秒上下文核对迁移/checksum/dirty、六张业务/派生表及账户发布规则。缺价不导致全局不就绪。就绪探针逐账户核对 MySQL 权威快照和规则身份，避免可选读模型超时影响探针。
 
 HTTP请求默认30秒，Header/正文读取5/10秒，WriteTimeout为请求超时+5秒，空闲60秒，头部32KiB；SIGINT/SIGTERM默认10秒有界关闭。日志只记request_id、路由模板、账户、版本、错误分类和耗时，不记录原始URL/query/header/body或DSN。
 
@@ -268,7 +268,7 @@ HTTP、CSV 和 Kafka 共用 MySQL 事务。回滚和纯重复写入均不会推�
 
 **查询。** MySQL 事务提交后依次尝试 Redis 和 ClickHouse，每个读取最多 150 毫秒。整份命中后取资产稀疏状态供现有计算器使用，交易状态参与一致性校验。任何缺行、额外行、内容差异或超时都会放弃该来源。两端均未命中时使用同一次 MySQL 快照。MySQL 校验出错时沿用原错误响应。查询仍承担全历史校验成本。
 
-**恢复。** HTTP 进程启用任一读模型后立即扫描已提交账户头，每 2 秒检查新版本及规则指纹变化，成功后每分钟复核同版本。补送从已校验快照重新构造内容，提交只读事务后独立尝试两端。Redis 和 ClickHouse 单次同步分别限时 2 秒和 5 秒。任一端失败时后续扫描重试，已匹配的一端跳过写入。重启从 MySQL 重新发现当前发布，停机期间的多次提交可合并为最新快照。关闭时停止扫描并等待任务退出。HTTP、CSV 和 Kafka 的提交结果只由原事务决定。
+**恢复。** HTTP 进程启用任一读模型后立即扫描已提交账户头，每 2 秒检查新版本及规则指纹变化，成功后每分钟复核同版本。补送从已校验快照重新构造内容，提交只读事务后独立尝试两端。Redis 和 ClickHouse 单次同步分别限时 2 秒和 5 秒。写入后读回校验完整内容，确认成功后才记录本轮补送完成。任一端失败时后续扫描重试，已匹配的一端跳过写入。重启从 MySQL 重新发现当前发布，停机期间的多次提交可合并为最新快照。关闭时停止扫描并等待任务退出。HTTP、CSV 和 Kafka 的提交结果只由原事务决定。
 
 启用方式见[部署说明](../README.md#redis-与-clickhouse-读模型)，故障验证见[验证记录](verification.md#redis-与-clickhouse-读模型)。
 
@@ -296,4 +296,4 @@ M4新增数据源时只在适配层完成身份、资产/币对、费用、时�
 
 ## 12. 验证与演进
 
-[验收标准](acceptance-criteria.md)规定最终门槛，[M1接口验收](m1-api-acceptance.md)与[M2统一验收](m2-acceptance.md)记录实际范围。生成、竞态、SQL、性能和部署复现见[验证与复现](verification.md)。未来查询范围优化须先明确如何保持窗口外损坏检测，不通过降低精度、删除修订或跳过校验达标；后续里程碑见[实施计划](implementation-plan.md)。
+[验收标准](acceptance-criteria.md)规定最终门槛，[M1接口验收](m1-api-acceptance.md)、[M2统一验收](m2-acceptance.md)和[M3统一验收](m3-acceptance.md)记录实际范围。生成、竞态、SQL、性能和部署复现见[验证与复现](verification.md)。未来查询范围优化须先明确如何保持窗口外损坏检测，不通过降低精度、删除修订或跳过校验达标；后续里程碑见[实施计划](implementation-plan.md)。
