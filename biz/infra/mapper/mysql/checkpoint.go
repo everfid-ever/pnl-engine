@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"time"
 
@@ -82,12 +83,27 @@ func (s *Store) RecoverySnapshot(ctx context.Context, id string) (_ portfolio.Ch
 	if err != nil {
 		return portfolio.CheckpointSnapshot{}, err
 	}
-	result := portfolio.CheckpointSnapshot{Snapshot: snap, Checkpoints: []pnl.Checkpoint{}, Rejected: []portfolio.CheckpointRejection{}}
-	var count int
-	var head []byte
-	if err := tx.QueryRowContext(ctx, "SELECT checkpoint_count,checkpoint_head_hash FROM accounts WHERE account_id=?", id).Scan(&count, &head); err != nil {
+	result, err := readCheckpoints(ctx, tx, snap)
+	if err != nil {
 		return result, err
 	}
+	if err := tx.Commit(); err != nil {
+		return result, err
+	}
+	return result, nil
+}
+
+// readCheckpoints 与调用方的输入、投影读取共享同一 RR 视图。
+func readCheckpoints(ctx context.Context, tx *sql.Tx, snap portfolio.Snapshot) (portfolio.CheckpointSnapshot, error) {
+	id := snap.Account.ID
+	result := portfolio.CheckpointSnapshot{Snapshot: snap, Checkpoints: []pnl.Checkpoint{}, Rejected: []portfolio.CheckpointRejection{}}
+	var count int
+	var head, publication, root []byte
+	if err := tx.QueryRowContext(ctx, "SELECT checkpoint_count,checkpoint_head_hash,projection_hash,input_chain_hash FROM accounts WHERE account_id=?", id).Scan(&count, &head, &publication, &root); err != nil {
+		return result, err
+	}
+	result.PublicationHash = hex.EncodeToString(publication)
+	result.InputRoot = hex.EncodeToString(root)
 	rows, err := tx.QueryContext(ctx, `SELECT as_of,data_version,rules_version,rules_digest,checkpoint_schema,OCTET_LENGTH(CAST(state AS CHAR)),CASE WHEN OCTET_LENGTH(CAST(state AS CHAR))<=? THEN state ELSE NULL END,previous_hash,state_hash FROM projection_checkpoints WHERE account_id=? ORDER BY as_of`, pnl.MaxCheckpointBytes*2, id)
 	if err != nil {
 		return result, err
@@ -166,9 +182,6 @@ func (s *Store) RecoverySnapshot(ctx context.Context, id string) (_ portfolio.Ch
 		if actual == count {
 			result.Checkpoints = nil
 		}
-	}
-	if err := tx.Commit(); err != nil {
-		return result, err
 	}
 	return result, nil
 }

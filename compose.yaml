@@ -68,6 +68,19 @@ services:
       - clickhouse-data:/var/lib/clickhouse
       - ./biz/infra/readmodel/clickhouse.sql:/docker-entrypoint-initdb.d/01-projection.sql:ro
     restart: unless-stopped
+  batch:
+    profiles: [batch]
+    build: .
+    entrypoint: [/app/pnl-db]
+    command: [batch, --interval, "${PNL_BATCH_INTERVAL:-1h}", --dir, /app/batch]
+    environment:
+      PNL_MYSQL_DSN: pnl:${MYSQL_PASSWORD:?Generate .env first}@tcp(mysql:3306)/pnl_engine
+    volumes:
+      - batch-data:/app/batch
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: on-failure
   consumer:
     profiles: [kafka]
     build: .
@@ -82,3 +95,4 @@ services:
 volumes:
   mysql-data:
   clickhouse-data:
+  batch-data:

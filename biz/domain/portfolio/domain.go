@@ -29,6 +29,7 @@ type IPortfolioDomain interface {
 	Daily(context.Context, string, Query, string) (DailyResult, error)
 	RebuildProjection(context.Context, string) (WriteResult, error)
 	VerifyRecovery(context.Context, string) (RecoveryResult, error)
+	Batch(context.Context, string) (BatchResult, error)
 }
 
 var _ IPortfolioDomain = (*PortfolioDomain)(nil)

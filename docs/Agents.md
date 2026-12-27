@@ -11,7 +11,7 @@ IDL / Thrift → 生成 DTO 与 Router → Controller → Application Service
                                              → Domain（按业务需要）→ Mapper / Client
 ```
 
-业务口径以[Zeng对齐](zeng-alignment.md)、[需求](requirements.md)和[API](api.md)为准。金融v0.3、canonical-v1及001–004迁移校验和保持；HTTP采用业务/用例路径，现行契约v0.7去掉config.stage、统一规则/诊断元数据并完成错误分类拆分。默认规则为`zeng-pnl-v3`（BTC/ETH各一个USDT币对，权重1），单币与多币共用FIXED_WEIGHT_V1计算；独立多币fixture仍使用其既有`zeng-pnl-v2`规则与指纹。版本代表完整规则身份，不代表里程碑。前端独立，M3–M4及最终系统验收待完成。
+业务口径以[Zeng对齐](zeng-alignment.md)、[需求](requirements.md)和[API](api.md)为准。金融v0.3、canonical-v1及001–004迁移校验和保持；HTTP采用业务/用例路径，现行契约v0.7去掉config.stage、统一规则/诊断元数据并完成错误分类拆分。默认规则为`zeng-pnl-v3`（BTC/ETH各一个USDT币对，权重1），单币与多币共用FIXED_WEIGHT_V1计算；独立多币fixture仍使用其既有`zeng-pnl-v2`规则与指纹。版本代表完整规则身份，不代表里程碑。M3 本地后端已验，独立前端、M4 及最终系统验收待完成。
 
 ### 里程碑与版本边界
 
@@ -182,7 +182,7 @@ IDL 的业务注释从源文件修改并重新生成 DTO。工具指令（如go:
 
 规则内容变更须新版本并显式验证/重建；普通重复导入不能修复投影。缺价返回null及issues，不能变0。API输出必须保留实际UTC区间/at、metric_basis、data_version/rules_version。CSV、HTTP、CLI遵守同一业务/身份基线。原限额、普通 GET 的 501 响应、健康/认证、退出和日志保密保持。
 
-本仓库交付后端 API、CSV、Kafka 消费进程及 Compose。前端独立实现。Kafka 实时导入、WebSocket 通知和 Redis/ClickHouse 读模型已接入，历史批处理待交付。M4 验收多实例和最终负载。
+本仓库交付后端 API、CSV、Kafka 消费进程及 Compose。前端独立实现。Kafka 实时导入、WebSocket 通知、Redis/ClickHouse 读模型和历史批处理已接入。M4 验收多实例和最终负载。
 
 ## 10. 持久化、恢复与演进约束
 
@@ -193,5 +193,6 @@ IDL 的业务注释从源文件修改并重新生成 DTO。工具指令（如go:
 - 追加与历史尾部必须给出真实范围读取、读算写计数及完整参考差分；计数不冒充ROWS_EXAMINED。边界、完整回退和稀疏比较规则见[技术方案](technical-design.md)，不得为优化删减损坏检测。
 - 查询保留全历史内容校验；来源链重建/逐点恢复及完整金融差分属于显式verify-recovery。verified须结合full_replay/recovered_from/rejected判断，不能单独解释成可信检查点通过。
 - 读模型由 Provider 按配置启用，连接与后台任务由 Mapper 关闭。Redis、ClickHouse 访问限于 MySQL 事务外。按账户、发布版本、规则指纹与完整行内容校验，整份命中或回退本次权威快照。失败补送以已提交版本扫描为准，禁止用读模型修复 MySQL。
+- 历史批处理由 `pnl-db batch` 调度。维护服务逐账户调用领域回放，Mapper 在同一只读事务取输入、投影和检查点，事务结束后核对精确状态。按发布身份原子写入报告，故障重跑保持幂等。禁止批作业自动重建或推进在线版本。
 - incremental由IAppendRepository实际支持声明，单币与多币无差别，配置Service填写已有生成字段；不增加开关、路由或Provider容器，不代表所有账户就绪或每请求无全扫描。
-- M2本地后端结论见[统一验收](m2-acceptance.md)。独立前端/M3/M4仍按[实施计划](implementation-plan.md)交付，不把局部检查当最终项目签收。
+- M2本地后端结论见[统一验收](m2-acceptance.md)。独立前端和 M4 仍按[实施计划](implementation-plan.md)交付，不把局部检查当最终项目签收。

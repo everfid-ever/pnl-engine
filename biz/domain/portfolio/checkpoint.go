@@ -18,9 +18,10 @@ type ICheckpointRepository interface {
 	RecoverySnapshot(context.Context, string) (CheckpointSnapshot, error)
 }
 type CheckpointSnapshot struct {
-	Snapshot    Snapshot
-	Checkpoints []pnl.Checkpoint
-	Rejected    []CheckpointRejection
+	Snapshot                   Snapshot
+	PublicationHash, InputRoot string
+	Checkpoints                []pnl.Checkpoint
+	Rejected                   []CheckpointRejection
 }
 type CheckpointRejection struct {
 	AsOf   *time.Time `json:"as_of"`
@@ -74,7 +75,13 @@ func (s *PortfolioDomain) VerifyRecovery(ctx context.Context, id string) (Recove
 	if err != nil {
 		return RecoveryResult{}, classify(err)
 	}
-	result := RecoveryResult{AccountID: id, DataVersion: snap.Account.DataVersion, RulesVersion: s.rulesVersion, RulesDigest: s.rulesDigest, Through: full.Through, Rejected: append([]CheckpointRejection{}, read.Rejected...)}
+	return s.verifyRecovery(ctx, read, full, events, prices, now)
+}
+
+// verifyRecovery 复用调用方已经算出的完整参考，确保恢复校验与批处理看到同一版本。
+func (s *PortfolioDomain) verifyRecovery(ctx context.Context, read CheckpointSnapshot, full pnl.Projection, events []pnl.Event, prices []pnl.Price, now time.Time) (RecoveryResult, error) {
+	snap := read.Snapshot
+	result := RecoveryResult{AccountID: snap.Account.ID, DataVersion: snap.Account.DataVersion, RulesVersion: s.rulesVersion, RulesDigest: s.rulesDigest, Through: full.Through, Rejected: append([]CheckpointRejection{}, read.Rejected...)}
 	candidates := append([]pnl.Checkpoint{}, read.Checkpoints...)
 	sort.Slice(candidates, func(i, j int) bool { return candidates[i].AsOf.After(candidates[j].AsOf) })
 	for _, cp := range candidates {

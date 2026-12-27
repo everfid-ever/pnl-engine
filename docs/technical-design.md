@@ -1,10 +1,10 @@
 # pnl-engine 技术方案
 
-版本 v0.7 · M0–M2 本地后端、Kafka 实时导入、WebSocket 通知和读模型已验，历史批处理和 M4 待交付。
+版本 v0.8 · M0–M3 本地后端已验，独立前端和 M4 待交付。
 
 ## 1. 目标与范围
 
-以[需求](requirements.md)和[Zeng对齐决策](zeng-alignment.md)为业务基线。提供现货资产与交易PNL、MySQL结果、HTTP/CSV、精确状态恢复、范围增量及历史更正。前端独立实现。Kafka 实时导入、WebSocket 通知和 Redis/ClickHouse 已接入，历史调度、多来源、多实例和最终运行目标待交付。
+以[需求](requirements.md)和[Zeng对齐决策](zeng-alignment.md)为业务基线。提供现货资产与交易PNL、MySQL结果、HTTP/CSV、精确状态恢复、范围增量及历史更正。前端独立实现。Kafka 实时导入、WebSocket 通知和 Redis/ClickHouse 和历史调度已接入，多来源、多实例和最终运行目标待交付。
 
 ### 1.1 统一实现
 
@@ -30,7 +30,7 @@ M1/M2是里程碑，规则版本、协议修订、state/checkpoint/publication�
 .hz                               # hz 生成的目录配置
 main.go / router.go / router_gen.go # Hertz 入口与自定义路由
 idl/                              # api.thrift 服务聚合 + base.thrift + 四组HTTP模型和通知模型/*.thrift（统一 pnl_api namespace）
-cmd/                              # pnl-cli / pnl-db / pnl-consumer
+cmd/                              # pnl-cli / pnl-db（维护、历史批处理与调度）/ pnl-consumer
 biz/
   adaptor/
     kafka/                        # Kafka 消息校验、导入、隔离及位点提交
@@ -155,6 +155,7 @@ sequenceDiagram
 | `Update`、`UpdateAppend` | 迁移检查后开启 RR 写事务，先 `FOR UPDATE` 锁账户发布头 | 读取可信状态，执行领域回调，追加输入，写结果和检查点并更新发布头。追加转历史尾部或全量回放时沿用同一事务与账户锁。 |
 | `RebuildProjection` | 同样先锁账户发布头 | 校验权威输入并完整重建派生结果，允许绕过坏派生行，维持输入版本。 |
 | `Snapshot`、`RecoverySnapshot` | 各自开启一个只读 RR 事务 | 普通查询校验全历史输入、结果行与发布摘要。恢复读取校验权威输入和检查点来源链，随后由领域执行恢复差分。 |
+| `CompareProjection` | 单账户只读 RR 事务 | 校验全部输入、实时投影和检查点。事务结束后在内存回放并比对，按该次快照发布批报告。 |
 | `CreateAccount` | 在同一物理连接持有 `account-cap` 命名锁，再开启 RR 写事务 | 查同 ID 重试、检查账户上限、写入账户和初始发布摘要。`ListAccounts` 是一次查询。 |
 | `Migrate` | 在同一物理连接持有 `migrations` 命名锁 | 校验并追加迁移，DDL 隐式提交，失败步骤保留 dirty。`Check` 独立只读检查，位于业务事务外。 |
 
@@ -271,9 +272,17 @@ HTTP、CSV 和 Kafka 共用 MySQL 事务。回滚和纯重复写入均不会推�
 
 启用方式见[部署说明](../README.md#redis-与-clickhouse-读模型)，故障验证见[验证记录](verification.md#redis-与-clickhouse-读模型)。
 
-### 10.4 历史批处理（待交付）
+### 10.4 历史批处理与调度
 
-历史批处理由Airflow调度Spark作业或经记录验证的等价批处理适配；Go参考计算器是验算基线。Spark实现同一口径时必须通过独立fixture与批实时差分，不能长期维护无对照的两套公式。历史调度与批实时核对按 Z35 验收。
+`pnl-db batch` 通过 `MaintenanceService` 按账户执行。每个账户的 MySQL 只读 RR 事务一次读取发布头、全量修订、资产与交易行、检查点。校验输入摘要、发布身份、行数和逐行摘要后提交事务。完整回放、核对及文件写入均在事务外执行。并发新提交由下一轮读取，报告始终绑定本次快照。
+
+1. **历史边界。** 以发布的 `through` 和已接受输入时间作为回放时钟，调用 `Engine.Project`。核对起止边界、规则指纹和来源覆盖。按实时发布的稀疏压缩及排序规则转换完整结果，逐行核对资产余额、市值、日盈亏、交易累计、费用、价格和诊断状态。允许已验证的历史行保留较早物理版本。
+2. **金融核对。** 从首个有效事件所在 UTC 日开始，按最多 366 日的半开区间覆盖至 `through`。每个窗口以结束边界估值，分别调用 `Analyze` 和 `AnalyzeSparse`，在输出舍入前比较整个报告。每个窗口独立链接收益。空账户和没有完整日的发布生成空窗口数组。
+3. **恢复。** 复用 `verify-recovery` 的检查点校验和续算差分。遇到损坏的检查点时记录拒绝原因，回退可信前缀或完整回放。权威输入、来源覆盖、规则或实时结果不符时拒绝该账户的报告。派生数据修复仍由显式 `rebuild` 执行。
+4. **幂等输出。** 目录内按 `<account_id>-<data_version>-<publication_hash>.json` 保存每次核对通过的发布。文件包含规则身份、输入根、边界、密集行数及各窗口报告。金额和比率沿用现有 JSON 显示精度。恢复诊断单独输出到 stdout。重复调度重新核对，相同内容直接复用。缺失或损坏的文件通过同目录临时文件写入、同步并原子替换。旧版本迟到时写入各自的文件。重启只认正式报告，重新扫描当前已提交版本。
+5. **调度。** 默认单次全账户执行，可指定账户。设置 `--interval` 后首轮立即运行，上一轮结束后等待指定间隔。每轮共用 `--timeout`，单账户失败后继续其他账户。连接、读取、计算或输出失败在下轮重试。中断时保留已完成的账户报告。批处理只读 MySQL，独立于 HTTP、Kafka 和读模型进程。
+
+历史重算采用 Go 完整回放和窗口分析，定时执行、故障重试和重跑由独立 Go 进程负责。此实现覆盖 Spark 历史计算与 Airflow 调度在本项目中的业务职责，运行范围为单进程顺序处理账户。启动见[README](../README.md#历史批处理与调度)，能力映射与验收见[验证记录](verification.md#历史批处理与调度)。
 
 ## 11. 多实例与运行目标（M4待验收）
 

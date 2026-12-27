@@ -2,7 +2,7 @@
 
 用Go实现现货资产与交易PNL分析后端，最终业务口径和工程能力与Zeng文档对齐。前端由用户在独立项目实现，本仓库不提供页面或静态资源服务。
 
-M0–M2本地后端已验：完整金融指标、MySQL原子发布、14 REST、CSV、多计价币/费用、检查点、范围增量、历史更正及稀疏查询。Kafka 实时导入、WebSocket 通知、Redis 缓存和 ClickHouse 镜像已通过本地验证。独立前端、历史批处理及 M4 运行目标待交付。详见[验证记录](docs/verification.md)。
+M0–M2本地后端已验：完整金融指标、MySQL原子发布、14 REST、CSV、多计价币/费用、检查点、范围增量、历史更正及稀疏查询。Kafka 实时导入、WebSocket 通知、Redis 缓存、ClickHouse 镜像和历史批处理已通过本地验证。独立前端及 M4 运行目标待交付。详见[验证记录](docs/verification.md)。
 
 工程规范见[Agents](docs/Agents.md)，完整设计与验收目录见[正式文档](docs/README.md)。文档随代码版本管理。测试源码与预期数据在仓库外本地维护，运行产物写入忽略的 `artifacts/`。
 
@@ -124,6 +124,22 @@ go run ./cmd/pnl-db rebuild --account demo --rules etc/rules.json
 迁移至004，建立原五张业务表、projection_checkpoints派生表和schema_migrations运维表；重复迁移校验版本/checksum，部分DDL失败保留dirty并拒绝继续。重建仅替换现有账户的派生结果/规则，保持输入和data_version；规则改变必须使用新版本。迁移、重建及恢复校验命令均支持--timeout，默认2分钟。
 
 账户创建/输入通过HTTP或CSV适配器进入同一Service；rebuild要求账户已存在。迁移、规则切换和恢复边界见[技术方案](docs/technical-design.md)。
+
+## 历史批处理与调度
+
+完成迁移后，使用与在线服务相同的规则和 `PNL_MYSQL_DSN`。以下命令分别核对单个账户、全部账户及按间隔调度的全部账户。
+
+```bash
+go run ./cmd/pnl-db batch --account demo --rules etc/rules.json
+go run ./cmd/pnl-db batch --dir artifacts/batch
+go run ./cmd/pnl-db batch --interval 1h --timeout 2m
+```
+
+每次读取已发布的账户历史，完整回放并核对实时投影。默认执行一次，省略 `--account` 时遍历全部账户。每轮默认限时 2 分钟。设置正数 `--interval` 后立即运行首轮，结束后等待指定时长再执行下一轮。
+
+核对成功后在 `--dir` 下生成按发布身份区分的 JSON 报告，默认目录为 `artifacts/batch`。标准输出逐账户列出路径、窗口数、是否复用及恢复诊断。单次运行有失败账户时返回非零退出码。定时运行在下一轮重试，按 Ctrl+C 停止。
+
+Compose 可通过 `docker compose --profile batch up -d --build batch` 启用独立调度进程。默认间隔为 1 小时，可用 `PNL_BATCH_INTERVAL` 调整。报告保存在 `batch-data` 卷的 `/app/batch`。核对与故障恢复见[技术方案](docs/technical-design.md#104-历史批处理与调度)。
 
 ## 原生HTTP服务
 

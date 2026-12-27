@@ -90,3 +90,32 @@ export PNL_TEST_HTTP_BIN=/tmp/pnl-engine-readmodel
 go test -race -tags=integration -count=1 -timeout 95s -run '^TestReadModels' ./tests/integration
 PNL_TEST_MODELS=1 go test -race -tags=integration -count=1 -timeout 200s -skip '^TestKafka|^TestWSKafka|^TestReadModels' ./tests/integration
 ```
+
+## 历史批处理与调度
+
+基线为 `8d8f032`。使用 Go 1.25.5、独立 MySQL 8.4.13、Kafka 4.1.1 和真实 HTTP、CSV、Kafka 导入。单币使用默认 `zeng-pnl-v3`，多计价币使用固定权重样例。固定时钟算例按实际发布日核对，Kafka 与 HTTP 对照使用同一 UTC 发布边界。
+
+| 原能力 | Go 实现 | 验证结果 |
+|---|---|---|
+| Spark 历史重算 | `Engine.Project` 完整回放，`Analyze` 逐窗口计算 | 367 个完整日拆为 366 日和 1 日，无重叠或缺口。单币样例 PNL 为 9 USDT，交易 ROI 为 0.09 |
+| 批实时一致性 | 逐行比较精确稀疏投影，比较完整报告与 `AnalyzeSparse` | Kafka 与 HTTP 批报告一致，首日 PNL 为 9 USDT。多计价币版本 5 核对 21 行历史和 6 行新增状态，PNL 为 313 USDT。历史更正及撤销后的版本 4 为 295 USDT。六日缺价样例通过 |
+| Airflow 定时与重跑 | `pnl-db batch --interval` 顺序执行，按发布身份写入独立文件 | 重复执行与四个并发进程只保留一份报告。强制结束调度进程后提交版本 3，重启生成新报告，版本 2 文件内容不变。调度期间输出目录不可用时自动重试 |
+| 故障恢复 | 原子写入、检查点回退、单账户失败隔离 | 报告损坏后重新生成，字节与原结果一致。检查点损坏时完整回放通过。输入摘要、来源覆盖或实时行损坏时拒绝发布，其他账户继续执行 |
+| 版本隔离 | 单账户只读 RR 快照 | 回放期间提交版本 3，当前报告仍为版本 2 的 9 USDT，下一轮为版本 3 的 29 USDT。规则重建后同一数据版本使用新的发布标识 |
+
+另将实时资产行的日盈亏改为 111 并重算有效摘要。普通快照校验通过，批实时核对发现数值差异，拒绝生成文件。显式重建后核对通过。
+
+Z35 本地验收通过。7 组批作业自测及 17 组 HTTP、CSV、MySQL、WebSocket 集成测试通过 Go 竞态检测。另有 4 组 Kafka 与通知联动测试通过。107 组 HTTP 响应比对结果与上一轮逐字节一致。Compose 三个可选 profile 组合配置校验通过，批进程使用本地二进制验证。多实例、持续负载和冷备恢复由 M4 验收。
+
+在仓库外自测副本配置专用 `PNL_TEST_MYSQL_DSN` 和全新 Kafka 测试主题。沿用前文的 `PNL_TEST_KAFKA_BROKER`，安装 WebSocket 测试依赖后运行以下命令。
+
+```bash
+go build -race -o /tmp/pnl-db-batch ./cmd/pnl-db
+go build -race -o /tmp/pnl-engine-batch .
+go build -o /tmp/pnl-consumer ./cmd/pnl-consumer
+export PNL_TEST_DB_BIN=/tmp/pnl-db-batch
+export PNL_TEST_HTTP_BIN=/tmp/pnl-engine-batch
+export PNL_TEST_CONSUMER_BIN=/tmp/pnl-consumer
+go test -race -tags=integration -count=1 -timeout 210s -skip '^TestReadModels|^TestKafka|^TestWSKafka' ./tests/integration
+go test -tags=integration -count=1 -timeout 180s -run '^TestKafkaReal|^TestKafkaTransient|^TestKafkaIsolationFailure|^TestWSKafka' ./tests/integration
+```

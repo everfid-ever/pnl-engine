@@ -27,22 +27,41 @@ func main() {
 	}
 }
 func run(ctx context.Context, args []string, out, stderr io.Writer, getenv func(string) string) error {
-	if len(args) == 0 || (args[0] != "migrate" && args[0] != "rebuild" && args[0] != "verify-recovery") {
-		return fmt.Errorf("usage: pnl-db migrate | rebuild | verify-recovery --account ID [--rules FILE] [--timeout 2m]; DSN: PNL_MYSQL_DSN")
+	if len(args) == 0 || (args[0] != "migrate" && args[0] != "rebuild" && args[0] != "verify-recovery" && args[0] != "batch") {
+		return fmt.Errorf("usage: pnl-db migrate | rebuild | verify-recovery --account ID [--rules FILE] [--timeout 2m] | batch [--account ID] [--interval 1h] [--dir PATH]; DSN: PNL_MYSQL_DSN")
 	}
 	f := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	f.SetOutput(stderr)
 	timeout := f.Duration("timeout", 2*time.Minute, "operation timeout")
-	var account, rulesPath string
+	var account, rulesPath, dir string
+	var interval time.Duration
+	if args[0] == "batch" {
+		f.DurationVar(&interval, "interval", 0, "wait between runs, zero runs once")
+		f.StringVar(&dir, "dir", "artifacts/batch", "directory for verified historical reports")
+	}
 	if args[0] != "migrate" {
-		f.StringVar(&account, "account", "", "one account to rebuild or verify (required)")
+		f.StringVar(&account, "account", "", "account ID (batch defaults to all accounts)")
 		f.StringVar(&rulesPath, "rules", "etc/rules.json", "complete target rules file")
 	}
 	if err := f.Parse(args[1:]); err != nil {
 		return err
 	}
-	if f.NArg() != 0 || *timeout <= 0 {
+	if f.NArg() != 0 || *timeout <= 0 || interval < 0 || (args[0] == "batch" && dir == "") {
 		return fmt.Errorf("invalid arguments/timeout")
+	}
+	if args[0] == "batch" {
+		if account == "" {
+			supplied := false
+			f.Visit(func(opt *flag.Flag) {
+				if opt.Name == "account" {
+					supplied = true
+				}
+			})
+			if supplied {
+				return fmt.Errorf("--account cannot be empty")
+			}
+		}
+		return runBatch(ctx, account, rulesPath, dir, getenv("PNL_MYSQL_DSN"), *timeout, interval, out, stderr)
 	}
 	var rules pnl.Rules
 	if args[0] != "migrate" {

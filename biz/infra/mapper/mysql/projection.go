@@ -183,33 +183,13 @@ func writeProjection(ctx context.Context, tx *sql.Tx, id string, p pnl.Projectio
 		}
 	}
 	// 压缩只省略与最近已存状态相同的行；任何数量、累计流、费用或估值变化都会落库。
-	p = compactProjection(p, nil)
+	assets, trades := projectionRows(p)
 	// 完整发布采用整体替换：先删旧派生行，再按确定顺序重写。
 	for _, table := range []string{"asset_pnl", "trade_pnl"} {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE account_id=?", id); err != nil {
 			return err
 		}
 	}
-	assets := make([]assetRow, 0, len(p.Assets))
-	trades := make([]tradeRow, 0, len(p.Trades))
-	for _, r := range p.Assets {
-		assets = append(assets, assetRow{r.Asset, r.AsOf.UTC(), r.Quantity.String(), decimalPtr(r.Value), decimalPtr(r.DailyPNL), r.State})
-	}
-	for _, r := range p.Trades {
-		trades = append(trades, tradeRow{r.Symbol, r.Base, r.Quote, r.AsOf.UTC(), r.State})
-	}
-	sort.Slice(assets, func(i, j int) bool {
-		if assets[i].Asset == assets[j].Asset {
-			return assets[i].At.Before(assets[j].At)
-		}
-		return assets[i].Asset < assets[j].Asset
-	})
-	sort.Slice(trades, func(i, j int) bool {
-		if trades[i].Symbol == trades[j].Symbol {
-			return trades[i].At.Before(trades[j].At)
-		}
-		return trades[i].Symbol < trades[j].Symbol
-	})
 	for _, r := range assets {
 		state, err := json.Marshal(r.State)
 		if err != nil {
@@ -244,4 +224,30 @@ func writeProjection(ctx context.Context, tx *sql.Tx, id string, p pnl.Projectio
 		return err
 	}
 	return writeCheckpoints(ctx, tx, id, p, v, rules, eventCount, priceCount)
+}
+
+// projectionRows 使用与完整发布一致的压缩、精确数值和排序规则，供批处理逐行核对。
+func projectionRows(p pnl.Projection) ([]assetRow, []tradeRow) {
+	p = compactProjection(p, nil)
+	assets := make([]assetRow, 0, len(p.Assets))
+	trades := make([]tradeRow, 0, len(p.Trades))
+	for _, r := range p.Assets {
+		assets = append(assets, assetRow{r.Asset, r.AsOf.UTC(), r.Quantity.String(), decimalPtr(r.Value), decimalPtr(r.DailyPNL), r.State})
+	}
+	for _, r := range p.Trades {
+		trades = append(trades, tradeRow{r.Symbol, r.Base, r.Quote, r.AsOf.UTC(), r.State})
+	}
+	sort.Slice(assets, func(i, j int) bool {
+		if assets[i].Asset == assets[j].Asset {
+			return assets[i].At.Before(assets[j].At)
+		}
+		return assets[i].Asset < assets[j].Asset
+	})
+	sort.Slice(trades, func(i, j int) bool {
+		if trades[i].Symbol == trades[j].Symbol {
+			return trades[i].At.Before(trades[j].At)
+		}
+		return trades[i].Symbol < trades[j].Symbol
+	})
+	return assets, trades
 }
